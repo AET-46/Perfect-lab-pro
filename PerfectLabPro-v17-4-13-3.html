@@ -1760,7 +1760,7 @@ body.theme-glass .ph h2{color:var(--blue2)}
       <div class="stats" id="rep-cl-stats" style="margin-bottom:12px"></div>
       <div class="card">
         <div class="card-head"><h3>كشف العملاء والمديونيات</h3></div>
-        <div class="tbl-wrap"><table><thead><tr><th>العميل</th><th>الهاتف</th><th>الحالات</th><th>مديونية سابقة<br><span style="font-weight:400;font-size:9px;color:var(--text3)">(قبل الفترة)</span></th><th>المسحوب<br><span style="font-weight:400;font-size:9px;color:var(--text3)">(خلال الفترة)</span></th><th>المحصّل<br><span style="font-weight:400;font-size:9px;color:var(--text3)">(خلال الفترة)</span></th><th>المتبقي<br><span style="font-weight:400;font-size:9px;color:var(--text3)">(نهاية الفترة)</span></th><th>المتبقي الآن<br><span style="font-weight:400;font-size:9px;color:var(--text3)">(لحظي)</span></th><th>إجراء</th></tr></thead><tbody id="rep-cl"></tbody></table></div>
+        <div class="tbl-wrap"><table><thead><tr><th>العميل</th><th>الهاتف</th><th>الحالات</th><th>مديونية سابقة<br><span style="font-weight:400;font-size:9px;color:var(--text3)">(قبل الفترة)</span></th><th>المسحوب<br><span style="font-weight:400;font-size:9px;color:var(--text3)">(خلال الفترة)</span></th><th>المحصّل<br><span style="font-weight:400;font-size:9px;color:var(--text3)">(خلال الفترة)</span></th><th>تسويات − مردود<br><span style="font-weight:400;font-size:9px;color:var(--text3)">(خلال الفترة)</span></th><th>المتبقي<br><span style="font-weight:400;font-size:9px;color:var(--text3)">(نهاية الفترة)</span></th><th>المتبقي الآن<br><span style="font-weight:400;font-size:9px;color:var(--text3)">(لحظي)</span></th><th>إجراء</th></tr></thead><tbody id="rep-cl"></tbody></table></div>
       </div>
       <!-- ===== المديونيات حسب المندوب ===== -->
       <div class="card" style="margin-top:14px">
@@ -4484,7 +4484,7 @@ body.theme-glass .ph h2{color:var(--blue2)}
     <div class="mb"><div class="ibox" id="settle-info"></div>
       <div class="fg"><label>سبب التسوية <span class="req">*</span></label><textarea id="settle-reason"></textarea></div>
       <div class="fg" style="margin-top:10px"><label>مبلغ التسوية / الإعفاء (ج.م)</label><input id="settle-amt" type="number" value="0"></div>
-      <div style="font-size:11px;color:var(--text3);margin-top:6px">ملاحظة: التسوية بتشيل الفاتورة دي من حساب العميل (مبتتحسبش عليه ولا ليه) من غير أي فلوس في الخزنة، وبتتسجل في سجل النشاط.</div>
+      <div style="font-size:11px;color:var(--text3);margin-top:6px">ملاحظة: لو مبلغ التسوية = قيمة الفاتورة (أو المتبقي منها) الفاتورة بتتشال من حساب العميل. لو أقل، الفاتورة بتفضل في حسابه والمبلغ بيتخصم منه كإعفاء. مفيش أي فلوس بتدخل الخزنة، وبتتسجل في سجل النشاط.</div>
     </div>
     <div class="mf"><button class="btn btn-purple" onclick="doSettle()">تأكيد</button><button class="btn btn-ghost" onclick="closeOv('ov-settle')">إلغاء</button></div>
   </div>
@@ -8889,9 +8889,12 @@ function saveTech(){
     .map(r=>({stage:r.stage,product:r.product.trim(),rate:r.rate}));
   const data={id:_tcId||('tc_'+Date.now()),name,spec:document.getElementById('tc-spec').value,phone:document.getElementById('tc-phone').value,rates,productRates};
   {const _o=_tcId?(DB.get('technicians')||[]).find(x=>x.id===_tcId):null;if(_o&&_o.periods)data.periods=_o.periods;}
+  const _oldTechName=_tcId?((DB.get('technicians')||[]).find(x=>x.id===_tcId)||{}).name:null;
   let list=DB.get('technicians')||[];
   if(_tcId)list=list.map(x=>x.id===_tcId?data:x);else list.push(data);
-  DB.set('technicians',list);closeOv('ov-tech');renderTechList();toast(_tcId?'تم التعديل':'تمت الإضافة');
+  DB.set('technicians',list);
+  if(_oldTechName&&_oldTechName!==name)_propagateTechNameChange(data.id,_oldTechName,name);
+  closeOv('ov-tech');renderTechList();toast(_tcId?'تم التعديل':'تمت الإضافة');
 }
 function editSelTech(){const ids=getSel('tech-tb');if(ids.length!==1){toast('اختر فنياً واحداً','err');return}openTechModal(ids[0])}
 function delSelTech(){const ids=getSel('tech-tb');if(!ids.length){toast('اختر فنياً أولاً','err');return}confirm2('حذف الفنيين',`حذف ${ids.length}؟`,()=>{DB.set('technicians',(DB.get('technicians')||[]).filter(x=>!ids.includes(x.id)));renderTechList();toast('تم الحذف')})}
@@ -8975,6 +8978,37 @@ function _propagateDelegateNameChange(delegateId,oldName,newName){
     return c;
   });
   if(clChanged)DB.set('clients',fixedClients);
+  // FIX #DG-RENAME-PAY: دفعات الراتب/العمولة والترحيلات مربوطة بالاسم (linkedId='dg_'+الاسم / personName) —
+  // من غير النقل ده رصيده القديم كان بيتفصل عن الاسم الجديد والمتبقي بيتضخم
+  const _trs=DB.get('treasury')||[];
+  if(_trs.some(t=>t.linkedId==='dg_'+oldName))_saveTreasury(_trs.map(t=>t.linkedId==='dg_'+oldName?{...t,linkedId:'dg_'+newName,...(t.accName===oldName?{accName:newName}:{})}:t));
+  const _pt=DB.get('payrollTransfers')||[];
+  if(_pt.some(t=>t.type==='delegate'&&t.personName===oldName))DB.set('payrollTransfers',_pt.map(t=>(t.type==='delegate'&&t.personName===oldName)?{...t,personName:newName}:t));
+  ['delegatePendingNewCases','delegatePendingCollections','delegatePendingProofReturns'].forEach(key=>{
+    const l=DB.get(key)||[];const hit=x=>x&&(x.delegate===oldName||x.delegateName===oldName);
+    if(l.some(hit))DB.set(key,l.map(x=>hit(x)?{...x,...(x.delegate===oldName?{delegate:newName}:{}),...(x.delegateName===oldName?{delegateName:newName}:{})}:x));
+  });
+}
+// FIX #TECH-RENAME: تعديل اسم الفني كان مبينقلش أي حاجة — مستحقاته (الأرشيف بيخزن اسمه) ومدفوعاته (linkedId='tech_'+الاسم)
+// كانت بتفضل على الاسم القديم ويبان إن الفني الجديد رصيده صفر
+function _propagateTechNameChange(techId,oldName,newName){
+  if(!oldName||oldName===newName)return;
+  ['dafter','proof','archive'].forEach(key=>{
+    const list=DB.get(key)||[];let changed=false;
+    const fixed=list.map(r=>{
+      const tm=r&&r.technicians;
+      if(tm&&typeof tm==='object'&&Object.values(tm).includes(oldName)){changed=true;const n={};Object.keys(tm).forEach(k=>{n[k]=tm[k]===oldName?newName:tm[k];});return {...r,technicians:n};}
+      return r;
+    });
+    if(changed)DB.set(key,fixed);
+  });
+  const pp=DB.get('tech_prepay')||[];
+  if(pp.some(e=>e.tech===oldName))DB.set('tech_prepay',pp.map(e=>e.tech===oldName?{...e,tech:newName}:e));
+  const trs=DB.get('treasury')||[];
+  if(trs.some(t=>t.linkedId==='tech_'+oldName))_saveTreasury(trs.map(t=>t.linkedId==='tech_'+oldName?{...t,linkedId:'tech_'+newName,...(t.accName===oldName?{accName:newName}:{})}:t));
+  const pt=DB.get('payrollTransfers')||[];
+  if(pt.some(t=>t.type==='tech'&&t.personName===oldName))DB.set('payrollTransfers',pt.map(t=>(t.type==='tech'&&t.personName===oldName)?{...t,personName:newName}:t));
+  try{if(_fbRTDB&&_techLogsCache)Object.entries(_techLogsCache).forEach(([id,v])=>{if(v&&v.techName===oldName)_fbRTDB.ref('techLogs/'+id+'/techName').set(newName);});}catch(e){console.warn('techLogs rename:',e.message);}
 }
 function saveDelegate(){
   if(!can('masterdata.delegates')){toast('ليس لديك صلاحية إدارة المناديب','err');return;}
@@ -10864,7 +10898,7 @@ function renderDgAnalytics(){
     const dgArchive=archive.filter(function(r){return r.delegate===filterDg;});
     const byClientKey={};
     dgArchive.forEach(function(r){
-      const key=r.clientId||r.client||'—';
+      const key=_clientKeyOf(r)||'—';
       (byClientKey[key]=byClientKey[key]||[]).push(r);
     });
     rows=Object.keys(byClientKey).map(function(key){
@@ -11184,12 +11218,13 @@ function renderArchive(bypassLimit){
       const isDup=r.client&&r.noteName&&_dupCount[_dupKey(r)]>1;
       const dupBadge=isDup?`<span class="return-badge" style="background:rgba(234,179,8,.18);color:#eab308" title="نفس اسم العميل واسم المريض مكرر في ${_dupCount[_dupKey(r)]} حالات">⚠️ مكرر</span>`:'';
       const _settledInfo=getArchRowSettlement(r.id);
-      const settledBadge=_settledInfo?`<span class="return-badge" style="background:rgba(147,51,234,.18);color:#a855f7" title="مسوّاة بمبلغ ${fmt(+_settledInfo.amount||0)} — السبب: ${esc(_settledInfo.reason||'')}">⚖️ مسوّاة</span>`:'';
+      const _fullSettled=isArchRowSettled(r.id);
+      const settledBadge=_settledInfo?`<span class="return-badge" style="background:rgba(147,51,234,.18);color:#a855f7" title="${_fullSettled?'مسوّاة':'تسوية جزئية'} بمبلغ ${fmt(_arcRowSettledSum(r.id))} — السبب: ${esc(_settledInfo.reason||'')}">⚖️ ${_fullSettled?'مسوّاة':'تسوية جزئية'}</span>`:'';
       const linkBadge=isGrp?`<span class="case-link-badge">🔗 ${idx+1}/${rows.length}</span> `:'';
       const ownChk=`<td class="chk-col"><input type="checkbox" onclick="event.stopPropagation();rowClick(this.closest('tr'))"></td>`;
       const sharedHead=(!isGrp&&idx===0)?`<td class="grp-shared-compact" rowspan="${rows.length}"><span style="font-size:12.5px;color:var(--text2);font-weight:700">#${esc(String(r.caseId||'-'))}</span><br><strong style="font-size:14px">${esc(r.client)}</strong>${r.noteName?`<br><span style="font-size:11.5px;color:var(--teal);font-weight:600">${esc(r.noteName)}</span>`:''}${dupBadge}${settledBadge}${techLogsRowBadge(r,'archive')}</td>
       <td rowspan="${rows.length}">${r.delegate?badge(esc(r.delegate),'bg-teal'):'—'}</td>`:'';
-      const dataRow=`<tr data-id="${esc(r.id)}" data-case="${esc(_groupKey(r))}" data-cat="${getProductionCat(r.product)}" class="${isDup?'row-duplicate':''}${_settledInfo?' row-settled':''}${isGrp?' case-grp-type-row':''}" onclick="${isGrp?'rowClick(this)':'groupAwareRowClick(this)'}">
+      const dataRow=`<tr data-id="${esc(r.id)}" data-case="${esc(_groupKey(r))}" data-cat="${getProductionCat(r.product)}" class="${isDup?'row-duplicate':''}${_fullSettled?' row-settled':''}${isGrp?' case-grp-type-row':''}" onclick="${isGrp?'rowClick(this)':'groupAwareRowClick(this)'}">
       ${ownChk}${sharedHead}
       <td>${linkBadge}${isGrp?esc(r.product||'')+' — ':''}<strong>${fmt(r.grossTotal!=null?r.grossTotal:r.total)}</strong></td>
       <td><span title="تاريخ الدفتر: ${esc(r.date||'-')}">${r.archivedAt?_localDay(r.archivedAt):esc(r.date||'-')}</span></td>
@@ -11239,15 +11274,26 @@ function returnToProof(){
 // FIX #30: sendInvNotif was defined twice — first definition removed, second definition (line ~3343) is kept
 let _settleClientKey=null;
 let _settleInvoiceId=null;
+let _settleMaxAmt=0;
 // FIX #INVOICE-SETTLE: التسوية أصبحت مرتبطة بفاتورة أرشيف محددة (invoiceId) بدل إعفاء
 // عام على كامل حساب العميل. الفاتورة المرتبطة بتسوية تُستبعد بالكامل من كارت العميل
 // ومن حساب مديونيته (لا تؤثر على الحساب إطلاقاً)، وتظهر مميّزة بعلامة "⚖️ مسوّاة" في
 // الأرشيف مع تبويب مستقل لها. التسويات القديمة (بدون invoiceId) تفضل تعمل بنفس المنطق
 // القديم (إعفاء عام) حفاظاً على البيانات التاريخية.
+function _arcRowSettledSum(rowId){
+  let sum=0;(DB.get('settlements')||[]).forEach(x=>{if(x.invoiceId===rowId)sum+=+x.amount||0;});return sum;
+}
+// مسوّاة = تسوية كاملة (مجموع التسويات >= قيمة الفاتورة). التسوية الجزئية مش بتعتبرها مسوّاة.
 function isArchRowSettled(rowId){
   if(!rowId)return false;
-  return (DB.get('settlements')||[]).some(s=>s.invoiceId===rowId);
+  if(!(DB.get('settlements')||[]).some(s=>s.invoiceId===rowId))return false;
+  const inv=(DB.get('archive')||[]).find(x=>x.id===rowId);
+  if(!inv)return true;
+  return _arcRowSettledSum(rowId)>=(+inv.total||0)-0.005;
 }
+// FIX #NO-COMM-ON-SETTLED: التسوية ملهاش عمولة — أساس عمولة المندوب = قيمة الفاتورة − اللي اتسوّى منها
+// (التسوية الكاملة = صفر عمولة، والجزئية = عمولة على الباقي بس)
+function _commBase(r){return Math.max(0,(+r.total||0)-_arcRowSettledSum(r.id));}
 function getArchRowSettlement(rowId){
   return (DB.get('settlements')||[]).find(s=>s.invoiceId===rowId)||null;
 }
@@ -11260,8 +11306,10 @@ function openSettle(){
   _settleClientKey=r.clientId||r.client;
   _settleInvoiceId=r.id;
   const c=cur();
-  document.getElementById('settle-info').innerHTML=`<div class="irow"><label>العميل</label><span>${esc(r.client)}</span></div><div class="irow"><label>رقم الفاتورة</label><span>#${esc(String(r.caseId||r.invId||'—'))}</span></div><div class="irow"><label>قيمة الفاتورة</label><span style="color:var(--red)">${fmt(+r.total||0)} ${c}</span></div>`;
-  document.getElementById('settle-reason').value='';document.getElementById('settle-amt').value=+r.total||0;
+  const _prevStl=_arcRowSettledSum(r.id);
+  _settleMaxAmt=Math.max(0,(+r.total||0)-_prevStl);
+  document.getElementById('settle-info').innerHTML=`<div class="irow"><label>العميل</label><span>${esc(r.client)}</span></div><div class="irow"><label>رقم الفاتورة</label><span>#${esc(String(r.caseId||r.invId||'—'))}</span></div><div class="irow"><label>قيمة الفاتورة</label><span style="color:var(--red)">${fmt(+r.total||0)} ${c}</span></div>`+(_prevStl>0?`<div class="irow"><label>اتسوّى قبل كده</label><span>${fmt(_prevStl)} ${c}</span></div><div class="irow"><label>المتبقي للتسوية</label><span style="color:var(--red)">${fmt(_settleMaxAmt)} ${c}</span></div>`:'');
+  document.getElementById('settle-reason').value='';document.getElementById('settle-amt').value=_settleMaxAmt;
   openOv('ov-settle');
 }
 function doSettle(){
@@ -11270,6 +11318,8 @@ function doSettle(){
   const amt=+document.getElementById('settle-amt').value||0;
   if(amt<=0){toast('يرجى إدخال مبلغ صحيح أكبر من صفر','err');return}
   if(!_settleClientKey||!_settleInvoiceId){toast('لم يتم تحديد الفاتورة','err');return}
+  if(amt>_settleMaxAmt+0.005){toast('مبلغ التسوية أكبر من المتبقي على الفاتورة ('+fmt(_settleMaxAmt)+')','err');return}
+  const _isFullSettle=amt>=_settleMaxAmt-0.005;
   const {id:clientId,name:clientName}=_resolveClientKey(_settleClientKey);
   // FIX: التسوية إعفاء/تصحيح محاسبي بحت — لا تمثل فلوساً حقيقية، لذا تُسجَّل في سجل settlements
   // منفصل تماماً عن treasury حتى لا تزيد رصيد الخزنة الفعلي بمبلغ وهمي. الفاتورة نفسها
@@ -11288,9 +11338,9 @@ function doSettle(){
   });
   DB.set('settlements',settles);
   // ===== تتبع: تسجيل تسوية فاتورة (تصحيح/إعفاء — بدون أثر على رصيد الخزنة) =====
-  logActivity('archive.settle',{client:clientName,note:'تسوية فاتورة '+_settleInvoiceId+' بمبلغ '+fmt(amt)+' — السبب: '+reason+' (الفاتورة اتشالت من حساب العميل)'});
+  logActivity('archive.settle',{client:clientName,note:'تسوية فاتورة '+_settleInvoiceId+' بمبلغ '+fmt(amt)+' — السبب: '+reason+(_isFullSettle?' (الفاتورة اتشالت من حساب العميل)':' (تسوية جزئية — الفاتورة فاضلة في الحساب والمبلغ اتخصم)')});
   closeOv('ov-settle');renderArchive();
-  toast('تمت تسوية الفاتورة (بدون التأثير على رصيد الخزنة)');
+  toast(_isFullSettle?'تمت تسوية الفاتورة (بدون التأثير على رصيد الخزنة)':'تمت تسوية جزء من الفاتورة (بدون التأثير على رصيد الخزنة)');
 }
 
 // TREASURY
@@ -12249,6 +12299,23 @@ function saveTrReversal(){
   if(origIdx>=0) list[origIdx].reversedBy=revId;
   list.push(reversal);
   _saveTreasury(list);
+  // FIX #REV-SUP: التسوية العكسية على حركة مورد لازم تتعكس على حساب المورد كمان (sup_payments + مدفوع الفواتير)
+  if(orig.accType==='supplier'&&orig.linkedId){
+    try{
+      const sp=DB.get('sup_payments')||[];
+      sp.push({id:'SPY-REV-'+Date.now(),supId:orig.linkedId,supName:orig.accName,date:revDate,amount:(orig.type==='out'?-revAmt:revAmt),method:orig.box,receipt:'',notes:'↩️ تسوية عكسية لحركة T-'+(orig.num||orig.id),fromTreasury:true,reversalOf:orig.id});
+      _saveKeyedList('sup_payments',sp);
+      if(orig.type==='out'){
+        const pu=DB.get('purchases')||[];let left=revAmt;
+        pu.filter(x=>x.supId===orig.linkedId&&Number(x.paid||0)>0).sort((x,y)=>(y.date||'').localeCompare(x.date||'')).forEach(x=>{if(left<=0)return;const take=Math.min(left,Number(x.paid||0));x.paid=Number(x.paid||0)-take;x.remain=Number(x.remain||0)+take;left-=take;});
+        _saveKeyedList('purchases',pu);
+      }else{ // تسوية استرداد: المدفوع يرجع يتوزّع على الفواتير غير المسددة (الأقدم أول)
+        const pu=DB.get('purchases')||[];let left=revAmt;
+        pu.filter(x=>x.supId===orig.linkedId&&Number(x.remain||0)>0).sort((x,y)=>(x.date||'').localeCompare(y.date||'')).forEach(x=>{if(left<=0)return;const ap=Math.min(left,Number(x.remain||0));x.paid=Number(x.paid||0)+ap;x.remain=Number(x.remain||0)-ap;left-=ap;});
+        _saveKeyedList('purchases',pu);
+      }
+    }catch(e){console.warn('REV-SUP error:',e.message);}
+  }
   // ===== تتبع: تسجيل التسوية العكسية (إلغاء/تصحيح حركة مالية) =====
   logActivity('treasury.reverse',{
     client:orig.accName,
@@ -12975,18 +13042,20 @@ function renderDebts(){
   // هذا يضمن ظهور العملاء الجدد الذين لديهم رصيد افتتاحي أو دفعات متأخرة
   const clients=DB.get('clients')||[];
   const invCount={};
-  arc.forEach(r=>{const key=r.clientId||r.client;invCount[key]=(invCount[key]||0)+1;});
+  // الفواتير المسوّاة مش جزء من حساب العميل، فمتتعدّش
+  const _stlIds=new Set((DB.get('settlements')||[]).filter(s=>s.invoiceId).map(s=>s.invoiceId));
+  arc.forEach(r=>{if(_stlIds.has(r.id))return;const key=_clientKeyOf(r);invCount[key]=(invCount[key]||0)+1;});
   const seen=new Set();
   const map={};
   // أولاً: كل عميل في الأرشيف
   arc.forEach(r=>{
-    const key=r.clientId||r.client;
+    const key=_clientKeyOf(r);
     if(seen.has(key))return;
     seen.add(key);
     const debt=_clientAccountSummary(key).totalDebt;
     const cl=clients.find(x=>x.id===key||x.name===r.client)||{};
     if(debt>0){
-      map[key]={client:r.client,clientId:r.clientId||'',phone:cl.phone||r.phone||cl.wa||'',invoices:invCount[key]||0,total:debt};
+      map[key]={client:r.client,clientId:cl.id||r.clientId||'',phone:cl.phone||r.phone||cl.wa||'',invoices:invCount[key]||0,total:debt};
     }
   });
   // ثانياً: كل عميل في ماستر داتا (حتى لو ليس عنده فواتير أرشيف بعد)
@@ -13203,7 +13272,7 @@ function renderDash(){
   const debts=(()=>{
     const seen=new Set();let sum=0;
     arc.forEach(a=>{
-      const key=a.clientId||a.client;
+      const key=_clientKeyOf(a);
       if(seen.has(key))return;
       seen.add(key);
       sum+=Math.max(0,_clientAccountSummary(key).totalDebt);
@@ -13299,7 +13368,7 @@ function renderDash(){
     ]);
 
     // 4. Top clients hbar
-    const clM={};arcF.forEach(r=>{if(!r.client)return;const key=r.clientId||r.client;if(!clM[key])clM[key]={name:r.client,tot:0};clM[key].tot+=(+r.total||0);});
+    const clM={};arcF.forEach(r=>{if(!r.client)return;const key=_clientKeyOf(r);if(!clM[key])clM[key]={name:r.client,tot:0};clM[key].tot+=(+r.total||0);});
     const topClients=Object.values(clM).sort((a,b)=>b.tot-a.tot).slice(0,6);
     if(topClients.length){
       ChartEngine.hbar('chart-clients',topClients.map(x=>x.name),topClients.map(x=>x.tot),'#c9a84c');
@@ -13490,11 +13559,12 @@ function renderClReport(){
       <td style="color:var(--text2)">${(v.prevDebt||0)<-0.005?_balShort(v.prevDebt,c):fmt(v.prevDebt||0)+' '+c}</td>
       <td style="color:var(--gold2)">${fmt(v.tot)} ${c}</td>
       <td style="color:var(--green)">${fmt(v.paidPeriod||0)} ${c}</td>
+      <td style="color:var(--text2)">${_adjCell(v.adjPeriod,c)}</td>
       <td style="color:${v.remPeriod>0?'var(--red)':'var(--green)'}"><strong>${_balCell(v.balPeriod,v.remPeriod||0,c)}</strong></td>
       <td style="color:${v.rem>0?'var(--red)':'var(--green)'}"><strong>${_balCell(v.bal,v.rem,c)}</strong></td>
       <td>${ph&&v.rem>0?`<button class="btn btn-green btn-sm" onclick="wa('${esc(ph)}',decodeURIComponent('${waMsg}'))">💬</button>`:'—'}</td>
     </tr>`;
-  }).join('')||`<tr><td colspan="9" style="text-align:center;color:var(--text3);padding:20px">لا توجد بيانات</td></tr>`;
+  }).join('')||`<tr><td colspan="10" style="text-align:center;color:var(--text3);padding:20px">لا توجد بيانات</td></tr>`;
 }
 
 // ===== FIX #QUICK-DATE-RANGE: أزرار اختصار للفترة (الشهر الحالي/السابق/اختيار شهر) =====
@@ -13608,7 +13678,7 @@ function renderDelReport(){
     v.cases.forEach(r=>{
       const cl=clients.find(x=>x.id===r.clientId||x.name===r.client);
       const rate=_recCommRate(r,dgName);
-      const comm=(+r.total||0)*(rate/100);
+      const comm=_commBase(r)*(rate/100);
       totalComm+=comm;
       const clKey=r.client||'—';
       if(!clientBreakdown[clKey])clientBreakdown[clKey]={cnt:0,tot:0,comm:0,rate};
@@ -13666,7 +13736,7 @@ function renderDelCasesReport(allCases,degs,c,ym){
     if(!r.delegate)return;
     if(!byDelegate[r.delegate])byDelegate[r.delegate]=[];
     const rate=_recCommRate(r,r.delegate);
-    const comm=(+r.total||0)*(rate/100);
+    const comm=_commBase(r)*(rate/100);
     byDelegate[r.delegate].push({
       caseId:r.caseId||r.invId||'-',
       client:r.client||'-',
@@ -13973,6 +14043,32 @@ function migrateTreasuryClientId(){
 }
 // ===== سجل التحديثات (يتضاف له سطر مع كل تعديل) =====
 const CHANGELOG=[
+  {date:'2026-12-02',ver:'مراجعة المناديب والفنيين والموردين',title:'عمولة التسوية + تصليح حسابات الموردين + تعديل الأسماء + التسوية العكسية',
+   items:[
+    'المناديب: التسوية ملهاش عمولة — الفاتورة المسوّاة كاملة عمولتها صفر، والجزئية عمولتها على الباقي (كل التقارير والرصيد).',
+    'الموردين: قائمة الموردين ولوحة التحكم وكارت المورد بقوا بنفس المعادلة (افتتاحي + فواتير − مدفوعات − بيع خامات). الدفعة الزيادة عن الفواتير بتتحسب، وبيع الخامات في الكارت، والرصيد السابق الدائن مبيتقصّش.',
+    'مقبوضات من مورد (استرداد) بقت بتزوّد مديونيته بدل ما تقلّلها، والتسوية العكسية على حركة مورد بتتعكس على حسابه.',
+    'التسوية العكسية على دفعة راتب فني/مندوب بترجّع رصيده (كاملة أو جزئية).',
+    'تعديل اسم الفني بينقل مستحقاته ومدفوعاته للاسم الجديد، وتعديل اسم المندوب بينقل مدفوعاته وترحيلاته كمان.'
+   ]},
+  {date:'2026-12-02',ver:'تقرير العملاء',title:'أعمدة كشف العملاء والمديونيات بقت بتتجمع',
+   items:[
+    'ضفنا عمود \"تسويات − مردود\" في كشف العملاء والمديونيات (الشاشة والطباعة)، فبقى: مديونية سابقة + المسحوب − المحصّل − (تسويات − مردود) = المتبقي نهاية الفترة.',
+    'الفواتير المسوّاة تسوية كاملة مبقتش بتتعدّ في \"الحالات\" و\"المسحوب\" في الكشف ده (لأنها مش داخلة في حساب العميل).',
+    'عمود \"المحصّل\" لسه فلوس فعلية بس (زي ما هو)، عشان تسوية المناديب متتأثرش.'
+   ]},
+  {date:'2026-12-02',ver:'تصليح كشوف العملاء',title:'التسوية بتحترم المبلغ + الكشوف بتتجمع صح',
+   items:[
+    'التسوية: لو مبلغ التسوية أقل من قيمة الفاتورة، الفاتورة بتفضل في حساب العميل والمبلغ بيتخصم منها كإعفاء (قبل كده كانت بتتشال كلها مهما كان المبلغ). ومينفعش المبلغ يزيد عن المتبقي على الفاتورة.',
+    'كل الكشوف (الكارت، الصورة، PDF، A4، واتساب): "المدفوع" بقى صافي بعد المردود، و"المديونية السابقة" بتشمل الرصيد الافتتاحي، فالأرقام بتتجمع بالظبط لحد الإجمالي. كارت العميل بيوضّح المردود تحت المدفوع.',
+    'رسالة واتساب كارت العميل بقت بتعرض المديونية السابقة لو موجودة.'
+   ]},
+  {date:'2026-12-02',ver:'تصليح المديونيات',title:'العميل كان بيتكرر وإجمالي المديونيات بيتضاعف',
+   items:[
+    'لو العميل عنده فاتورة مربوطة وفاتورة قديمة اتسجلت باسمه بس (من غير clientId)، كان بيظهر مرتين في المديونيات وتقرير العملاء، والإجمالي (وكمان لوحة التحكم والتنبيهات) بيتحسب مرتين. دلوقتي مفتاح العميل موحّد.',
+    'الفواتير والحركات القديمة اللي بالاسم بس بقت بتتنسب للعميل لو الاسم فريد (قبل كده كانت بتتجاهل من رصيده). لو في عميلين بنفس الاسم مش بتتنسب لأي واحد منهم، وبتفضل في \"سجلات مش مربوطة\".',
+    'عمود \"عدد الفواتير\" في المديونيات بقى مش بيعدّ الفواتير المسوّاة.'
+   ]},
   {date:'2026-11-29',ver:'مراجعة نهائية',title:'تصليح 3 حاجات اتنسيت',
    items:[
     'طباعة تقرير الرواتب ورسالة الواتساب بقوا بيعرضوا نفس أرقام الشاشة: عمود "متبقي سابق" و"إجمالي المستحق" للموظفين، وصفوف الفنيين والمناديب برصيدهم التلقائي.',
@@ -14059,9 +14155,11 @@ const HOWTOS={
     'الحساب <b>تراكمي</b>: رصيد افتتاحي + كل الفواتير − كل المدفوعات، والرصيد السابق (حتى لو دائن) بينتقل للفترة اللي بعدها.',
     '<b>عميل مدين</b> = عليه فلوس للمعمل | <b>عميل دائن للمعمل</b> = دفع زيادة والمعمل عليه له. الدائن بيظهر منفصل ومش داخل في إجمالي المديونيات.',
     'فلتر الفترة: مديونية سابقة (قبل الفترة) + مسحوب ومحصّل خلال الفترة + المتبقي لآخر الفترة. وعمود "المتبقي الآن" لحظي دايماً بغض النظر عن الفلتر.',
-    'الدفعة مش مربوطة بفاتورة معينة، بتنزل من إجمالي الحساب. التسوية بتشيل فاتورة من الحساب من غير فلوس في الخزنة، وأي مدفوع للعميل أو تسوية عكسية لدفعة بيزوّد رصيده.'
+    'الدفعة مش مربوطة بفاتورة معينة، بتنزل من إجمالي الحساب. التسوية كاملة (بقيمة الفاتورة أو المتبقي منها) بتشيل الفاتورة من الحساب، والجزئية بتسيب الفاتورة وتخصم المبلغ، ومن غير فلوس في الخزنة. أي مدفوع للعميل أو تسوية عكسية لدفعة بيزوّد رصيده.',
+    'أعمدة كشف العملاء بتتجمع: مديونية سابقة (بتشمل الرصيد الافتتاحي) + المسحوب − المحصّل − (تسويات − مردود) = المتبقي نهاية الفترة. المدفوع في الكشوف صافي بعد المردود.'
   ]},
   tech_report:{title:'إزاي حساب الفنيين شغال؟',points:[
+    'تعديل اسم الفني بينقل مستحقاته ومدفوعاته وترحيلاته للاسم الجديد، وتسوية عكسية لدفعة بترجّع رصيده.',
     'كل فني له <b>سعر شخصي لكل مرحلة</b> (البيانات الأساسية ← الفنيين). صفر = ما بيشتغلش المرحلة دي.',
     'مراحل <b>"تصميم زيركون/معدن زراعة"</b> بتظهر للمنتجات المتعلّم عليها "🦷 منتج زراعة" بدل التصميم العادي، وليها سعر مستقل.',
     'سعر المرحلة <b>بيتثبّت وقت الأرشفة</b>، فتغيير الأسعار بعد كده ما بيغيّرش الشهور القديمة (الحالات القديمة بتتحسب بالسعر الحالي).',
@@ -14086,10 +14184,17 @@ const HOWTOS={
     'نسبة كل حالة <b>بتتثبّت وقت الأرشفة</b>، فتغيير النسبة بعد كده ما بيغيّرش الشهور القديمة. وأي تغيير بيتسجل في سجل النشاط (قبل ← بعد).'
   ]},
   dg_report:{title:'إزاي تقرير المناديب شغال؟',points:[
+    '<b>التسوية ملهاش عمولة</b>: الفاتورة المسوّاة تسوية كاملة عمولتها صفر، والجزئية عمولتها على الباقي بعد التسوية بس.',
+    'رصيد المندوب = العمولة + الراتب الثابت − اللي اتصرف. تسوية عكسية لدفعة راتب بترجّع الرصيد، وتعديل اسم المندوب بينقل مدفوعاته وترحيلاته معاه.',
     'عمولة الحالة = إجمالي الحالة × نسبة العميل (المثبّتة وقت الأرشفة).',
     'المندوب رصيده <b>تلقائي بدون ترحيل</b>: رصيد سابق + عمولة وراتب ثابت − مصروف. بيتصرف من تقرير الرواتب أو من 💸 في كشف حالاته.',
     'الراتب الثابت بيستحق أول كل شهر، وسعر اليوم = الراتب ÷ 26 والشهر الجزئي بأيام العمل (يوم الإجازة من تقرير الرواتب).',
     'المتوقف (📅) مبيستحقش راتب بعد التوقف، لكن عمولته غير المصروفة بتفضل ظاهرة لحد ما تتصرف.'
+  ]},
+  suppliers:{title:'إزاي حساب الموردين شغال؟',points:[
+    'المديونية = رصيد افتتاحي + الفواتير − كل المدفوعات للمورد − بيع الخامات له. نفس المعادلة في القائمة والكارت.',
+    'دفعة أكبر من الفواتير (زي سداد الرصيد الافتتاحي) بتتحسب كاملة، والدفع بيتم من الخزنة (مدفوعات). مقبوضات من المورد بتتحسب استرداد وبتزوّد المديونية.',
+    'تسوية عكسية على دفعة مورد بتتعكس على حسابه كمان. لو دفعنا زيادة، الرصيد الدائن بيتنقل للفترة اللي بعدها ومبيتقصّش.'
   ]},
   client_card:{title:'إزاي حساب العميل شغال؟',points:[
     'الحساب <b>تراكمي</b>: رصيد افتتاحي + الفواتير − المدفوعات، والرصيد السابق (حتى الدائن) بينتقل للفترة اللي بعدها.',
@@ -14902,7 +15007,7 @@ function saveTr(){
     // ثغرة فقدان البيانات اللي كانت في الخزنة قبل إصلاحها (جهازان يسجلان دفعات
     // موردين في نفس اللحظة، وآخر كتابة تمسح تعديلات الجهاز التاني).
     const pays=DB.get('sup_payments')||[];
-    pays.push({id:'SPY-'+Date.now(),supId,supName:accName,date:document.getElementById('tr-date').value||today(),amount:amt,method:document.getElementById('tr-box').value,receipt:'',notes:document.getElementById('tr-notes').value,fromTreasury:true});
+    pays.push({id:'SPY-'+Date.now(),supId,supName:accName,date:document.getElementById('tr-date').value||today(),amount:(type==='in'?-amt:amt),method:document.getElementById('tr-box').value,receipt:'',notes:document.getElementById('tr-notes').value,fromTreasury:true});
     _saveKeyedList('sup_payments',pays);
     // FIX #SAVTR-SUP-FIFO-CRASH: كانت `.sort((a,b)=>a.date.localeCompare(b.date))`
     // بتنهار (TypeError) لو أي فاتورة شراء غير مسددة لنفس المورد من غير حقل تاريخ
@@ -14914,8 +15019,12 @@ function saveTr(){
     try{
       const pursFifo=DB.get('purchases')||[];
       const unpaidFifo=pursFifo.filter(p=>p.supId===supId&&Number(p.remain||0)>0).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-      let leftFifo=amt;
+      let leftFifo=(type==='in')?0:amt; // FIX #SUP-IN-DIRECTION: مقبوضات من المورد (استرداد) مش سداد، فمتتوزعش على الفواتير
       unpaidFifo.forEach(p=>{if(leftFifo<=0)return;const apply=Math.min(leftFifo,Number(p.remain||0));p.paid=(Number(p.paid||0)+apply);p.remain=Math.max(0,Number(p.remain||0)-apply);leftFifo-=apply;});
+      if(type==='in'){ // استرداد من المورد: المدفوع على الفواتير يرجع (الأحدث الأول) عشان يفضل متسق مع sup_payments
+        let back=amt;
+        pursFifo.filter(p=>p.supId===supId&&Number(p.paid||0)>0).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).forEach(p=>{if(back<=0)return;const take=Math.min(back,Number(p.paid||0));p.paid=Number(p.paid||0)-take;p.remain=Number(p.remain||0)+take;back-=take;});
+      }
       _saveKeyedList('purchases',pursFifo);
     }catch(e){
       console.warn('⚠️ SAVTR-SUP-FIFO error (تجاهلناها والحركة اتسجلت عادي):',e.message);
@@ -15516,7 +15625,7 @@ function computeAlerts(){
     const arc=DB.get('archive')||[];
     const clientMap={};
     arc.forEach(r=>{
-      const key=r.clientId||r.client;
+      const key=_clientKeyOf(r);
       if(!clientMap[key])clientMap[key]={name:r.client,oldestDate:r.date||r.archivedAt?.slice?.(0,10)};
       const d=r.date||r.archivedAt?.slice?.(0,10);
       if(d&&(!clientMap[key].oldestDate||d<clientMap[key].oldestDate))clientMap[key].oldestDate=d;
@@ -16069,7 +16178,7 @@ function rdpBuildReport(dates){
     arc.forEach(r=>{
       const d=r.date||r.archivedAt?.slice?.(0,10);
       if(!dateSet.has(d))return;
-      const key=r.clientId||r.client;
+      const key=_clientKeyOf(r);
       if(!clientMap[key])clientMap[key]={name:r.client,date:d};
     });
     const lateDebts=Object.entries(clientMap).map(([key,info])=>{
@@ -16135,7 +16244,7 @@ function updateNotifBadges(){
   const _seenArcKeys=new Set();
   const arcClients=new Set();
   arc.forEach(r=>{
-    const key=r.clientId||r.client;
+    const key=_clientKeyOf(r);
     if(_seenArcKeys.has(key))return;
     _seenArcKeys.add(key);
     if(_clientAccountSummary(key).totalDebt>0)arcClients.add(r.client);
@@ -16352,14 +16461,21 @@ function _techAmt(cd,stage,name){return (cd.amtSnap||0)+(cd.unitsLive||0)*getRat
 function _techRateEff(cd,stage,name){return cd.units?_techAmt(cd,stage,name)/cd.units:getRate(stage,name);}
 
 // ===== رصيد الفني التراكمي: مستحقاته (أرشيف + احتساب مبكر) − اللي اتصرف له من الخزنة =====
-function _techPayments(name){
+function _techPaymentsRaw(name){
   return (DB.get('treasury')||[]).filter(t=>t.isSalary&&t.linkedId==='tech_'+name&&t.type==='out'&&!t.isTransfer);
 }
+// FIX #REV-SALARY: الدفعة اللي اتعملها تسوية عكسية (كاملة أو جزئية) بتتخصم من المصروف للشخص — الخزنة كانت بترجع لكن رصيده لأ
+function _netOfReversals(outs){
+  const rev={};
+  (DB.get('treasury')||[]).forEach(t=>{if(t.isReversal&&t.reversalOf)rev[t.reversalOf]=(rev[t.reversalOf]||0)+(+t.amount||0);});
+  return outs.map(t=>rev[t.id]?{...t,amount:(+t.amount||0)-rev[t.id]}:t).filter(t=>(+t.amount||0)>0.005);
+}
+function _techPayments(name){return _netOfReversals(_techPaymentsRaw(name));}
 // أول شهر ليه ترحيل أو صرف مسجل — منه بيبدأ الرصيد السابق (من غير رصيد افتتاحي)
 function _techStartYm(name){
   let first='';
   (DB.get('payrollTransfers')||[]).forEach(t=>{if(t.type==='tech'&&t.personName===name&&t.ym&&(!first||t.ym<first))first=t.ym;});
-  _techPayments(name).forEach(t=>{const m=t.salaryMonth||(t.date||'').slice(0,7);if(m&&(!first||m<first))first=m;});
+  _techPaymentsRaw(name).forEach(t=>{const m=t.salaryMonth||(t.date||'').slice(0,7);if(m&&(!first||m<first))first=m;});
   return first;
 }
 function _techBalance(name,from,to){
@@ -16860,18 +16976,12 @@ function fillSupSelects(){
   ['pur-supplier'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=opts});
 }
 function getSupDebt(supId){
-  // المعادلة الصحيحة: رصيد افتتاحي + إجمالي الفواتير - إجمالي المدفوع - إجمالي بيع الخامات لهذا المورد
-  const purs=DB.get('purchases')||[];
-  const supPurs=purs.filter(p=>p.supId===supId);
-  const tp=supPurs.reduce((a,p)=>a+Number(p.total||0),0);
-  const pp=supPurs.reduce((a,p)=>a+Number(p.paid||0),0);
-  const ob=_getSupplierOpeningBalance(supId);
-  // FIX #SUP-MATERIAL-SALE: بيع خامة (اشتريناها من مورد آخر) لهذا المورد يُعامل كتسوية
-  // (دائن) في حسابه — يقلل مديونيتنا له بنفس قيمة البيع، بنفس منطق الدفعة النقدية تمامًا.
-  const matSales=(DB.get('sup_material_sales')||[]).filter(m=>m.supId===supId);
-  const ms=matSales.reduce((a,m)=>a+Number(m.total||0),0);
-  const debt=Math.max(0,ob+tp-pp-ms);
-  return{total:tp,paid:pp,matSales:ms,debt,openingBal:ob};
+  // FIX #SUP-ONE-FORMULA: نفس معادلة كارت المورد (_supAccount): افتتاحي + فواتير − مدفوعات (sup_payments) − بيع خامات للمورد.
+  // كانت القائمة بتعتمد على purchases.paid (بيتحدّث بس لما الدفعة تتوزّع على فاتورة)، فأي دفعة زيادة عن الفواتير
+  // (زي سداد الرصيد الافتتاحي) كانت بتتجاهل ومديونية المورد بتطلع أكبر من الحقيقي.
+  const a=_supAccount(supId,'','');
+  const tp=(DB.get('purchases')||[]).filter(p=>p.supId===supId).reduce((s,p)=>s+Number(p.total||0),0);
+  return{total:tp,paid:a.paid+a.legacyPaid,matSales:a.matSales,debt:Math.max(0,a.total),openingBal:a.ob};
 }
 function updateErpBadges(){
   const purs=DB.get('purchases')||[];
@@ -16885,6 +16995,7 @@ function updateErpBadges(){
 /* ---- SUPPLIERS ---- */
 let _editSupId=null;
 function renderSuppliers(){
+  (function(){const st=document.getElementById('sup-stats');if(st&&!document.getElementById('sup-howto')){const d=document.createElement('div');d.id='sup-howto';d.style.marginBottom='8px';d.innerHTML=howtoHTML('suppliers');st.parentNode.insertBefore(d,st);}})();
   const sups=DB.get('suppliers')||[];
   const purs=DB.get('purchases')||[];
   const pays=DB.get('sup_payments')||[];
@@ -19105,11 +19216,12 @@ function _maybeSalaryReview(){
 }
 
 // ===== رصيد المندوب التراكمي (عمولة + راتب ثابت) − اللي اتصرف له — زي الفنيين، من غير ترحيل =====
-function _dgPayments(name){return (DB.get('treasury')||[]).filter(t=>t.isSalary&&t.linkedId==='dg_'+name&&t.type==='out'&&!t.isTransfer);}
+function _dgPaymentsRaw(name){return (DB.get('treasury')||[]).filter(t=>t.isSalary&&t.linkedId==='dg_'+name&&t.type==='out'&&!t.isTransfer);}
+function _dgPayments(name){return _netOfReversals(_dgPaymentsRaw(name));}
 function _dgStartYm(name){
   let first='';
   (DB.get('payrollTransfers')||[]).forEach(t=>{if(t.type==='delegate'&&t.personName===name&&t.ym&&(!first||t.ym<first))first=t.ym;});
-  _dgPayments(name).forEach(t=>{const m=_payMonth(t);if(m&&(!first||m<first))first=m;});
+  _dgPaymentsRaw(name).forEach(t=>{const m=_payMonth(t);if(m&&(!first||m<first))first=m;});
   return first;
 }
 function _dgEarnedBetween(dg,lo,hi){
@@ -19118,7 +19230,7 @@ function _dgEarnedBetween(dg,lo,hi){
   (DB.get('archive')||[]).forEach(r=>{
     if(r.delegate!==dg.name)return;
     const d=dOf(r);
-    if((!lo||d>=lo)&&(!hi||d<=hi))comm+=(+r.total||0)*(_recCommRate(r,dg.name)/100);
+    if((!lo||d>=lo)&&(!hi||d<=hi))comm+=_commBase(r)*(_recCommRate(r,dg.name)/100);
   });
   // الراتب الثابت بيستحق أول كل شهر (ym-01)
   let sal=0;
@@ -19194,7 +19306,7 @@ function _dgCaseRows(name,from,to){
     const d=r.archivedAt?_localDay(r.archivedAt):(r.date||'');
     if(!((!from||d>=from)&&(!to||d<=to)))return;
     const rate=_recCommRate(r,name);
-    out.push({caseId:r.caseId||r.invId||'-',client:r.client||'-',patient:r.noteName||'-',product:r.product||'-',teeth:r.teeth||[],total:+r.total||0,date:d||'-',rate,comm:(+r.total||0)*(rate/100)});
+    out.push({caseId:r.caseId||r.invId||'-',client:r.client||'-',patient:r.noteName||'-',product:r.product||'-',teeth:r.teeth||[],total:+r.total||0,date:d||'-',rate,comm:_commBase(r)*(rate/100)});
   });
   out.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   return out;
@@ -19656,14 +19768,40 @@ function _resolveClientKey(key){
   // لا id ولا اسم مطابق — تعامل معه كاسم خام (سجل يتيم)
   return {id:null,name:key};
 }
+// FIX #CLIENT-NAME-LINK: العملاء اللي ليهم نفس الاسم بالظبط (لازم نعرف لو الاسم فريد قبل ما ننسب سجل قديم لعميل)
+function _clientsNamed(name){
+  if(!name)return [];
+  return (DB.get('clients')||[]).filter(c=>c&&c.id&&c.name===name);
+}
+function _uniqueClientIdByName(name){
+  const a=_clientsNamed(name);
+  return a.length===1?a[0].id:null;
+}
+// FIX #CLIENT-KEY-DEDUP: مفتاح موحّد للعميل في كل أماكن تجميع المديونيات.
+// قبل كده كان المفتاح clientId||client، فالعميل اللي عنده فاتورة مربوطة وفاتورة قديمة بالاسم بس
+// كان بيتحسب عميلين (نفس الحساب مرتين) والإجمالي بيتضاعف. دلوقتي السجل القديم بيرجع لـ id العميل لو الاسم فريد.
+function _clientKeyOf(r){
+  if(!r)return '';
+  if(r.clientId)return r.clientId;
+  const name=r.client;
+  if(!name)return name;
+  const a=_clientsNamed(name);
+  if(a.length===1)return a[0].id;
+  return a.length>1?'name::'+name:name;
+}
 function _matchClientRecord(r,id,name){
-  // أولوية مطلقة لـ clientId؛ والاسم فقط كحل احتياطي لسجلات قديمة بلا clientId
-  if(id)return r.clientId===id;
+  // أولوية مطلقة لـ clientId؛ والسجل القديم بلا clientId يتنسب للعميل بالاسم لو الاسم فريد
+  if(id){
+    if(r.clientId)return r.clientId===id;
+    return !!r.client&&r.client===name&&_uniqueClientIdByName(name)===id;
+  }
   return !r.clientId && r.client===name;
 }
 // ===== رصيد العميل: صياغة موحّدة (الموجب = عميل مدين | السالب = عميل دائن للمعمل) =====
 function _balWord(x){x=+x||0;return x>0.005?'عميل مدين':(x<-0.005?'عميل دائن للمعمل':'حساب مسوّى');}
 function _balShort(x,c,f){f=f||fmt;x=+x||0;const a=Math.abs(x);if(a<=0.005)return f(0)+(c?' '+c:'');return _balWord(x)+' '+f(a)+(c?' '+c:'');}
+// صافي (تسويات − مردود): الموجب = تسويات خفّضت الدين، السالب = مردود زوّد الدين
+function _adjCell(x,c){x=+x||0;return Math.abs(x)<=0.005?'—':(x>0?fmt(x):'−'+fmt(-x))+' '+c;}
 function _balCell(bal,rem,c){return (+bal||0)<-0.005?_balShort(bal,c):fmt(rem)+' '+c;}
 // ===== لقطة يومية لأرصدة العملاء — بتتسجل بس لما الرصيد يتغيّر، عشان تعرف إمتى الرقم اتغيّر =====
 function _snapClientBalances(){
@@ -19702,8 +19840,8 @@ function _clientBalHistoryHTML(clientKey){
 }
 // سجلات مش مربوطة بعميل (مش داخلة في أي رصيد عميل لأنها من غير clientId)
 function _scanUnlinkedClientRecords(){
-  const trs=(DB.get('treasury')||[]).filter(t=>t.accType==='client'&&!t.clientId&&!t.isTransfer);
-  const arc=(DB.get('archive')||[]).filter(r=>!r.clientId);
+  const trs=(DB.get('treasury')||[]).filter(t=>t.accType==='client'&&!t.clientId&&!t.isTransfer&&!_uniqueClientIdByName(t.accName));
+  const arc=(DB.get('archive')||[]).filter(r=>!r.clientId&&!_uniqueClientIdByName(r.client));
   return {treasury:trs,archive:arc,total:trs.length+arc.length};
 }
 function openUnlinkedRecords(){
@@ -19717,7 +19855,11 @@ function openUnlinkedRecords(){
   openOv('ov-unlinked');
 }
 function _matchClientTreasury(t,id,name){
-  if(id)return t.clientId===id;
+  if(id){
+    if(t.clientId)return t.clientId===id;
+    // حركة قديمة بلا clientId: تتنسب للعميل بالاسم لو الاسم فريد (والحركة مش على مورد/موظف)
+    return !!t.accName&&t.accName===name&&(!t.accType||t.accType==='client')&&_uniqueClientIdByName(name)===id;
+  }
   return !t.clientId && t.accName===name;
 }
 function _getClientOpeningBalance(clientId){
@@ -19740,8 +19882,17 @@ function _clientAccountSummary(clientKey, from, to){
   // FIX #INVOICE-SETTLE: التسويات الجديدة مرتبطة بفاتورة محددة (invoiceId) — تلك الفواتير
   // تُستبعد بالكامل من الحساب (لا تُحسب ضمن الفواتير ولا يُطرح مبلغها كـ"مدفوع"، لتفادي
   // احتساب مزدوج). التسويات القديمة بدون invoiceId تفضل تعمل كإعفاء عام كالسابق.
-  const linkedSettledIds=new Set(settles.filter(s=>s.invoiceId).map(s=>s.invoiceId));
-  const legacySettles=settles.filter(s=>!s.invoiceId);
+  // FIX #SETTLE-AMOUNT: التسوية الكاملة (مجموع تسويات الفاتورة >= قيمتها) بتستبعد الفاتورة كلها.
+  // التسوية الجزئية (أقل من قيمتها) بتسيب الفاتورة في الحساب والمبلغ المسجّل بيتخصم كإعفاء — فالدين بينزل
+  // بالمبلغ اللي اتكتب بالظبط، ويتطابق مع تقارير الخسائر اللي بتجمع مبالغ التسويات.
+  const linkedSettledIds=new Set();
+  if(settles.some(s=>s.invoiceId)){
+    const _arcById=new Map(arc.map(r=>[r.id,r]));
+    const _stlSum={};
+    settles.forEach(s=>{if(s.invoiceId)_stlSum[s.invoiceId]=(_stlSum[s.invoiceId]||0)+(+s.amount||0);});
+    Object.keys(_stlSum).forEach(id=>{const inv=_arcById.get(id);if(!inv||_stlSum[id]>=(+inv.total||0)-0.005)linkedSettledIds.add(id);});
+  }
+  const legacySettles=settles.filter(s=>!s.invoiceId||!linkedSettledIds.has(s.invoiceId));
   // الرصيد الافتتاحي للعميل
   const openingBal=_getClientOpeningBalance(clientId);
   // ===== القاعدة الذهبية الموحّدة (بعد إلغاء مفهوم مديونية الفاتورة الفردية) =====
@@ -19774,12 +19925,14 @@ function _clientAccountSummary(clientKey, from, to){
   const periodSettles=legacySettles.filter(s=>_matchClientTreasury(s,clientId,clientName)&&(!from||s.date>=from)&&(!to||s.date<=to));
   const withdrawn=periodArc.reduce((s,r)=>s+ +r.total,0); // المسحوب = إجمالي الفواتير غير المسوّاة
   const realPaid=periodTrs.filter(t=>t.type==='in').reduce((s,t)=>s+ +t.amount,0); // المدفوع الحقيقي = كل مقبوضات الخزنة الفعلية
-  const settledAmt=periodSettles.reduce((s,x)=>s+ +x.amount,0); // تسويات عامة قديمة فقط = إعفاء محاسبي بدون فلوس حقيقية
-  const paid=realPaid+settledAmt; // المدفوع الإجمالي (لأغراض حساب الدين) = حقيقي + تسويات عامة قديمة
-  // الإجمالي = (رصيد افتتاحي + مديونية سابقة) + فواتير الفترة - (مدفوعات الفترة + تسويات الفترة)
+  const settledAmt=periodSettles.reduce((s,x)=>s+ +x.amount,0); // تسويات (عامة قديمة + جزئية) = إعفاء محاسبي بدون فلوس حقيقية
   const refunded=periodTrs.filter(t=>t.type==='out').reduce((s,t)=>s+ +t.amount,0); // مردود للعميل / تسويات عكسية
-  const totalDebt=(openingBal + prevDebtFromArc) + withdrawn - paid + refunded;
-  return {prevDebt:prevDebtFromArc, openingBal, withdrawn, paid, realPaid, settledAmt, refunded, totalDebt, periodArc, periodTrs, periodSettles};
+  // FIX #STATEMENT-RECONCILE: "المدفوع" هنا صافي (مقبوضات + تسويات − مردود) والمديونية السابقة بتشمل الرصيد الافتتاحي،
+  // عشان كل كشف (كارت/صورة/PDF/A4/واتساب) يتجمع بالظبط: سابق + فواتير − مدفوع = الإجمالي.
+  const paid=realPaid+settledAmt-refunded;
+  // الإجمالي = (رصيد افتتاحي + مديونية سابقة) + فواتير الفترة - المدفوع الصافي
+  const totalDebt=(openingBal + prevDebtFromArc) + withdrawn - paid;
+  return {prevDebt:openingBal+prevDebtFromArc, prevInvDebt:prevDebtFromArc, openingBal, withdrawn, paid, realPaid, settledAmt, refunded, totalDebt, periodArc, periodTrs, periodSettles};
 }
 // FIX #CL-DEBT-REPORT-DATE+DELEGATE: دالة موحّدة لبناء تقرير العملاء والمديونيات
 // مع دعم فلترة الفترة الزمنية (الفواتير المحسوبة ضمن withdrawn/tot تحترم الفترة)،
@@ -19794,8 +19947,10 @@ function _buildClDebtReport(from,to){
   const clM={};
   const _seenClKeys=new Set();
   arc.forEach(r=>{
-    const key=r.clientId||r.client;
-    if(!clM[key])clM[key]={name:r.client,clientId:r.clientId||'',cnt:0,tot:0,paid:0,rem:0,phone:r.phone||'',delegateId:'',delegateName:''};
+    // FIX #REPORT-RECONCILE: الفواتير المسوّاة تسوية كاملة مش داخلة في حساب العميل، فمتتعدّش في الحالات ولا المسحوب
+    if(isArchRowSettled(r.id))return;
+    const key=_clientKeyOf(r);
+    if(!clM[key])clM[key]={name:r.client,clientId:r.clientId||_uniqueClientIdByName(r.client)||'',cnt:0,tot:0,paid:0,rem:0,phone:r.phone||'',delegateId:'',delegateName:''};
     clM[key].cnt++;clM[key].tot+= +r.total;
     if(!clM[key].phone&&r.phone)clM[key].phone=r.phone;
     _seenClKeys.add(key);
@@ -19817,10 +19972,12 @@ function _buildClDebtReport(from,to){
       clM[key].prevDebt=periodSummary.prevDebt;
       clM[key].paidPeriod=Math.max(0,periodSummary.realPaid||0);
       clM[key].remPeriod=periodSummary.totalDebt;
+      clM[key].adjPeriod=(periodSummary.settledAmt||0)-(periodSummary.refunded||0);
     } else {
-      clM[key].prevDebt=0;
+      clM[key].prevDebt=liveSummary.prevDebt;
       clM[key].paidPeriod=clM[key].paidAllTime;
       clM[key].remPeriod=clM[key].remNow;
+      clM[key].adjPeriod=(liveSummary.settledAmt||0)-(liveSummary.refunded||0);
     }
     clM[key].paid=clM[key].paidPeriod; // توافق: عمود "المحصّل" أصبح خاص بالفترة
     clM[key].balPeriod=(from||to)?clM[key].remPeriod:clM[key].bal;
@@ -19838,9 +19995,10 @@ function _buildClDebtReport(from,to){
       const paidAllTime=Math.max(0,liveSummary.realPaid||0);
       clM[key]={name:cl.name,clientId:cl.id||'',cnt:0,tot:0,
         rem:debt,remNow:debt,paidAllTime,bal:liveSummary.totalDebt,balPeriod:periodSummary?periodSummary.totalDebt:liveSummary.totalDebt,
-        prevDebt:periodSummary?periodSummary.prevDebt:0,
+        prevDebt:periodSummary?periodSummary.prevDebt:liveSummary.prevDebt,
         paidPeriod:periodSummary?Math.max(0,periodSummary.realPaid||0):paidAllTime,
         remPeriod:periodSummary?periodSummary.totalDebt:debt,
+        adjPeriod:periodSummary?((periodSummary.settledAmt||0)-(periodSummary.refunded||0)):((liveSummary.settledAmt||0)-(liveSummary.refunded||0)),
         paid:periodSummary?Math.max(0,periodSummary.realPaid||0):paidAllTime,
         phone:cl.phone||cl.wa||'',delegateId:cl.delegateId||'',delegateName:cl.delegateName||''};
     }
@@ -19876,7 +20034,7 @@ function renderClientCard(){
   const from=document.getElementById('cc-from')?.value||'';
   const to=document.getElementById('cc-to')?.value||today();
   const c=cur();
-  const {prevDebt,openingBal,withdrawn,paid,totalDebt,periodArc,periodTrs}=_clientAccountSummary(clientKey,from,to);
+  const {prevInvDebt:prevDebt,openingBal,withdrawn,paid,refunded,totalDebt,periodArc,periodTrs}=_clientAccountSummary(clientKey,from,to);
   const statusMap={'unpaid':'غير مسدد','partial':'جزئي','settled':'مسدد','done':'منتهي'};
   const statusColor={'unpaid':'var(--red)','partial':'var(--orange)','settled':'var(--green)','done':'var(--text3)'};
   if(ccOut)ccOut.innerHTML=`
@@ -19902,6 +20060,7 @@ function renderClientCard(){
             <div style="background:var(--bg2);border-radius:8px;padding:10px">
               <div style="font-size:10px;color:var(--text3)">المدفوع خلال الفترة</div>
               <div style="font-size:16px;font-weight:900;color:var(--green)">${fmt(paid)} ${c}</div>
+              ${refunded>0.005?`<div style="font-size:10px;color:var(--text3);margin-top:2px">بعد خصم مردود ${fmt(refunded)} ${c}</div>`:''}
             </div>
             <div style="background:${totalDebt>0?'rgba(220,38,38,.12)':'rgba(22,163,74,.12)'};border:2px solid ${totalDebt>0?'var(--red)':'var(--green)'};border-radius:8px;padding:10px">
               <div style="font-size:10px;color:var(--text3)">${_balWord(totalDebt)}</div>
@@ -19962,6 +20121,22 @@ function _getSupplierOpeningBalance(supId){
   return sup.openingBalance.type==='payable' ? amt : -amt;
 }
 
+// حساب المورد (إشارة موجبة = علينا للمورد). from/to اختياريين.
+// legacyPaid: مدفوع قديم متسجّل على الفواتير بس من غير سجل في sup_payments — بيتحسب مرة واحدة ضمن الرصيد السابق.
+function _supAccount(supId,from,to){
+  const ob=_getSupplierOpeningBalance(supId);
+  const purs=(DB.get('purchases')||[]).filter(p=>p.supId===supId);
+  const pays=(DB.get('sup_payments')||[]).filter(p=>p.supId===supId);
+  const sales=(DB.get('sup_material_sales')||[]).filter(m=>m.supId===supId);
+  const sum=(arr,f)=>arr.reduce((t,x)=>t+(+f(x)||0),0);
+  const legacyPaid=Math.max(0,sum(purs,x=>x.paid)-sum(pays,x=>x.amount));
+  const before=d=>!!from&&(d||'')<from;
+  const inR=d=>(!from||(d||'')>=from)&&(!to||(d||'')<=to);
+  const prev=ob-legacyPaid+(from?sum(purs.filter(x=>before(x.date)),x=>x.total)-sum(pays.filter(x=>before(x.date)),x=>x.amount)-sum(sales.filter(x=>before(x.date)),x=>x.total):0);
+  const pursP=purs.filter(x=>inR(x.date)),paysP=pays.filter(x=>inR(x.date)),salesP=sales.filter(x=>inR(x.date));
+  const withdrawn=sum(pursP,x=>x.total),paid=sum(paysP,x=>x.amount),matSales=sum(salesP,x=>x.total);
+  return{ob,legacyPaid,prev,withdrawn,paid,matSales,total:prev+withdrawn-paid-matSales,purs:pursP,pays:paysP,sales:salesP};
+}
 function renderSupCard(){
   const supId=document.getElementById('sc-sup')?.value||'';
   const scOut=document.getElementById('sc-out');
@@ -19971,29 +20146,13 @@ function renderSupCard(){
   const c=cur();
   const sups=DB.get('suppliers')||[];
   const sup=sups.find(x=>x.id===supId)||{};
-  const allPurs=DB.get('purchases')||[];
-  const allPays=DB.get('sup_payments')||[];
-  // الرصيد الافتتاحي
-  const supOpeningBal=_getSupplierOpeningBalance(supId);
-  // المديونية السابقة قبل الفترة
-  // FIX #SUPCARD-PAID-SOURCE: كانت "المدفوع" بتتحسب من purchases.paid، وده حقل
-  // بيتحدث بس لما دفعة تتوزّع FIFO على فاتورة شراء غير مسددة. أي دفعة مالهاش
-  // فاتورة شراء ترتبط بيها (زي سداد رصيد افتتاحي، أو دفعة زايدة عن الفواتير)
-  // كانت بتتسجل في sup_payments بس تفضل متجاهَلة تمامًا في الملخص، فيظهر
-  // "المدفوع خلال الفترة = 0" و"الإجمالي المتبقي" بدون خصم السداد الفعلي.
-  // الحل: الاعتماد على sup_payments (المصدر الحقيقي للمبالغ المدفوعة) في كل
-  // مكان بدل purchases.paid، سواء للمديونية السابقة أو للمدفوع خلال الفترة.
-  const prevPurs=from?allPurs.filter(p=>p.supId===supId&&p.date<from):[];
-  const prevPurTotal=prevPurs.reduce((s,p)=>s+ +p.total,0);
-  const prevPays=from?allPays.filter(p=>p.supId===supId&&p.date<from):[];
-  const prevPaidTotal=prevPays.reduce((s,p)=>s+ +p.amount,0);
-  const prevDebt=Math.max(0,supOpeningBal+(from?prevPurTotal-prevPaidTotal:0));
-  // خلال الفترة
-  const purs=allPurs.filter(p=>p.supId===supId&&(!from||p.date>=from)&&(!to||p.date<=to));
-  const pays=allPays.filter(p=>p.supId===supId&&(!from||p.date>=from)&&(!to||p.date<=to));
-  const withdrawn=purs.reduce((s,p)=>s+ +p.total,0);
-  const paid=pays.reduce((s,p)=>s+ +p.amount,0);
-  const totalDebt=Math.max(0,(from?prevDebt:supOpeningBal)+withdrawn-paid);
+  // FIX #SUP-ONE-FORMULA: نفس معادلة قائمة الموردين (_supAccount) — فيها بيع الخامات للمورد، والرصيد السابق الدائن مبيتقصّش
+  const _sa=_supAccount(supId,from,to);
+  const supOpeningBal=_sa.ob;
+  const prevDebt=Math.max(0,_sa.prev);
+  const purs=_sa.purs,pays=_sa.pays;
+  const withdrawn=_sa.withdrawn,paid=_sa.paid,matSalesP=_sa.matSales;
+  const totalDebt=Math.max(0,_sa.total);
   if(scOut)scOut.innerHTML=`
     <div class="card">
       <div class="card-head"><h3>🏢 كارت مورد — ${sup.name||'—'}</h3><span style="color:var(--text3);font-size:11px">${from||'البداية'} → ${to}</span></div>
@@ -20017,6 +20176,10 @@ function renderSupCard(){
               <div style="font-size:10px;color:var(--text3)">المدفوع خلال الفترة</div>
               <div style="font-size:16px;font-weight:900;color:var(--green)">${fmt(paid)} ${c}</div>
             </div>
+            ${matSalesP>0.005?`<div style="background:var(--bg2);border-radius:8px;padding:10px">
+              <div style="font-size:10px;color:var(--text3)">بيع خامات للمورد (تسوية)</div>
+              <div style="font-size:16px;font-weight:900;color:var(--green)">${fmt(matSalesP)} ${c}</div>
+            </div>`:''}
             <div style="background:${totalDebt>0?'rgba(220,38,38,.12)':'rgba(22,163,74,.12)'};border:2px solid ${totalDebt>0?'var(--red)':'var(--green)'};border-radius:8px;padding:10px">
               <div style="font-size:10px;color:var(--text3)">الإجمالي المتبقي</div>
               <div style="font-size:18px;font-weight:900;color:${totalDebt>0?'var(--red)':'var(--green)'}">${fmt(totalDebt)} ${c}</div>
@@ -22030,7 +22193,7 @@ function renderBackup(){
     const arcTotal=archive.reduce((s,r)=>s+(+r.total||0),0);
     const tIn=treasury.filter(t=>t.type==='in').reduce((s,t)=>s+(+t.amount||0),0);
     const tOut=treasury.filter(t=>t.type==='out').reduce((s,t)=>s+(+t.amount||0),0);
-    const arcDebt=(()=>{const seen=new Set();let sum=0;archive.forEach(r=>{const key=r.clientId||r.client;if(seen.has(key))return;seen.add(key);if(typeof _clientAccountSummary==='function')sum+=Math.max(0,_clientAccountSummary(key).totalDebt);});return sum;})();
+    const arcDebt=(()=>{const seen=new Set();let sum=0;archive.forEach(r=>{const key=_clientKeyOf(r);if(seen.has(key))return;seen.add(key);if(typeof _clientAccountSummary==='function')sum+=Math.max(0,_clientAccountSummary(key).totalDebt);});return sum;})();
     const arcThisMonth=archive.filter(r=>(r.date||r.archivedAt||'').slice(0,7)===thisMonth);
     const clientTotals={};archive.forEach(r=>{clientTotals[r.client]=(clientTotals[r.client]||0)+(+r.total||0)});
     const topClients=Object.entries(clientTotals).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([n,v])=>n+': '+v.toLocaleString('en-US',{maximumFractionDigits:2})+' '+c);
@@ -22818,7 +22981,7 @@ function printDelCasesReport(){
   Object.keys(byDelegate).sort().forEach(function(name){
     byDelegate[name].forEach(function(r){
       const rate=_recCommRate(r,name);
-      const comm=(+r.total||0)*(rate/100);
+      const comm=_commBase(r)*(rate/100);
       grandTotal+=comm;
       rows.push([esc(name),'#'+esc(String(r.caseId||r.invId||'-')),esc(r.client||'-'),esc(r.noteName||'-'),fmt(+r.total||0)+' '+c,rate+'%',fmt(comm)+' '+c]);
     });
@@ -22920,7 +23083,7 @@ function printSingleDelegateSlip(name){
   let commTotal=0;
   const rows=filtered.map((r,i)=>{
     const rate=_recCommRate(r,name);
-    const comm=(+r.total||0)*(rate/100);
+    const comm=_commBase(r)*(rate/100);
     commTotal+=comm;
     return[i+1,'#'+esc(String(r.caseId||r.invId||'-')),esc(r.client||'-'),esc(r.noteName||'-'),fmt(+r.total||0)+' '+c,rate+'%',fmt(comm)+' '+c,
       r.archivedAt?_localDay(r.archivedAt):(r.date||'-')];
@@ -23032,8 +23195,8 @@ function printGeneralReport(type){
     const clFrom=document.getElementById('cl-rep-from')?.value||'';
     const clTo=document.getElementById('cl-rep-to')?.value||today();
     const {clList,totalDebt,totalCredit}=_buildClDebtReport(clFrom,clTo);
-    const rows=clList.map(function(e){const v=e[1];return[esc(v.name),esc(v.phone||'—'),v.cnt,((v.prevDebt||0)<-0.005?_balShort(v.prevDebt,c):fmt(v.prevDebt||0)+' '+c),fmt(v.tot)+' '+c,fmt(v.paidPeriod||0)+' '+c,_balCell(v.balPeriod,v.remPeriod||0,c),_balCell(v.bal,v.rem,c)];});
-    printPagedReport({title:titles[type],subtitle:(clFrom||'البداية')+' ← '+clTo,color:colors[type],accentColor:accentColors[type],headers:['العميل','الهاتف','الحالات','مديونية سابقة','المسحوب','المحصّل (الفترة)','المتبقي (نهاية الفترة)','المتبقي الآن'],rows:rows,footerRow:['الإجمالي','','','','','','',fmt(totalDebt)+' '+c+(totalCredit>0.005?' | عملاء دائنين للمعمل: '+fmt(totalCredit)+' '+c:'')],pageSize:25});
+    const rows=clList.map(function(e){const v=e[1];return[esc(v.name),esc(v.phone||'—'),v.cnt,((v.prevDebt||0)<-0.005?_balShort(v.prevDebt,c):fmt(v.prevDebt||0)+' '+c),fmt(v.tot)+' '+c,fmt(v.paidPeriod||0)+' '+c,_adjCell(v.adjPeriod,c),_balCell(v.balPeriod,v.remPeriod||0,c),_balCell(v.bal,v.rem,c)];});
+    printPagedReport({title:titles[type],subtitle:(clFrom||'البداية')+' ← '+clTo,color:colors[type],accentColor:accentColors[type],headers:['العميل','الهاتف','الحالات','مديونية سابقة','المسحوب','المحصّل (الفترة)','تسويات − مردود','المتبقي (نهاية الفترة)','المتبقي الآن'],rows:rows,footerRow:['الإجمالي','','','','','','','',fmt(totalDebt)+' '+c+(totalCredit>0.005?' | عملاء دائنين للمعمل: '+fmt(totalCredit)+' '+c:'')],pageSize:25});
   } else if(type==='del'){
     const degs=DB.get('delegates')||[];const delM={};
     // FIX #COMM-RATE-SYNC: التجميع الآن يحتفظ بكل حالة (cases) لحساب العمولة
@@ -23042,7 +23205,7 @@ function printGeneralReport(type){
     arc.forEach(function(r){if(!r.delegate)return;if(!delM[r.delegate])delM[r.delegate]={cnt:0,tot:0,cases:[]};delM[r.delegate].cnt++;delM[r.delegate].tot+= +r.total;delM[r.delegate].cases.push(r);});
     const rows=Object.entries(delM).map(function(e){
       const n=e[0];const v=e[1];
-      const comm=v.cases.reduce(function(s,r){return s+(+r.total||0)*(_recCommRate(r,n)/100);},0);
+      const comm=v.cases.reduce(function(s,r){return s+_commBase(r)*(_recCommRate(r,n)/100);},0);
       const avgRate=v.tot>0?(comm/v.tot*100):0;
       return[esc(n),v.cnt,fmt(v.tot)+' '+c,avgRate.toFixed(1)+'%',fmt(comm)+' '+c];
     });
@@ -23088,9 +23251,9 @@ function sendClientCardWA(){
   const res=_clientAccountSummary(clientKey,from,to);
   const debtLine=res.totalDebt>0.005?'🔴 '+_balWord(res.totalDebt)+': '+fmt(res.totalDebt)+' '+c:(res.totalDebt<-0.005?'✅ '+_balWord(res.totalDebt)+': '+fmt(Math.abs(res.totalDebt))+' '+c:'✅ حساب مسوّى');
   const msg=['🦷 '+_labLine(),_sep(),'📋 كارت حساب العميل: '+clientName,'📅 الفترة: '+(from||'البداية')+' ← '+to,'',
-    '📊 ملخص الحساب:','💰 إجمالي الفواتير: '+fmt(res.withdrawn)+' '+c,
+    '📊 ملخص الحساب:',(Math.abs(res.prevDebt)>0.005?'💳 '+(res.prevDebt<0?'رصيد سابق (عميل دائن للمعمل): ':'مديونية سابقة: ')+fmt(Math.abs(res.prevDebt))+' '+c:null),'💰 إجمالي الفواتير: '+fmt(res.withdrawn)+' '+c,
     '✅ إجمالي المدفوع: '+fmt(res.paid)+' '+c,debtLine,
-    _sep(),_labLine()].join('\n');
+    _sep(),_labLine()].filter(function(x){return x!==null;}).join('\n');
   waOrCopy(msg,{type:'client',name:clientName});
 }
 
@@ -24266,7 +24429,7 @@ function sendGeneralReportWA(type){
     // بنسبته الخاصة عبر getDelegateCommRate، بدل نسبة المندوب الإجمالية المبسطة.
     arc.forEach(function(r){if(!r.delegate)return;if(!delM[r.delegate])delM[r.delegate]={cnt:0,tot:0,cases:[]};delM[r.delegate].cnt++;delM[r.delegate].tot+= +r.total;delM[r.delegate].cases.push(r);});
     const commByDg={};
-    Object.entries(delM).forEach(function(e){commByDg[e[0]]=e[1].cases.reduce(function(s,r){return s+(+r.total||0)*(_recCommRate(r,e[0])/100);},0);});
+    Object.entries(delM).forEach(function(e){commByDg[e[0]]=e[1].cases.reduce(function(s,r){return s+_commBase(r)*(_recCommRate(r,e[0])/100);},0);});
     const totComm=Object.values(commByDg).reduce(function(s,v){return s+v;},0);
     const lines=['🦷 '+_labLine(),_sep(),'🤝 تقرير المناديب','📅 '+new Date().toLocaleDateString('ar-EG'),''];
     Object.entries(delM).forEach(function(e){lines.push('  • '+e[0]+': '+fmt(e[1].tot)+' '+c+' (عمولة: '+fmt(commByDg[e[0]])+' '+c+')');});
@@ -24434,7 +24597,7 @@ function copyReportSummary(type){
     // للعمولة لكل عميل (هذه النسخة الرابعة فاتت وقت إصلاح الجلسة السابقة).
     arc.forEach(function(r){if(!r.delegate)return;if(!delM[r.delegate])delM[r.delegate]={cnt:0,tot:0,cases:[]};delM[r.delegate].cnt++;delM[r.delegate].tot+= +r.total;delM[r.delegate].cases.push(r);});
     const commByDg={};
-    Object.entries(delM).forEach(function(e){commByDg[e[0]]=e[1].cases.reduce(function(s,r){return s+(+r.total||0)*(_recCommRate(r,e[0])/100);},0);});
+    Object.entries(delM).forEach(function(e){commByDg[e[0]]=e[1].cases.reduce(function(s,r){return s+_commBase(r)*(_recCommRate(r,e[0])/100);},0);});
     const totC=Object.values(commByDg).reduce(function(s,v){return s+v;},0);
     const lines=['🦷 '+labLine,sep,'🤝 تقرير المناديب','📅 '+new Date().toLocaleDateString('ar-EG'),''];
     Object.entries(delM).forEach(function(e){lines.push('  • '+e[0]+': '+fmt(e[1].tot)+' '+c+' (عمولة: '+fmt(commByDg[e[0]])+' '+c+')');});
