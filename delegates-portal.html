@@ -291,6 +291,41 @@ body{background:var(--bg);color:var(--text);font-family:'Cairo',sans-serif;min-h
 .an-sum-box{flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:9px 8px;text-align:center}
 .an-sum-box .n{font-size:18px;font-weight:900;color:var(--gold2)}
 .an-sum-box .l{font-size:10.5px;color:var(--text3);margin-top:2px;font-weight:700}
+
+/* ═══ STAGE 5 — مظهر Slate/Indigo + قايمة عائمة (CSS وتخطيط فقط) ═══ */
+body[data-theme],body{--bg:#f8fafc;--bg2:#ffffff;--bg3:#f1f5f9;--bg4:#e2e8f0;--text:#0f172a;--text2:#334155;--text3:#64748b;--gold:#4f46e5;--gold2:#4338ca;--teal:#0f766e;--border:#e2e8f0;--border2:#cbd5e1;--grad:#4f46e5;--ontext:#ffffff;--green:#15803d;--red:#b91c1c;--blue:#2563eb;--orange:#b45309;--purple:#6d28d9;--radius:8px}
+body{background:#f8fafc}
+.tabs{display:none!important}
+.theme-btn{display:none!important}
+.header{background:#fff;border-bottom:1px solid #e2e8f0;box-shadow:none;padding:10px 14px}
+.header-title{color:#0f172a;font-size:16px;font-weight:700;white-space:nowrap}
+.header .avatar{background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe}
+.search-wrap{background:#f8fafc;border:none}
+.search-box input{background:#fff;border:1px solid #cbd5e1;border-radius:8px}
+.search-box input:focus{border-color:#4f46e5;box-shadow:0 0 0 3px #e0e7ff}
+.card,.client-card,.comm-card,.deliv-card,.client-group{background:#fff;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 1px 2px rgba(15,23,42,.04);backdrop-filter:none;-webkit-backdrop-filter:none}
+.client-name{font-size:15px;color:#0f172a}
+.month-pill{background:#fff;border:1px solid #cbd5e1;color:#334155;border-radius:6px;font-weight:600}
+.month-pill.on{background:#4f46e5;border-color:#4f46e5;color:#fff}
+.comm-total{color:#0f172a;font-size:30px}
+.stat-pill{border-radius:6px;font-weight:600}
+.pill-blue{background:#eef2ff!important;color:#4338ca!important}.pill-orange{background:#fef3c7!important;color:#92400e!important}.pill-green{background:#dcfce7!important;color:#166534!important}.pill-red{background:#fee2e2!important;color:#991b1b!important}
+.btn,.btn-gold{box-shadow:none;border-radius:6px}
+.content{padding-bottom:104px}
+/* زر التحليلات: ينزل تحت شمال (كان فوق وبيغطي فلتر التاريخ بعد إخفاء شريط التابات) */
+.analytics-fab{top:auto;bottom:92px;left:14px;width:46px;height:46px}
+/* القايمة العائمة: z-index أقل من النوافذ (999) ومن درج التحليلات (199-200) */
+.nav-fab{position:fixed;bottom:20px;right:16px;width:56px;height:56px;border-radius:50%;border:none;background:#4f46e5;color:#fff;display:none;align-items:center;justify-content:center;cursor:pointer;z-index:150;box-shadow:0 6px 18px rgba(79,70,229,.45)}
+.nav-fab.show{display:flex}
+.nav-fab:active{transform:scale(.94)}
+.nav-fab svg{width:26px;height:26px}
+.nav-ov{position:fixed;inset:0;background:rgba(15,23,42,.35);opacity:0;pointer-events:none;transition:opacity .18s;z-index:148}
+.nav-ov.open{opacity:1;pointer-events:auto}
+.nav-menu{position:fixed;bottom:88px;right:16px;width:230px;max-width:calc(100vw - 32px);background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.22);padding:6px;z-index:149;transform:translateY(12px) scale(.97);transform-origin:bottom right;opacity:0;pointer-events:none;transition:.18s}
+.nav-menu.open{transform:none;opacity:1;pointer-events:auto}
+.nav-item{display:flex;align-items:center;gap:12px;padding:12px 12px;border-radius:8px;font-size:15px;font-weight:600;color:#334155;cursor:pointer}
+.nav-item svg{width:20px;height:20px;flex:none}
+.nav-item.on{background:#eef2ff;color:#4338ca}
 </style>
 </head>
 <body>
@@ -569,10 +604,12 @@ async function hashPassword(pass){
   const buf=await crypto.subtle.digest('SHA-256',enc.encode(pass));
   return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
 }
+function _isHash(v){return typeof v==='string'&&/^[0-9a-f]{64}$/i.test(v);}
 async function verifyPassword(pass,stored){
   if(!stored)return false;
-  if(stored.length!==64)return pass===stored;
-  return (await hashPassword(pass))===stored;
+  stored=String(stored);
+  if(!_isHash(stored))return pass===stored; // نص قديم: يُقارن كنص (ويُرقّى لهاش عند أول دخول ناجح في doLogin)
+  return (await hashPassword(pass))===stored.toLowerCase();
 }
 
 // ═══════════════════════════════════════
@@ -592,7 +629,7 @@ function cycleTheme(){
 }
 (function(){applyTheme(localStorage.getItem('dp_theme')||'goldblack');})();
 
-function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function fmt(n){return Number(n||0).toLocaleString('ar-EG');}
 // تنسيق تاريخ ووقت مقروء (يوم/شهر/سنة - hh:mm بنظام ١٢ ساعة) — مستخدمة لعرض
 // لحظة نزول التسليم فعليًا من السيستم الكبير (بروفة/أرشيف)، مش تاريخ الحالة نفسها
@@ -667,6 +704,15 @@ async function doLogin(){
     const users=toArr(await fbGet('data/shared/users'));
     const u=users.find(x=>x.role==='delegate'&&(x.name===uname||x.email===uname)&&x.active!==false);
     if(!u||!(await verifyPassword(pass,u.passHash||u.pass||''))){showErr();return;}
+    // ترقية كلمة سر قديمة (نص عادي) لهاش بعد دخول ناجح — تحديث حقلين فقط في سجل المستخدم نفسه، وأي فشل يُتجاهل ولا يمنع الدخول
+    try{
+      if(!_isHash(u.passHash||u.pass||'')){
+        const raw=await fbGet('data/shared/users');
+        const ents=Array.isArray(raw)?raw.map((v,i)=>[String(i),v]):Object.entries(raw||{});
+        const hit=ents.find(([k,v])=>v&&v.role==='delegate'&&v.name===u.name&&v.email===u.email&&(v.passHash||v.pass||'')===(u.passHash||u.pass||''));
+        if(hit)await fbUpdate('data/shared/users/'+hit[0],{passHash:await hashPassword(pass),pass:null});
+      }
+    }catch(e){console.warn('pass upgrade skipped',e&&(e.code||e.message));}
     const delegates=toArr(await fbGet('data/shared/delegates'));
     const del=delegates.find(d=>d.name===u.name)||{};
     _user={name:u.name,id:del.id||u.uid||u.name,commRate:del.comm||0,salary:del.salary||0};
@@ -858,15 +904,17 @@ async function loadTab(tab){
 let _clientMonth='current';
 let _clientCustomRange={}; // {[clientId]: {from,to}} — فترة مخصصة لكارت حساب عميل معين (تتجاوز فلتر الشهر)
 function _clientCommRate(cl){
-  // العمولة المخصصة لكل عميل متسجّلة جوه سجل المندوب نفسه data/shared/delegates → clients[]
-  // بنفس شكل صفحة "ربط العملاء بالمناديب" بالظبط: {clientId, commEnabled, commRate}
+  // نسبة العمولة بتتخزن مرة واحدة على سجل العميل نفسه (client.commRate) في السيستم الكبير:
+  // فاضية = النسبة الافتراضية للمندوب | 0 = لا عمولة | رقم = نسبة خاصة بالعميل
   if(!cl)return {rate:_user.commRate||0,registered:false};
-  const link=_myDelegateClientMap[cl.id];
-  if(link){
-    if(link.commEnabled===false)return {rate:0,registered:true}; // العمولة متقفلة لهذا العميل تحديدًا
-    return {rate:+link.commRate||0,registered:true};
-  }
-  return {rate:_user.commRate||0,registered:false};
+  const raw=cl.commRate;
+  if(raw!==null&&raw!==undefined&&raw!==''&&!isNaN(+raw))return {rate:Math.max(0,Math.min(100,+raw)),registered:true};
+  return {rate:_user.commRate||0,registered:!!_myDelegateClientMap[cl.id]};
+}
+// نسبة حالة مؤرشفة: النسبة المثبّتة وقت الأرشفة (commRateSnap) لو موجودة، وإلا نسبة العميل الحالية
+function _recRate(r,cl){
+  if(r&&r.commRateSnap!==undefined&&r.commRateSnap!==null&&!isNaN(+r.commRateSnap))return +r.commRateSnap;
+  return _clientCommRate(cl).rate;
 }
 function _monthKey(dateStr){ // 'YYYY-MM' من تاريخ نصي أو timestamp
   if(!dateStr)return null;
@@ -886,6 +934,8 @@ function _caseMonthKey(r){ return _monthKey(r.archivedAt)||_monthKey(r.date)||_m
 // (رصيد افتتاحي + مديونية سابقة + فواتير/مدفوعات الفترة - التسويات) لكن مقصور على
 // بيانات هذا المندوب المحمّلة مسبقًا (_archive/_treasury/_mySettlements)
 // ═══════════════════════════════════════
+// تاريخ محلي (مش UTC) — بنفس منطق السيستم الكبير
+function _localDayP(ts){const d=new Date(ts);if(isNaN(d))return '';return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function _matchClRec(r,cl){ return cl.id?r.clientId===cl.id:(!r.clientId&&r.client===cl.name); }
 function _matchClTrs(t,cl){ return cl.id?t.clientId===cl.id:(!t.clientId&&t.accName===cl.name); }
 function _clOpeningBal(cl){
@@ -897,12 +947,14 @@ function _clientAccountSummaryD(cl,from,to){
   const linkedSettledIds=new Set(_mySettlements.filter(s=>s.invoiceId).map(s=>s.invoiceId));
   const legacySettles=_mySettlements.filter(s=>!s.invoiceId);
   const openingBal=_clOpeningBal(cl);
-  const dOf=r=>r.archivedAt?new Date(r.archivedAt).toISOString().split('T')[0]:(r.date||'');
+  const dOf=r=>r.archivedAt?_localDayP(r.archivedAt):(r.date||'');
   const prevArc=from?_archive.filter(r=>_matchClRec(r,cl)&&dOf(r)<from&&!linkedSettledIds.has(r.id)):[];
   const prevArcTotal=prevArc.reduce((s,r)=>s+(+r.total||0),0);
   const prevTrsPaid=(from?_treasury.filter(t=>_matchClTrs(t,cl)&&t.date<from&&!t.isTransfer&&t.type==='in'):[]).reduce((s,t)=>s+ +t.amount,0);
   const prevSettled=(from?legacySettles.filter(s=>_matchClTrs(s,cl)&&s.date<from):[]).reduce((s,x)=>s+ +x.amount,0);
-  const prevDebt=prevArcTotal-prevTrsPaid-prevSettled;
+  // حركات out على حساب العميل (رد فلوس / تسوية عكسية) بتتحسب زي السيستم الكبير بالظبط
+  const prevTrsOut=(from?_treasury.filter(t=>_matchClTrs(t,cl)&&t.date<from&&!t.isTransfer&&t.type==='out'):[]).reduce((s,t)=>s+ +t.amount,0);
+  const prevDebt=prevArcTotal-prevTrsPaid+prevTrsOut-prevSettled;
   const periodArc=_archive.filter(r=>_matchClRec(r,cl)&&(!from||dOf(r)>=from)&&(!to||dOf(r)<=to)&&!linkedSettledIds.has(r.id));
   const periodTrs=_treasury.filter(t=>_matchClTrs(t,cl)&&(!from||t.date>=from)&&(!to||t.date<=to)&&!t.isTransfer);
   const periodSettles=legacySettles.filter(s=>_matchClTrs(s,cl)&&(!from||s.date>=from)&&(!to||s.date<=to));
@@ -910,8 +962,9 @@ function _clientAccountSummaryD(cl,from,to){
   const realPaid=periodTrs.filter(t=>t.type==='in').reduce((s,t)=>s+ +t.amount,0);
   const settledAmt=periodSettles.reduce((s,x)=>s+ +x.amount,0);
   const paid=realPaid+settledAmt;
-  const totalDebt=(openingBal+prevDebt)+withdrawn-paid;
-  return {prevDebt,openingBal,withdrawn,paid,realPaid,settledAmt,totalDebt,periodArc,periodTrs};
+  const refunded=periodTrs.filter(t=>t.type==='out').reduce((s,t)=>s+ +t.amount,0);
+  const totalDebt=(openingBal+prevDebt)+withdrawn-paid+refunded;
+  return {prevDebt,openingBal,withdrawn,paid,realPaid,settledAmt,refunded,totalDebt,periodArc,periodTrs};
 }
 // فترة كارت الحساب المالي — مبنية على الشهر المختار من فلتر "عملائي" (📅 الكل / شهر معيّن)
 function _accPeriodFromMonth(curMonthKey){
@@ -991,7 +1044,7 @@ function renderClients(){
         <!-- الحالات المنتهية (مؤرشفة) — قسم مميز -->
         ${cArchive.length?`<div style="border-top:2px solid var(--gold);margin-top:10px;padding-top:8px">
           <div style="font-size:13px;font-weight:900;color:var(--gold2);margin-bottom:6px">✅ الحالات المنتهية (مؤرشفة)</div>
-          ${cArchive.map(r=>{const h=_deliveryLog.find(x=>x.sourceId===r.id);const hs=h?h.handoverStatus:null;return`<div class="case-row"><div class="case-row-head"><span>#${esc(String(r.caseId||'-'))} ${esc(r.noteName?'· '+r.noteName:'')}</span><span class="deliv-badge ${hs==='returned'?'returned':'delivered'}">${hs==='returned'?'↩️ مرتجع':hs==='delivered'?'✅ تم التسليم':'أرشيف'}</span></div><div style="font-size:12px;color:var(--text3)">${esc(r.product||'-')} · ${esc(r.archivedAt?new Date(r.archivedAt).toISOString().split('T')[0]:r.date||'-')} ${+r.remaining>0?`· <span style="color:var(--red)">متبقي: ${fmt(r.remaining)}</span>`:''}</div></div>`}).join('')}
+          ${cArchive.map(r=>{const h=_deliveryLog.find(x=>x.sourceId===r.id);const hs=h?h.handoverStatus:null;return`<div class="case-row"><div class="case-row-head"><span>#${esc(String(r.caseId||'-'))} ${esc(r.noteName?'· '+r.noteName:'')}</span><span class="deliv-badge ${hs==='returned'?'returned':'delivered'}">${hs==='returned'?'↩️ مرتجع':hs==='admin_cancelled'?'🚫 ملغية من الإدارة':hs==='delivered'?(h&&h.byAdmin?'✅ تم التسليم (إدارة)':'✅ تم التسليم'):'أرشيف'}</span></div><div style="font-size:12px;color:var(--text3)">${esc(r.product||'-')} · ${esc(r.archivedAt?_localDayP(r.archivedAt):r.date||'-')} ${+r.remaining>0?`· <span style="color:var(--red)">متبقي: ${fmt(r.remaining)}</span>`:''}</div></div>`}).join('')}
         </div>`:''}
         <!-- 🃏 كارت حساب العميل — نفس منطق السيستم الكبير -->
         <div style="border-top:2px solid var(--gold);margin-top:10px;padding-top:8px">
@@ -1020,7 +1073,7 @@ function renderClients(){
           ${acc.periodArc.length?`<div style="font-size:12px;font-weight:700;color:var(--text2);margin-bottom:4px">📄 فواتير الفترة</div>
           <div style="overflow-x:auto;margin-bottom:8px"><table style="width:100%;font-size:11px;border-collapse:collapse">
             <tr style="color:var(--text3);text-align:right"><th style="padding:3px">رقم</th><th style="padding:3px">بيان</th><th style="padding:3px">المنتج</th><th style="padding:3px">كمية</th><th style="padding:3px">الإجمالي</th><th style="padding:3px">التاريخ</th></tr>
-            ${acc.periodArc.map(r=>`<tr style="border-top:1px solid var(--border)"><td style="padding:3px">${esc(String(r.invId||r.caseId||'-'))}</td><td style="padding:3px">${esc(r.noteName||'-')}</td><td style="padding:3px">${esc(r.product||'-')}</td><td style="padding:3px">${r.qty||1}</td><td style="padding:3px">${fmt(r.total)}</td><td style="padding:3px">${esc(r.archivedAt?new Date(r.archivedAt).toISOString().split('T')[0]:(r.date||'-'))}</td></tr>`).join('')}
+            ${acc.periodArc.map(r=>`<tr style="border-top:1px solid var(--border)"><td style="padding:3px">${esc(String(r.invId||r.caseId||'-'))}</td><td style="padding:3px">${esc(r.noteName||'-')}</td><td style="padding:3px">${esc(r.product||'-')}</td><td style="padding:3px">${r.qty||1}</td><td style="padding:3px">${fmt(r.total)}</td><td style="padding:3px">${esc(r.archivedAt?_localDayP(r.archivedAt):(r.date||'-'))}</td></tr>`).join('')}
           </table></div>`:''}
           ${acc.periodTrs.length?`<div style="font-size:12px;font-weight:700;color:var(--text2);margin-bottom:4px">💳 حركات مالية</div>
           <div style="overflow-x:auto"><table style="width:100%;font-size:11px;border-collapse:collapse">
@@ -1098,7 +1151,7 @@ function printClientAccountCard(clientId){
   </div>
   <h3>📄 فواتير الفترة (${acc.periodArc.length})</h3>
   <table><tr><th>رقم</th><th>بيان</th><th>المنتج</th><th>كمية</th><th>الإجمالي</th><th>التاريخ</th></tr>
-    ${acc.periodArc.map(r=>`<tr><td>${esc(String(r.invId||r.caseId||'-'))}</td><td>${esc(r.noteName||'-')}</td><td>${esc(r.product||'-')}</td><td>${r.qty||1}</td><td>${fmt(r.total)}</td><td>${esc(r.archivedAt?new Date(r.archivedAt).toISOString().split('T')[0]:(r.date||'-'))}</td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;color:#999">لا توجد فواتير</td></tr>'}
+    ${acc.periodArc.map(r=>`<tr><td>${esc(String(r.invId||r.caseId||'-'))}</td><td>${esc(r.noteName||'-')}</td><td>${esc(r.product||'-')}</td><td>${r.qty||1}</td><td>${fmt(r.total)}</td><td>${esc(r.archivedAt?_localDayP(r.archivedAt):(r.date||'-'))}</td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;color:#999">لا توجد فواتير</td></tr>'}
   </table>
   ${acc.periodTrs.length?`<h3>💳 التعاملات المالية (${acc.periodTrs.length})</h3>
   <table><tr><th>رقم</th><th>النوع</th><th>المبلغ</th><th>الخزنة</th><th>ملاحظات</th><th>التاريخ</th></tr>
@@ -1172,7 +1225,7 @@ function buildDailyReportMsg(){
   // المصدر هنا لوج التأكيد المعزول (delegateHandoverLog) مش أرشيف السيستم الكبير —
   // التاب مجرد بيوثّق إن المندوب أكّد التسليم/الارتجاع، من غير أي لمس لسجلات الأرشيف الحقيقية
   const todayLog=_deliveryLog.filter(r=>{const d=shiftToday(r.createdAt);return d>=fromDate&&d<=toDate;});
-  const delivered=todayLog.filter(r=>r.handoverStatus==='delivered');
+  const delivered=todayLog.filter(r=>r.handoverStatus==='delivered'&&!r.byAdmin); // تسليمات الإدارة مبتتعدّش في تقرير المندوب
   const returned=todayLog.filter(r=>r.handoverStatus==='returned');
   // تحصيل/استلام من عميل مالوش تسليم النهارده أصلاً — مسجّل يدويًا من أزرار العملاء الجانبية
   const manual=todayLog.filter(r=>r.handoverStatus==='manual');
@@ -1395,7 +1448,7 @@ let _pendingGroups={};
 // ═══════════════════════════════════════
 const NEGLECT_DAYS=7;
 function _clientLastActivityAt(cl){
-  const logs=_deliveryLog.filter(h=>(cl.id&&h.clientId===cl.id)||h.client===cl.name);
+  const logs=_deliveryLog.filter(h=>!h.byAdmin&&((cl.id&&h.clientId===cl.id)||h.client===cl.name)); // إجراءات الإدارة مبتتحسبش نشاط للمندوب
   if(!logs.length)return 0;
   return Math.max(...logs.map(h=>+h.createdAt||0));
 }
@@ -2336,7 +2389,7 @@ function renderCommission(){
     const total=+r.total||0;
     const cl=_myClients.find(c=>c.name===r.client);
     const cr=_clientCommRate(cl);
-    const comm=total*(cr.rate/100);
+    const comm=total*(_recRate(r,cl)/100);
     totalComm+=comm;
     const cn=r.client||'-';
     if(!byClient[cn])byClient[cn]={cases:0,total:0,comm:0,rate:cr.rate,registered:cr.registered};
@@ -2348,12 +2401,12 @@ function renderCommission(){
 
   // بطاقة اليوم — بنفس تعريف يوم الشغل (٣ العصر لـ٣ الفجر)
   const shiftDate=shiftToday();
-  const deliveredSourceIds=new Set(_deliveryLog.filter(h=>h.handoverStatus==='delivered'&&shiftToday(h.createdAt)===shiftDate).map(h=>h.sourceId));
+  const deliveredSourceIds=new Set(_deliveryLog.filter(h=>h.handoverStatus==='delivered'&&!h.byAdmin&&shiftToday(h.createdAt)===shiftDate).map(h=>h.sourceId));
   const todayDelivered=_archive.filter(r=>deliveredSourceIds.has(r.id));
   const todaySales=todayDelivered.reduce((s,r)=>s+(+r.total||0),0);
   const todayComm=todayDelivered.reduce((s,r)=>{
     const cl=_myClients.find(c=>c.name===r.client);
-    return s+(+r.total||0)*(_clientCommRate(cl).rate/100);
+    return s+(+r.total||0)*(_recRate(r,cl)/100);
   },0);
 
   c.innerHTML=pills+`
@@ -2627,6 +2680,45 @@ window.addEventListener('load',async ()=>{
   }
   // مفيش جلسة محفوظة — يفضل شاشة تسجيل الدخول ظاهرة وينتظر إدخال بيانات حقيقية
 });
+</script>
+<script>
+/* STAGE 5: قايمة عائمة — واجهة فقط. بتنادي نفس switchTab وبتستخدم نفس عناصر .tab المخفية، ومفيش منطق اتغيّر. */
+(function(){
+  var I={
+    clients:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14c2.4 0 4 1.8 4 4.5"/></svg>',
+    cases:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>',
+    deliveries:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h12v10H2zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>',
+    visits:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14-4M4 4v4h4M4 13a8 8 0 0 0 14 4M20 20v-4h-4"/></svg>',
+    commission:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg>',
+    addclient:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>'
+  };
+  var L=[['clients','عملائي'],['cases','الحالات'],['deliveries','التسليمات'],['visits','متابعة زيارة'],['commission','عمولتي'],['addclient','زيارة جديدة']];
+  function init(){
+    if(document.getElementById('nav-fab'))return;
+    var fab=document.createElement('button');fab.id='nav-fab';fab.className='nav-fab';fab.setAttribute('aria-label','القائمة');
+    fab.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+    var ov=document.createElement('div');ov.id='nav-ov';ov.className='nav-ov';
+    var m=document.createElement('div');m.id='nav-menu';m.className='nav-menu';
+    m.innerHTML=L.map(function(x){return '<div class="nav-item" data-k="'+x[0]+'">'+I[x[0]]+'<span>'+x[1]+'</span></div>';}).join('');
+    document.body.appendChild(ov);document.body.appendChild(m);document.body.appendChild(fab);
+    function mark(){m.querySelectorAll('.nav-item').forEach(function(e){e.classList.toggle('on',e.dataset.k===_curTab);});}
+    function closeM(){ov.classList.remove('open');m.classList.remove('open');}
+    function openM(){mark();ov.classList.add('open');m.classList.add('open');}
+    fab.onclick=function(){m.classList.contains('open')?closeM():openM();};
+    ov.onclick=closeM;
+    document.addEventListener('keydown',function(e){if(e.key==='Escape')closeM();});
+    m.querySelectorAll('.nav-item').forEach(function(e){e.onclick=function(){
+      var k=e.dataset.k;var t=Array.prototype.find.call(document.querySelectorAll('#main-tabs .tab'),function(x){return (x.getAttribute('onclick')||'').indexOf("'"+k+"'")>-1;});
+      closeM();if(t)switchTab(k,t);
+    };});
+    // الزر يظهر بعد تسجيل الدخول بس (لما شاشة الدخول تتخفي)
+    var ls=document.getElementById('login-screen');
+    function sync(){fab.classList.toggle('show',!ls||ls.classList.contains('hidden'));}
+    if(ls)new MutationObserver(sync).observe(ls,{attributes:true,attributeFilter:['class']});
+    sync();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
 </script>
 </body>
 </html>
