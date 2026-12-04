@@ -5371,6 +5371,7 @@ const DB = {
   },
   set(k, v) {
     this._c[k] = v;
+    if(k==='treasury'||k==='archive'||k==='delegates'||k==='settlements'||k==='payrollTransfers'){if(typeof _pubDgStmtSoon==='function')_pubDgStmtSoon();}
     try { localStorage.setItem('plp_' + k, JSON.stringify(v)); } catch(e) {}
     window._lastLocalWrite = Date.now(); // FIX #REALTIME: منع loop
     if(this._wt[k]) clearTimeout(this._wt[k]);
@@ -6332,6 +6333,7 @@ function _saveTreasury(list){
   // تحديث الكاش المحلي فوراً بشكل array — للتوافق الكامل مع كل الكود الحالي
   // (عشرات الأماكن) اللي بيقرأ DB.get('treasury') ويتوقعها array عادية.
   DB._c['treasury'] = list;
+  try{ if(typeof _pubDgStmtSoon==='function')_pubDgStmtSoon(); }catch(e){}
   try{ localStorage.setItem('plp_treasury', JSON.stringify(list)); }catch(e){}
   // إلغاء أي كتابة استبدال-كامل قديمة كانت مجدولة (لو أي كود قديم استخدم DB.set
   // مباشرة على 'treasury' قبل هذا التعديل)، حتى لا تُطبَّق لاحقاً فوق كتابتنا الجراحية.
@@ -8473,6 +8475,7 @@ function saveClient(){
   const oldName=oldClient?oldClient.name:null;
   if(_clId)list=list.map(x=>x.id===_clId?data:x);else list.push(data);
   DB.set('clients',list);
+  if(_clId&&dg&&(!oldClient||oldClient.delegateId!==dg.id))_syncOpenCasesDelegateMany([data.id],dg);
   // ===== تتبع: تسجيل إضافة/تعديل بيانات العميل (خاصة الرصيد الافتتاحي) =====
   logActivity(_clId?'client.edit':'client.add',{
     client:data.name,
@@ -9112,6 +9115,18 @@ function renderDgClientsAssign(){
   fillDgBulkTransferSel(true);
 }
 
+// ===== FIX #DG-CASE-LINK: ربط الحالة بكود المندوب (مش بالاسم بس) + تحديث الحالات المفتوحة لما العميل يتنقل =====
+function _dgIdByName(n){if(!n)return '';const d=(DB.get('delegates')||[]).find(x=>x.name===n);return d?d.id:'';}
+function _syncOpenCasesDelegateMany(ids,dg){
+  // الدفتر والبروفة (الحالات المفتوحة) بس. الأرشيف بيفضل زي ما هو عشان الحسابات والعمولات المقفولة ما تتغيرش.
+  if(!dg||!ids||!ids.length)return;
+  const set=new Set(ids);
+  ['dafter','proof'].forEach(key=>{
+    const l=DB.get(key)||[];let ch=false;
+    const f=l.map(r=>{if(r&&r.clientId&&set.has(r.clientId)&&(r.delegate!==dg.name||r.delegateId!==dg.id)){ch=true;return {...r,delegate:dg.name,delegateId:dg.id};}return r;});
+    if(ch)DB.set(key,f);
+  });
+}
 function assignClientDg(clientId, newDgId){
   if(!can('masterdata.delegates')){toast('ليس لديك صلاحية إدارة المناديب','err');renderDgClientsAssign();return;}
   const dgs = DB.get('delegates')||[];
@@ -9128,6 +9143,7 @@ function assignClientDg(clientId, newDgId){
       if(!newDg.clients)newDg.clients=[];
       if(!newDg.clients.find(c=>c.clientId===clientId)) newDg.clients.push({clientId,clientName:cl.name});
       DB.set('clients',clients.map(x=>x.id===clientId?{...x,delegateId:newDg.id,delegateName:newDg.name}:x));
+      _syncOpenCasesDelegateMany([clientId],newDg);
     }
   } else {
     DB.set('clients',clients.map(x=>x.id===clientId?{...x,delegateId:'',delegateName:''}:x));
@@ -9202,6 +9218,7 @@ function bulkTransferDgClients(){
       if(!to.clients.find(c=>c.clientId===entry.clientId)) to.clients.push({clientId:entry.clientId,clientName:entry.clientName});
       updated = updated.map(x=>x.id===entry.clientId?{...x,delegateId:to.id,delegateName:to.name}:x);
     });
+    _syncOpenCasesDelegateMany((from.clients||[]).map(e=>e.clientId),to);
     from.clients=[];
     DB.set('clients',updated);
     DB.set('delegates',dgs);
@@ -9308,7 +9325,7 @@ function dgAccAddClient(dgId){
   if(!dg.clients)dg.clients=[];
   dg.clients.push({clientId,clientName:cl.name||clientId});
   DB.set('delegates',dgs);
-  if(cl.id)DB.set('clients',clients.map(x=>x.id===cl.id?{...x,delegateId:dg.id,delegateName:dg.name}:x));
+  if(cl.id){DB.set('clients',clients.map(x=>x.id===cl.id?{...x,delegateId:dg.id,delegateName:dg.name}:x));_syncOpenCasesDelegateMany([cl.id],dg);}
   _dgAccOpen[dgId]=true;
   renderDgAccordion();renderDelegates();
   toast('تم إضافة العميل للمندوب');
@@ -9361,7 +9378,7 @@ function dgAccTransferOne(dgId){
   // تحديث ربط العميل نفسه
   const clients=DB.get('clients')||[];
   const cl=clients.find(x=>x.id===clientId);
-  if(cl)DB.set('clients',clients.map(x=>x.id===clientId?{...x,delegateId:to.id,delegateName:to.name}:x));
+  if(cl){DB.set('clients',clients.map(x=>x.id===clientId?{...x,delegateId:to.id,delegateName:to.name}:x));_syncOpenCasesDelegateMany([clientId],to);}
   DB.set('delegates',dgs);
   _dgAccOpen[dgId]=true;_dgAccOpen[toDgId]=true;
   renderDgAccordion();renderDelegates();
@@ -9385,6 +9402,7 @@ function dgAccTransferAll(dgId){
       if(!to.clients.find(c=>c.clientId===entry.clientId))to.clients.push({clientId:entry.clientId,clientName:entry.clientName});
       updatedClients=updatedClients.map(x=>x.id===entry.clientId?{...x,delegateId:to.id,delegateName:to.name}:x);
     });
+    _syncOpenCasesDelegateMany((from.clients||[]).map(e=>e.clientId),to);
     from.clients=[];
     DB.set('clients',updatedClients);
     DB.set('delegates',dgs);
@@ -10267,14 +10285,14 @@ function saveDafter(){
   const discountAmount=Math.max(0,+document.getElementById('df-discount').value||0);
   const grossTotal=qty*price;
   const netPrimary=Math.max(0,grossTotal-discountAmount); // الخصم يُطرح من النوع الأول فقط، الأنواع الباقية تُحسب كاملة — يشتغل في الإضافة والتعديل معًا
-  const data={id:_dfId||('d_'+Date.now()),caseId:ex?.caseId||nid('case'),client,clientId,phone:document.getElementById('df-phone').value,product,productId:productId||ex?.productId||'',color:document.getElementById('df-color').value,qty,price,grossTotal,discount:discountAmount,total:netPrimary,date:document.getElementById('df-date').value,notes:document.getElementById('df-notes').value,noteName:noteNameVal,delegate:document.getElementById('df-delegate').value,createdAt:ex?.createdAt||Date.now(),createdBy:ex?.createdBy||window._currentUser?.name||'مجهول',teeth:_teethNorm(_dfTeeth)};
+  const data={id:_dfId||('d_'+Date.now()),caseId:ex?.caseId||nid('case'),client,clientId,phone:document.getElementById('df-phone').value,product,productId:productId||ex?.productId||'',color:document.getElementById('df-color').value,qty,price,grossTotal,discount:discountAmount,total:netPrimary,date:document.getElementById('df-date').value,notes:document.getElementById('df-notes').value,noteName:noteNameVal,delegate:document.getElementById('df-delegate').value,delegateId:_dgIdByName(document.getElementById('df-delegate').value),createdAt:ex?.createdAt||Date.now(),createdBy:ex?.createdBy||window._currentUser?.name||'مجهول',teeth:_teethNorm(_dfTeeth)};
   let list=DB.get('dafter')||[];
   if(_dfId)list=list.map(x=>x.id===_dfId?data:x);else{
     list.push(data);
     // أنواع إضافية: نفس رقم الحالة، بيانات العميل/التاريخ/الملاحظات مشتركة، كل نوع بسعره وكميته الخاصة
     _dfExtraTypes.forEach((t,i)=>{
       const eGross=t.qty*t.price;
-      list.push({id:'d_'+Date.now()+'_'+i+'_'+Math.random().toString(36).slice(2,6),caseId:data.caseId,client,clientId,phone:data.phone,product:t.product,productId:'',color:data.color,qty:t.qty,price:t.price,grossTotal:eGross,discount:0,total:eGross,date:data.date,notes:data.notes,noteName:data.noteName,delegate:data.delegate,createdAt:Date.now()+i+1,createdBy:data.createdBy,teeth:_teethNorm(t.teeth)});
+      list.push({id:'d_'+Date.now()+'_'+i+'_'+Math.random().toString(36).slice(2,6),caseId:data.caseId,client,clientId,phone:data.phone,product:t.product,productId:'',color:data.color,qty:t.qty,price:t.price,grossTotal:eGross,discount:0,total:eGross,date:data.date,notes:data.notes,noteName:data.noteName,delegate:data.delegate,delegateId:data.delegateId,createdAt:Date.now()+i+1,createdBy:data.createdBy,teeth:_teethNorm(t.teeth)});
     });
   }
   // FIX #DAFTER-FIREBASE: كتابة فورية لـ Firebase بدون debounce لمنع realtime sync من استبدال البيانات الجديدة
@@ -10521,7 +10539,7 @@ function saveProof(){
       return;
     }
   }
-  const data={...ex,teeth:_teethNorm(_pfTeeth),client,clientId,phone:document.getElementById('pf-phone').value,product,productId:productId||ex.productId||'',color:document.getElementById('pf-color').value,qty,price,total:qty*price,date:document.getElementById('pf-date').value,notes:document.getElementById('pf-notes').value,noteName:noteNameVal,delegate:document.getElementById('pf-delegate').value};
+  const data={...ex,teeth:_teethNorm(_pfTeeth),client,clientId,phone:document.getElementById('pf-phone').value,product,productId:productId||ex.productId||'',color:document.getElementById('pf-color').value,qty,price,total:qty*price,date:document.getElementById('pf-date').value,notes:document.getElementById('pf-notes').value,noteName:noteNameVal,delegate:document.getElementById('pf-delegate').value,delegateId:_dgIdByName(document.getElementById('pf-delegate').value)};
   let list=DB.get('proof')||[];
   list=list.map(x=>x.id===_pfId?data:x);
   DB.set('proof',list);
@@ -19347,6 +19365,29 @@ function _dgBalance(name,from,to){
   const prev=prevEarned-prevPaid;
   return {name,startYm:useStart?startYm:'',prev,earned,paid,paidList,remaining:prev+earned-paid};
 }
+// ===== كشف حساب المندوب لبوابة المناديب (قراءة فقط): نفس أرقام رصيد المندوب في السيستم (عمولة + راتب − مصروف) =====
+// بيتنشر في data/shared/delegateStatements/<كود المندوب> — بوابة المناديب بتقرا سجل المندوب نفسه بس.
+let _dgStmtT=null;
+function _pubDgStmtSoon(){clearTimeout(_dgStmtT);_dgStmtT=setTimeout(_publishDelegateStatements,5000);}
+function _publishDelegateStatements(){
+  try{
+    if(typeof _fbRTDB==='undefined'||!_fbRTDB)return;
+    if(typeof can==='function'&&!can('masterdata.delegates'))return;
+    const dgs=DB.get('delegates')||[];
+    if(!dgs.length)return;
+    const out={};
+    dgs.forEach(dg=>{
+      if(!dg||!dg.id||!dg.name)return;
+      const b=_dgBalanceNow(dg.name);
+      const pays=_dgPayments(dg.name).slice().sort((x,y)=>String(y.date||'').localeCompare(String(x.date||''))).slice(0,15)
+        .map(t=>({date:t.date||'',amount:+t.amount||0,notes:String(t.notes||'').slice(0,100)}));
+      out[dg.id]={id:dg.id,name:dg.name,asOf:today(),asOfTs:Date.now(),salary:+dg.salary||0,startYm:_dgStartYm(dg.name)||'',
+        prev:b.prev,earned:b.earned,paid:b.paid,remaining:b.remaining,payments:pays};
+    });
+    _fbRTDB.ref('data/shared/delegateStatements').set(_sanitizeForFB(out)).catch(e=>console.warn('delegateStatements write:',e&&(e.code||e.message)));
+  }catch(e){console.warn('publish delegate statements',e);}
+}
+window.addEventListener('load',()=>setTimeout(()=>{try{_pubDgStmtSoon();}catch(e){}},15000));
 function _dgBalanceNow(name){
   const sy=_dgStartYm(name);
   return _dgBalance(name,sy?sy+'-01':today().slice(0,7)+'-01',today());
@@ -22518,19 +22559,7 @@ function renderBackup(){
   // LOGIN
   // ============================================================
 
-  // ── Inject admin account if not exists ──────────────────
-  (async function injectAdminIfNeeded(){
-    try{
-      const existing=localStorage.getItem('plp_admin_account');
-      if(!existing){
-        const enc=new TextEncoder();
-        const buf=await crypto.subtle.digest('SHA-256',enc.encode('2672011011mf'));
-        const hash=Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
-        const adminObj={uid:'admin_main',name:'Ahmed Elsabbagh',email:'ahmedabadelsabbagh@gmail.com',role:'admin',active:true,passHash:hash,createdAt:Date.now()};
-        localStorage.setItem('plp_admin_account',JSON.stringify(adminObj));
-      }
-    }catch(e){}
-  })();
+  // (اتشالت من هنا كلمة سر الأدمن الافتراضية المكتوبة في الكود. هاش كلمة السر بيتأخد من Firebase: data/shared/admin/passHash)
   // ─────────────────────────────────────────────────────────
   window._fbLogin=async function(){
     const email=document.getElementById('login-user').value.trim();
@@ -22543,6 +22572,18 @@ function renderBackup(){
     // Support login with phone number too
     const isPhone=/^01[0-9]{9}$/.test(email.replace(/\s/g,''));
     try{
+      // مزامنة هاش كلمة سر الأدمن من Firebase (data/shared/admin) — مصدر الحقيقة لكل الأجهزة
+      try{
+        if(_fbRTDB){
+          const _as=await _fbRTDB.ref('data/shared/admin/passHash').get();
+          const _fh=_as.exists()?_as.val():'';
+          if(_isHash(_fh)){
+            let _la=null;try{_la=JSON.parse(localStorage.getItem('plp_admin_account')||'null');}catch(e){}
+            if(!_la)_la={uid:'admin_main',name:'Ahmed Elsabbagh',email:'ahmedabadelsabbagh@gmail.com',role:'admin',active:true,createdAt:Date.now()};
+            if(_la.passHash!==_fh){_la.passHash=_fh;delete _la.pass;localStorage.setItem('plp_admin_account',JSON.stringify(_la));}
+          }
+        }
+      }catch(e){console.warn('admin hash sync',e);}
       // فحص Admin
       const adminData=localStorage.getItem('plp_admin_account');
       if(adminData){
