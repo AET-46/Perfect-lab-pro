@@ -1,0 +1,2895 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>📋 مركز المناديب — Perfect Lab</title>
+<!-- Firebase SDK — نفس تحميل السيستم الكبير -->
+<script>
+(function() {
+  function loadScript(url, fallback, cb) {
+    var s = document.createElement('script');
+    s.src = url; s.onload = cb;
+    s.onerror = function() {
+      var s2 = document.createElement('script');
+      s2.src = fallback; s2.onload = cb;
+      s2.onerror = function(){ console.error('Firebase SDK failed to load'); };
+      document.head.appendChild(s2);
+    };
+    document.head.appendChild(s);
+  }
+  loadScript('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js','https://cdn.jsdelivr.net/npm/firebase@10.12.0/firebase-app-compat.min.js',function(){
+    loadScript('https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js','https://cdn.jsdelivr.net/npm/firebase@10.12.0/firebase-database-compat.min.js',function(){});
+    loadScript('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js','https://cdn.jsdelivr.net/npm/firebase@10.12.0/firebase-auth-compat.min.js',function(){});
+  });
+})();
+</script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+/* ═══ THEME 1 — ذهبي (إنستجرام) وأسود لامع — الافتراضي ═══ */
+:root, body[data-theme="goldblack"]{
+  --bg:#000000;--bg2:#121212;--bg3:#1c1c1c;--bg4:#262626;
+  --text:#ffffff;--text2:#f5cf6b;--text3:#9a9a9a;
+  --gold:#ffb400;--gold2:#ffd60a;
+  --teal:#00d2af;--green:#2ecc71;--red:#ff4459;
+  --orange:#ff7a00;--blue:#3897f0;--purple:#c13584;
+  --border:#332b12;--radius:14px;
+  --grad:linear-gradient(135deg,var(--gold),var(--gold2));
+  --ontext:#1a1200;
+  --gloss:inset 0 1px 0 rgba(255,255,255,.08), 0 4px 18px rgba(0,0,0,.5);
+}
+/* ═══ THEME 2 — أخضر (واتساب) وأبيض ═══ */
+body[data-theme="whitegreen"]{
+  --bg:#f7f9fa;--bg2:#ffffff;--bg3:#e9f5ef;--bg4:#d9f2e3;
+  --text:#111b21;--text2:#54656f;--text3:#8696a0;
+  --gold:#25d366;--gold2:#128c7e;
+  --teal:#128c7e;--green:#25d366;--red:#e53935;
+  --orange:#f39c12;--blue:#34b7f1;--purple:#7c5cff;
+  --border:#d1d7db;--radius:14px;
+  --grad:linear-gradient(135deg,var(--gold),var(--gold2));
+  --ontext:#ffffff;
+}
+body{background:var(--bg);color:var(--text);font-family:'Cairo',sans-serif;min-height:100vh;transition:background .3s}
+.glass{background:color-mix(in srgb, var(--bg2) 85%, transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+/* THEME SWITCHER */
+.theme-btn{background:var(--bg3);border:1px solid var(--border);color:var(--gold2);border-radius:10px;width:30px;height:30px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+
+/* LOGIN */
+#login-screen{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:999;padding:20px}
+#login-screen.hidden{display:none}
+.login-card{background:var(--bg2);border:1px solid var(--border);border-radius:20px;padding:32px 24px;width:100%;max-width:360px;text-align:center}
+.login-card h1{font-size:24px;color:var(--gold2);margin-bottom:4px}
+.login-card p{font-size:14px;color:var(--text3);margin-bottom:24px}
+.login-card input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px 14px;color:var(--text);font-size:16px;font-family:inherit;margin-bottom:12px;direction:rtl}
+.login-card input:focus{outline:none;border-color:var(--gold)}
+.btn-login{width:100%;background:var(--grad);color:var(--ontext);font-weight:900;font-size:17px;border:none;border-radius:10px;padding:13px;cursor:pointer;font-family:inherit}
+.login-err{color:var(--red);font-size:14px;margin-top:8px;display:none}
+
+/* HEADER */
+.header{background:color-mix(in srgb, var(--bg2) 92%, transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.header-title{font-size:17px;font-weight:900;color:var(--gold2)}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--grad);color:var(--ontext);font-weight:900;font-size:15px;display:flex;align-items:center;justify-content:center}
+.logout-btn{background:transparent;border:1px solid var(--border);color:var(--text3);border-radius:8px;padding:4px 10px;font-size:13px;cursor:pointer;font-family:inherit}
+
+/* TABS */
+.tabs{display:flex;background:var(--bg2);border-bottom:1px solid var(--border);padding:0 8px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;padding:11px 12px;font-size:14px;font-weight:700;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;transition:.2s;white-space:nowrap}
+.tab.on{color:var(--gold2);border-bottom-color:var(--gold)}
+
+/* SEARCH */
+.search-wrap{padding:10px 14px;background:var(--bg2);border-bottom:1px solid var(--border);position:sticky;top:53px;z-index:90}
+.search-box{position:relative;display:flex;align-items:center}
+.search-box svg{position:absolute;right:12px;width:15px;height:15px;color:var(--text3);pointer-events:none}
+.search-box input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px 36px 10px 32px;color:var(--text);font-size:15px;font-family:inherit;direction:rtl;transition:border-color .2s}
+.search-box input:focus{outline:none;border-color:var(--gold)}
+.search-box input::placeholder{color:var(--text3)}
+.date-filter-row{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
+.date-filter-lbl{font-size:12px;color:var(--text3);font-weight:700}
+.date-input{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:6px 8px;color:var(--text);font-size:13px;font-family:inherit}
+.date-filter-clear{background:none;border:none;color:var(--red);font-size:12px;font-weight:700;cursor:pointer;padding:4px}
+.search-clear{position:absolute;left:8px;width:20px;height:20px;border:none;background:var(--bg4);color:var(--text3);border-radius:50%;font-size:14px;cursor:pointer;display:none;align-items:center;justify-content:center;line-height:1}
+.search-clear.show{display:flex}
+
+/* CONTENT */
+.content{padding:14px;max-width:600px;margin:0 auto}
+
+/* CARDS */
+.card{background:color-mix(in srgb, var(--bg2) 90%, transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:12px;overflow:hidden;box-shadow:var(--gloss, 0 4px 18px rgba(0,0,0,.18))}
+.card-head{padding:12px 14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border)}
+.card-head h3{font-size:15px;font-weight:900}
+
+/* CLIENT CARD */
+.client-card{background:color-mix(in srgb, var(--bg2) 90%, transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:10px;overflow:hidden;box-shadow:var(--gloss, 0 4px 18px rgba(0,0,0,.18));transition:transform .15s}
+.client-head{padding:12px 14px;display:flex;justify-content:space-between;align-items:flex-start;cursor:pointer}
+.client-name{font-size:16px;font-weight:900}
+.client-meta{font-size:13px;color:var(--text3);margin-top:3px}
+.client-stats{display:flex;gap:10px;margin-top:6px}
+.stat-pill{font-size:12px;padding:2px 8px;border-radius:20px;font-weight:700}
+.pill-blue{background:rgba(59,130,246,.15);color:var(--blue)}
+.pill-orange{background:rgba(249,115,22,.15);color:var(--orange)}
+.pill-green{background:rgba(34,197,94,.15);color:var(--green)}
+.pill-red{background:rgba(239,68,68,.15);color:var(--red)}
+.client-body{display:none;border-top:1px solid var(--border);padding:12px 14px}
+.client-body.open{display:block}
+
+/* CASE ROW */
+.case-row{padding:8px 0;border-bottom:1px solid var(--border);font-size:14px}
+.case-row:last-child{border:none}
+.case-row-head{display:flex;justify-content:space-between;align-items:center}
+.case-src{font-size:12px;padding:2px 6px;border-radius:20px;font-weight:700}
+.src-dafter{background:rgba(59,130,246,.15);color:var(--blue)}
+.src-proof{background:rgba(249,115,22,.15);color:var(--orange)}
+.src-archive{background:rgba(34,197,94,.15);color:var(--green)}
+
+/* VISIT FORM */
+.visit-form{background:var(--bg3);border-radius:10px;padding:12px;margin-top:10px}
+.visit-form textarea{width:100%;background:var(--bg4);border:1px solid var(--border);border-radius:8px;padding:8px 10px;color:var(--text);font-size:14px;font-family:inherit;resize:none;direction:rtl;margin-bottom:8px}
+.visit-form select{width:100%;background:var(--bg4);border:1px solid var(--border);border-radius:8px;padding:8px 10px;color:var(--text);font-size:14px;font-family:inherit;margin-bottom:8px}
+
+/* ADD CLIENT FORM */
+.form-group{margin-bottom:12px}
+.form-group label{display:block;font-size:13px;color:var(--text3);margin-bottom:5px}
+.form-group input,.form-group select,.form-group textarea{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text);font-size:15px;font-family:inherit;direction:rtl}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{outline:none;border-color:var(--gold)}
+
+/* COMMISSION */
+.comm-card{background:color-mix(in srgb, var(--bg2) 90%, transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px;box-shadow:var(--gloss, 0 4px 18px rgba(0,0,0,.18))}
+.comm-total{font-size:30px;font-weight:900;color:var(--gold2)}
+.comm-sub{font-size:13px;color:var(--text3);margin-top:2px}
+.comm-row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);font-size:14px}
+.comm-row:last-child{border:none}
+
+/* VISIT HISTORY */
+.visit-item{padding:10px 0;border-bottom:1px solid var(--border)}
+.visit-item:last-child{border:none}
+.visit-type{font-size:12px;padding:2px 7px;border-radius:20px;font-weight:700;display:inline-block;margin-bottom:4px}
+.vt-call{background:rgba(59,130,246,.15);color:var(--blue)}
+.vt-visit{background:rgba(168,85,247,.15);color:var(--purple)}
+.vt-followup{background:rgba(249,115,22,.15);color:var(--orange)}
+.vt-other{background:rgba(107,112,144,.15);color:var(--text3)}
+
+/* BADGE */
+.badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;font-weight:700}
+.badge-pending{background:rgba(249,115,22,.15);color:var(--orange)}
+.badge-approved{background:rgba(45,212,191,.15);color:var(--teal)}
+
+/* BUTTONS */
+.btn{padding:9px 16px;border-radius:10px;border:none;font-family:inherit;font-weight:700;font-size:14px;cursor:pointer;transition:transform .12s,filter .12s}
+.btn:active{transform:scale(.96)}
+.btn-gold{background:var(--grad);color:var(--ontext);box-shadow:0 3px 12px color-mix(in srgb, var(--gold) 35%, transparent), inset 0 1px 0 rgba(255,255,255,.35)}
+.btn-ghost{background:var(--bg3);color:var(--text);border:1px solid var(--border)}
+.btn-teal{background:rgba(45,212,191,.15);color:var(--teal);border:1px solid var(--teal)}
+.btn-green{background:rgba(34,197,94,.15);color:var(--green);border:1px solid var(--green)}
+.btn-red{background:rgba(239,68,68,.15);color:var(--red);border:1px solid var(--red)}
+.btn-sm{padding:5px 12px;font-size:13px}
+.btn-block{width:100%;padding:11px}
+
+/* DELIVERY CARDS */
+.deliv-card{background:color-mix(in srgb, var(--bg2) 90%, transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:12px;padding:14px;box-shadow:var(--gloss, 0 4px 18px rgba(0,0,0,.18))}
+.deliv-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px}
+.deliv-client{font-size:16px;font-weight:900;color:var(--text)}
+.deliv-meta{font-size:13px;color:var(--text3);margin-top:2px}
+.deliv-product{font-size:14px;color:var(--gold2);margin-top:3px}
+.deliv-btns{display:flex;gap:8px;margin-top:10px;border-top:1px solid var(--border);padding-top:10px}
+.deliv-btns .btn{flex:1}
+.deliv-badge{font-size:12px;padding:3px 9px;border-radius:20px;font-weight:700}
+.deliv-badge.delivered{background:rgba(34,197,94,.15);color:var(--green)}
+.deliv-badge.returned{background:rgba(239,68,68,.15);color:var(--red)}
+
+/* FEAT #GROUP-DELIVERIES: تجميع تسليمات نفس العميل تحت كارت واحد بدل كارت لكل فاتورة */
+.client-group{background:color-mix(in srgb, var(--bg2) 90%, transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:14px;overflow:hidden;box-shadow:var(--gloss, 0 4px 18px rgba(0,0,0,.18))}
+.client-group-head{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;background:rgba(255,255,255,.03);border-bottom:1px solid var(--border)}
+.client-group-name{font-size:16px;font-weight:900;color:var(--text)}
+.client-group-count{font-size:12px;color:var(--text3)}
+.dg-row{display:flex;align-items:flex-start;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border)}
+.dg-row:last-child{border-bottom:none}
+.dg-row input[type="checkbox"]{width:20px;height:20px;flex:none;margin-top:2px;accent-color:var(--gold)}
+.client-group-actions{display:flex;gap:8px;padding:10px 14px}
+.client-group-actions .btn{flex:1}
+/* أقسام النافذة الموحّدة (تسليم + تحصيل + حالات جديدة) — فصل بصري واضح بين كل قسم عشان بياناتهم متتلغبطش */
+.batch-section{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.batch-section-title{font-weight:800;font-size:13.5px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.batch-section-list{max-height:160px;overflow-y:auto}
+.batch-section-item{font-size:12.5px;color:var(--text2);padding:4px 0;border-bottom:1px dashed var(--border)}
+.batch-section-item:last-child{border-bottom:none}
+
+.hidden{display:none !important}
+
+/* EMPTY */
+.empty{text-align:center;padding:40px 20px;color:var(--text3)}
+.empty-icon{font-size:38px;margin-bottom:10px}
+
+/* SPINNER */
+.spinner{width:28px;height:28px;border:3px solid var(--border);border-top-color:var(--gold);border-radius:50%;animation:spin .7s linear infinite;margin:30px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* TOAST */
+#toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:var(--bg3);color:var(--text);padding:10px 20px;border-radius:20px;font-size:15px;z-index:9999;opacity:0;transition:.3s;pointer-events:none;border:1px solid var(--border)}
+#toast.show{opacity:1}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center;z-index:999;padding:16px}
+.modal-overlay.hidden{display:none}
+.modal-box{background:var(--bg2);border:1px solid var(--border);border-top:5px solid transparent;border-radius:16px;padding:20px;width:100%;max-width:420px;max-height:90vh;overflow-y:auto;transition:border-top-color .15s}
+.modal-box h3{font-size:17px;font-weight:900;margin-bottom:16px;color:var(--gold2)}
+.modal-btns{display:flex;gap:8px;margin-top:16px}
+.modal-btns .btn{flex:1}
+/* ألوان مميزة لكل نوع نافذة تأكيد — عشان "تحصيل" متتلغبطش مع "تسليم/استلام" أبدًا */
+.modal-box[data-kind="delivery"]{border-top-color:var(--green)}
+.modal-box[data-kind="delivery"] h3{color:var(--green)}
+.modal-box[data-kind="return"]{border-top-color:var(--red)}
+.modal-box[data-kind="return"] h3{color:var(--red)}
+.modal-box[data-kind="collect"]{border-top-color:var(--purple)}
+.modal-box[data-kind="collect"] h3{color:var(--purple)}
+.modal-box[data-kind="collect"] #cm-ok{background:var(--purple);color:#fff}
+.modal-box[data-kind="newcases"]{border-top-color:var(--blue)}
+.modal-box[data-kind="newcases"] h3{color:var(--blue)}
+.modal-box[data-kind="newcases"] #cm-ok{background:var(--blue);color:#fff}
+.modal-box[data-kind="manual"]{border-top-color:var(--teal)}
+.modal-box[data-kind="manual"] h3{color:var(--teal)}
+.modal-box[data-kind="manual"] #cm-ok{background:var(--teal);color:#fff}
+.modal-box[data-kind="proofreturn"]{border-top-color:var(--orange)}
+.modal-box[data-kind="proofreturn"] h3{color:var(--orange)}
+.modal-box[data-kind="proofreturn"] #cm-ok{background:var(--orange);color:#fff}
+.pr-result-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;cursor:pointer;background:var(--bg3)}
+.pr-result-row:active{background:var(--bg4)}
+.pr-result-row.selected{border-color:var(--orange);background:rgba(249,115,22,.1)}
+
+/* DEBT BADGE */
+.debt-badge{font-size:13px;padding:3px 8px;border-radius:20px;font-weight:700}
+.debt-ok{background:rgba(34,197,94,.1);color:var(--green)}
+.debt-warn{background:rgba(239,68,68,.1);color:var(--red)}
+
+/* MONTH PILLS */
+.month-pills{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:10px;scrollbar-width:none}
+.month-pills::-webkit-scrollbar{display:none}
+.month-pill{flex:none;padding:7px 14px;border-radius:20px;font-size:13px;font-weight:700;background:var(--bg3);color:var(--text3);border:1px solid var(--border);cursor:pointer;white-space:nowrap}
+.month-pill.on{background:var(--grad);color:var(--ontext);border-color:transparent}
+
+/* COMMISSION EXEMPT TOGGLE */
+.comm-toggle{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text3);margin-top:6px;cursor:pointer;user-select:none}
+.comm-toggle input{accent-color:var(--gold)}
+
+/* GEO BUTTON */
+.geo-btn{width:100%;background:var(--bg3);border:1px dashed var(--border);border-radius:8px;padding:10px;color:var(--teal);font-size:14px;font-family:inherit;cursor:pointer;text-align:center;margin-bottom:12px}
+.geo-ok{border-color:var(--green)!important;color:var(--green)!important}
+
+/* ═══ ANALYTICS SIDE PANEL — لوحة تحليل جانبية (منفصلة عن قائمة التسليمات) ═══ */
+.analytics-fab{position:fixed;top:132px;left:12px;z-index:150;width:46px;height:46px;border-radius:50%;background:var(--grad);color:var(--ontext);border:none;box-shadow:0 6px 18px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:19px;cursor:pointer;transition:transform .15s}
+.analytics-fab:active{transform:scale(.92)}
+.analytics-fab.hidden{display:none}
+.analytics-fab-badge{position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;font-size:10px;font-weight:900;min-width:16px;height:16px;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:0 3px}
+.analytics-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:199;opacity:0;pointer-events:none;transition:opacity .25s}
+.analytics-overlay.show{opacity:1;pointer-events:auto}
+.analytics-drawer{position:fixed;top:0;bottom:0;left:0;width:min(320px,86vw);background:var(--bg2);z-index:200;border-right:1px solid var(--border);box-shadow:8px 0 30px rgba(0,0,0,.4);transform:translateX(-100%);transition:transform .28s cubic-bezier(.22,1,.36,1);display:flex;flex-direction:column}
+.analytics-drawer.show{transform:translateX(0)}
+.analytics-drawer-head{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 12px;border-bottom:1px solid var(--border)}
+.analytics-drawer-head h3{font-size:16px;font-weight:900;color:var(--gold2)}
+.analytics-drawer-close{background:var(--bg3);border:1px solid var(--border);color:var(--text3);width:28px;height:28px;border-radius:50%;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.analytics-drawer-body{overflow-y:auto;padding:12px 14px 24px;flex:1}
+.an-card{background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:11px 12px;margin-bottom:10px}
+.an-card-name{font-size:14px;font-weight:900;margin-bottom:8px}
+.an-row{margin-bottom:8px}
+.an-row:last-child{margin-bottom:0}
+.an-row-lbl{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--text3);margin-bottom:4px;font-weight:700}
+.an-trend{font-size:11px;font-weight:900;padding:1px 7px;border-radius:20px}
+.an-trend.up{background:rgba(46,204,113,.15);color:var(--green)}
+.an-trend.down{background:rgba(255,68,89,.15);color:var(--red)}
+.an-trend.flat{background:rgba(154,154,154,.15);color:var(--text3)}
+.an-bars{display:flex;flex-direction:column;gap:3px}
+.an-bar-track{position:relative;height:14px;background:var(--bg4);border-radius:7px;overflow:hidden;display:flex;align-items:center}
+.an-bar-fill{height:100%;border-radius:7px;transition:width .4s}
+.an-bar-fill.cur{background:var(--grad)}
+.an-bar-fill.prev{background:var(--text3);opacity:.55}
+.an-bar-val{position:absolute;left:8px;font-size:10.5px;font-weight:800;color:var(--text)}
+.an-tip{font-size:12px;color:var(--text2);margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);line-height:1.5}
+.an-empty{text-align:center;color:var(--text3);font-size:13px;padding:30px 10px}
+.an-summary{display:flex;gap:8px;padding:12px 14px 4px}
+.an-sum-box{flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:9px 8px;text-align:center}
+.an-sum-box .n{font-size:18px;font-weight:900;color:var(--gold2)}
+.an-sum-box .l{font-size:10.5px;color:var(--text3);margin-top:2px;font-weight:700}
+
+/* ═══ STAGE 5 — مظهر Slate/Indigo + قايمة عائمة (CSS وتخطيط فقط) ═══ */
+body[data-theme],body{--bg:#f3f5ff;--bg2:#ffffff;--bg3:#f3f5ff;--bg4:#e2e8f0;--text:#0f172a;--text2:#334155;--text3:#64748b;--gold:#4338ff;--gold2:#3329e0;--teal:#0d9488;--border:#e2e8f0;--border2:#cbd5e1;--grad:#4338ff;--ontext:#ffffff;--green:#16a34a;--red:#e11d48;--blue:#2563ff;--orange:#ea580c;--purple:#7c3aed;--radius:8px}
+body{background:#f3f5ff}
+.tabs{display:none!important}
+.theme-btn{display:none!important}
+.header{background:#fff;border-bottom:1px solid #e2e8f0;box-shadow:none;padding:10px 14px}
+.header-title{color:#0f172a;font-size:16px;font-weight:700;white-space:nowrap}
+.header .avatar{background:#e4e8ff;color:#3329e0;border:1px solid #a5b4fc}
+.search-wrap{background:#f3f5ff;border:none}
+.search-box input{background:#fff;border:1px solid #cbd5e1;border-radius:8px}
+.search-box input:focus{border-color:#4338ff;box-shadow:0 0 0 3px #c7d2fe}
+.card,.client-card,.comm-card,.deliv-card,.client-group{background:#fff;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 1px 2px rgba(15,23,42,.04);backdrop-filter:none;-webkit-backdrop-filter:none}
+.client-name{font-size:15px;color:#0f172a}
+.month-pill{background:#fff;border:1px solid #cbd5e1;color:#334155;border-radius:6px;font-weight:600}
+.month-pill.on{background:#4338ff;border-color:#4338ff;color:#fff}
+.comm-total{color:#0f172a;font-size:30px}
+.stat-pill{border-radius:6px;font-weight:600}
+.pill-blue{background:#e4e8ff!important;color:#3329e0!important}.pill-orange{background:#fde68a!important;color:#b45309!important}.pill-green{background:#bbf7d0!important;color:#15803d!important}.pill-red{background:#fecdd3!important;color:#be123c!important}
+.btn,.btn-gold{box-shadow:none;border-radius:6px}
+.content{padding-bottom:104px}
+/* زر التحليلات: ينزل تحت شمال (كان فوق وبيغطي فلتر التاريخ بعد إخفاء شريط التابات) */
+.analytics-fab{top:auto;bottom:92px;left:14px;width:46px;height:46px}
+/* القايمة العائمة: z-index أقل من النوافذ (999) ومن درج التحليلات (199-200) */
+.nav-fab{position:fixed;bottom:20px;right:16px;width:56px;height:56px;border-radius:50%;border:none;background:#4338ff;color:#fff;display:none;align-items:center;justify-content:center;cursor:pointer;z-index:150;box-shadow:0 6px 18px rgba(67,56,255,.45)}
+.nav-fab.show{display:flex}
+.nav-fab[data-n]:not([data-n="0"])::after{content:attr(data-n);position:absolute;top:-4px;left:-4px;background:#e11d48;color:#fff;font-size:11px;font-weight:800;min-width:19px;height:19px;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:0 4px;border:2px solid #fff}
+.late-card{background:#fff1f2;border:1.5px solid #e11d48;border-radius:10px;padding:12px;margin-bottom:12px}
+.late-row{background:#fff;border:1px solid #fecdd3;border-radius:8px;padding:10px;margin-top:8px}
+.late-btn{display:inline-block;padding:6px 12px;border-radius:7px;font-size:12px;font-weight:700;text-decoration:none;margin-left:6px}
+.nav-fab:active{transform:scale(.94)}
+.nav-fab svg{width:26px;height:26px}
+.nav-ov{position:fixed;inset:0;background:rgba(15,23,42,.35);opacity:0;pointer-events:none;transition:opacity .18s;z-index:148}
+.nav-ov.open{opacity:1;pointer-events:auto}
+.nav-menu{position:fixed;bottom:88px;right:16px;width:230px;max-width:calc(100vw - 32px);max-height:calc(100vh - 104px);max-height:calc(100dvh - 104px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.22);padding:6px;z-index:149;transform:translateY(12px) scale(.97);transform-origin:bottom right;opacity:0;pointer-events:none;transition:.18s}
+.nav-menu.open{transform:none;opacity:1;pointer-events:auto}
+.nav-item{display:flex;align-items:center;gap:12px;padding:12px 12px;border-radius:8px;font-size:15px;font-weight:600;color:#334155;cursor:pointer}
+.nav-item svg{width:20px;height:20px;flex:none}
+.nav-item.on{background:#e4e8ff;color:#3329e0}
+.ld-bar{position:fixed;top:0;left:0;right:0;height:3px;z-index:9000;display:none;background:linear-gradient(90deg,transparent,#4338ff,transparent);background-size:50% 100%;background-repeat:no-repeat;animation:ldbar 1s linear infinite}
+@keyframes ldbar{from{background-position:-50% 0}to{background-position:150% 0}}
+@media (max-height:520px){.nav-item{padding:8px 12px;font-size:14px}.nav-fab{bottom:12px}.nav-menu{bottom:76px;max-height:calc(100vh - 88px);max-height:calc(100dvh - 88px)}}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-card">
+    <h1>📋 مركز المناديب</h1>
+    <p>Perfect Lab Pro — تسجيل دخول المندوب</p>
+    <input type="text" id="lg-user" placeholder="اسم المستخدم">
+    <input type="password" id="lg-pass" placeholder="كلمة المرور">
+    <button class="btn-login" onclick="doLogin()">دخول</button>
+    <div class="login-err" id="lg-err"></div>
+  </div>
+</div>
+
+<!-- LOGIN SCREEN REMOVED PERMANENTLY -->
+
+<!-- HEADER -->
+<div class="header" id="main-header" style="display:none">
+  <div class="header-title">📋 مركز المناديب</div>
+  <div style="display:flex;align-items:center;gap:8px">
+    <span style="font-size:14px;color:var(--text3)" id="hd-name"></span>
+    <button class="theme-btn" onclick="cycleTheme()" title="تغيير الألوان">🎨</button>
+    <button class="theme-btn" onclick="debugSearchCase()" title="تشخيص: البحث عن حالة غير ظاهرة">🔍</button>
+    <div class="avatar" id="hd-avatar">م</div>
+    <button class="logout-btn" onclick="doLogout()">خروج</button>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs" id="main-tabs" style="display:none">
+  <div class="tab on"  onclick="switchTab('collect',this)">⚠️ التحصيل والتنبيهات</div>
+  <div class="tab"     onclick="switchTab('clients',this)">👥 عملاءي</div>
+  <div class="tab"     onclick="switchTab('cases',this)">📋 الحالات</div>
+  <div class="tab"     onclick="switchTab('deliveries',this)">🚚 تسليمات</div>
+  <div class="tab"     onclick="switchTab('visits',this)">🔄 متابعة زيارة</div>
+  <div class="tab"     onclick="switchTab('commission',this)">💰 عمولتي</div>
+  <div class="tab"     onclick="switchTab('addclient',this)">➕ زيارة جديدة</div>
+</div>
+
+<!-- SEARCH -->
+<div class="search-wrap" id="search-wrap" style="display:none">
+  <div class="search-box">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+    <input type="text" id="search-input" placeholder="بحث بالاسم أو رقم الحالة..." oninput="onSearchInput(this.value)">
+    <button class="search-clear" id="search-clear-btn" onclick="clearSearch()">✕</button>
+  </div>
+  <div class="date-filter-row">
+    <label class="date-filter-lbl">من:</label>
+    <input type="date" id="date-from" class="date-input" onchange="onDateFilterChange()">
+    <label class="date-filter-lbl">إلى:</label>
+    <input type="date" id="date-to" class="date-input" onchange="onDateFilterChange()">
+    <button class="date-filter-clear" id="date-clear-btn" onclick="clearDateFilter()" style="display:none">✕ مسح التاريخ</button>
+  </div>
+</div>
+
+<!-- CONTENT -->
+<div class="content" id="main-content" style="display:none">
+  <div class="spinner" id="loading-spinner"></div>
+  <div id="tab-content"></div>
+</div>
+
+<!-- 📊 ANALYTICS SIDE PANEL — زرار عائم + درج جانبي، منفصل تمامًا عن قائمة التسليمات -->
+<button class="analytics-fab hidden" id="analytics-fab" onclick="openAnalyticsDrawer()" title="تحليل الأداء">
+  📊<span class="analytics-fab-badge hidden" id="analytics-fab-badge"></span>
+</button>
+<div class="analytics-overlay" id="analytics-overlay" onclick="closeAnalyticsDrawer()"></div>
+<div class="analytics-drawer" id="analytics-drawer">
+  <div class="analytics-drawer-head">
+    <h3>📊 تحليل الأداء</h3>
+    <button class="analytics-drawer-close" onclick="closeAnalyticsDrawer()">✕</button>
+  </div>
+  <div class="an-summary" id="analytics-summary"></div>
+  <div class="analytics-drawer-body" id="analytics-drawer-body"></div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- CONFIRM MODAL -->
+<div class="modal-overlay hidden" id="confirm-modal">
+  <div class="modal-box">
+    <h3 id="cm-title"></h3>
+    <p id="cm-msg" style="font-size:14px;color:var(--text2);margin-bottom:6px"></p>
+    <div id="cm-extra" class="hidden" style="margin-bottom:10px"></div>
+    <div class="modal-btns">
+      <button class="btn btn-ghost" id="cm-cancel">إلغاء</button>
+      <button class="btn btn-gold" id="cm-ok">تأكيد</button>
+    </div>
+  </div>
+</div>
+
+<!-- VISIT MODAL -->
+<!-- ADMIN PICK MODAL -->
+<div class="modal-overlay hidden" id="admin-pick-modal">
+  <div class="modal-box">
+    <h3 style="font-size:15px;font-weight:900;margin-bottom:4px;color:var(--gold2)">📤 إرسال التقرير إلى</h3>
+    <p style="font-size:12px;color:var(--text3);margin-bottom:10px">اختر رقم الإدارة المطلوب إرسال التقرير عليه</p>
+    <div id="admin-pick-list"></div>
+    <div class="modal-btns">
+      <button class="btn btn-ghost" onclick="closeAdminPick()">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="visit-modal">
+  <div class="modal-box">
+    <h3>🗓️ تسجيل زيارة عميل محتمل</h3>
+    <div class="form-group">
+      <label>العميل المحتمل *</label>
+      <select id="vm-prospect" onchange="onVisitProspectChange()">
+        <option value="">-- اختر --</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>الدكتور المُزار *</label>
+      <select id="vm-doctor"><option value="">-- اختر الدكتور --</option></select>
+    </div>
+    <div class="form-group">
+      <label>نتيجة الزيارة *</label>
+      <select id="vm-result" onchange="onVisitResultChange()">
+        <option value="">-- اختر --</option>
+        <option value="interested">✅ مهتم</option>
+        <option value="not_interested">❌ غير مهتم</option>
+        <option value="follow">🔄 متابعة</option>
+        <option value="contracted">🤝 تم التعاقد</option>
+      </select>
+    </div>
+    <!-- FEAT #ACTIVATE-ON-CONTRACT: تظهر بس لما النتيجة "تم التعاقد" ولسه فيه بيانات أساسية
+         ناقصة — لازم تتملى كلها هنا قبل الحفظ، عشان بلاغ التفعيل اللي هيوصل للسيستم
+         الكبير يبقى جاهز بكل بياناته من غير ما موظف المراجعة يستنى المندوب. -->
+    <div id="vm-activate-box" class="hidden" style="border:1.5px solid var(--gold);border-radius:10px;padding:10px 12px;margin-bottom:12px;background:rgba(255,255,255,.03)">
+      <div style="font-weight:900;color:var(--gold2);margin-bottom:8px">🆕 استكمال بيانات العميل الأساسية (مطلوبة قبل طلب التفعيل)</div>
+      <div class="form-group" style="margin-bottom:8px"><label>رقم الهاتف *</label><input type="tel" id="vm-act-phone" placeholder="01xxxxxxxxx"></div>
+      <div class="form-group" style="margin-bottom:8px"><label>واتساب *</label><input type="tel" id="vm-act-whatsapp" placeholder="01xxxxxxxxx"></div>
+      <div class="form-group" style="margin-bottom:8px"><label>المحافظة *</label>
+        <select id="vm-act-gov" onchange="onVmActGovChange()">
+          <option value="">-- اختر المحافظة --</option>
+          ${EGY_GOVS.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom:8px"><label>المدينة / المنطقة *</label>
+        <select id="vm-act-city"><option value="">-- اختر المحافظة أولاً --</option></select>
+      </div>
+      <div class="form-group" style="margin-bottom:0"><label>العنوان بالتفصيل *</label><input type="text" id="vm-act-address" placeholder="اسم الشارع / علامة مميزة"></div>
+    </div>
+    <div class="form-group">
+      <label>ملاحظات</label>
+      <textarea id="vm-notes" rows="3" placeholder="ما الذي دار في الزيارة؟"></textarea>
+    </div>
+    <div class="form-group">
+      <label>التاريخ</label>
+      <input type="date" id="vm-date">
+    </div>
+    <div class="modal-btns">
+      <button class="btn btn-ghost" onclick="closeVisitModal()">إلغاء</button>
+      <button class="btn btn-gold" onclick="saveVisit()">💾 حفظ الزيارة</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════
+const FB_CONFIG={
+  apiKey:"AIzaSyC_j5V6H_hrO5DhBIlipBFYks0uZ2vrO3I",
+  authDomain:"perfect-lab-25.firebaseapp.com",
+  databaseURL:"https://perfect-lab-25-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId:"perfect-lab-25",
+  storageBucket:"perfect-lab-25.firebasestorage.app",
+  messagingSenderId:"949326964182",
+  appId:"1:949326964182:web:ae88b4aae59dba2f7b3077"
+};
+
+// ═══════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════
+let _db=null,_user=null,_curTab='collect';
+let _searchQuery='';
+let _myStatement=null,_stmtErr='';
+let _myClients=[],_dafter=[],_proof=[],_archive=[],_myVisits=[],_myProspects=[],_treasury=[],_mySettlements=[],_myDelegateClientMap={},_deliveryLog=[],_lateReasons=[],_neglectAlerts=[],_myDelRecord=null;
+let _submittingVisit=false,_submittingProspect=false,_submittingNeglect=new Set(); // FIX: حراس منع تسجيل نفس العملية مرتين بسبب الضغط المزدوج
+
+// ═══════════════════════════════════════
+// 🔌 FIREBASE — اتصال حقيقي بنفس قاعدة بيانات السيستم الكبير
+// (نفس الإعدادات ونفس مسار data/shared الموجود في PerfectLabPro)
+// ═══════════════════════════════════════
+const firebaseConfig={
+  apiKey:"AIzaSyC_j5V6H_hrO5DhBIlipBFYks0uZ2vrO3I",
+  authDomain:"perfect-lab-25.firebaseapp.com",
+  databaseURL:"https://perfect-lab-25-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId:"perfect-lab-25",
+  storageBucket:"perfect-lab-25.firebasestorage.app",
+  messagingSenderId:"949326964182",
+  appId:"1:949326964182:web:ae88b4aae59dba2f7b3077"
+};
+// (رقم الإدارة بقى ديناميكي من data/shared/labinfo — شوف _getAdminNumbers أسفل)
+let _fbRTDB=null,_fbInitDone=false,_fbAuthPending=false,_fbAuthFailCount=0,_fbLastAuthAttempt=0;
+function _initFirebase(){
+  if(typeof firebase==='undefined')return false;
+  if(_fbInitDone)return true;
+  if(_fbAuthPending)return false;
+  if(typeof firebase.database!=='function')return false;
+  if(typeof firebase.auth!=='function')return false;
+  // نفس منطق الملف الرئيسي: backoff متزايد بدل محاولة كل 100ms وقت انقطاع الشبكة
+  if(_fbAuthFailCount>0){
+    const backoff=Math.min(2000*_fbAuthFailCount,10000);
+    if(Date.now()-_fbLastAuthAttempt<backoff)return false;
+  }
+  try{
+    if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
+    _fbAuthPending=true;
+    _fbLastAuthAttempt=Date.now();
+    firebase.auth().signInAnonymously().then(function(){
+      _fbRTDB=firebase.database();_fbInitDone=true;_fbAuthPending=false;_fbAuthFailCount=0;
+      console.log('✅ Firebase: متصل بقاعدة بيانات PerfectLabPro');
+    }).catch(function(e){
+      _fbAuthPending=false;_fbAuthFailCount++;
+      if(_fbAuthFailCount===1||_fbAuthFailCount%5===0)console.error('Firebase auth error:',e&&(e.code||e.message),'— محاولة رقم',_fbAuthFailCount);
+      if(_fbAuthFailCount===3&&typeof toast==='function')toast('⚠️ تعذّر الاتصال بالسيرفر — تحقق من الإنترنت','err');
+    });
+    return false;
+  }catch(e){console.warn('Firebase init error:',e);return false;}
+}
+function waitForFirebase(){
+  return new Promise(resolve=>{
+    if(_fbInitDone){resolve(true);return;}
+    let tries=0;
+    const iv=setInterval(()=>{
+      if(_initFirebase()){clearInterval(iv);resolve(true);return;}
+      tries++;
+      if(tries>100){clearInterval(iv);resolve(false);} // بعد ~10s نرجع false ونسيب المحاولات في الخلفية مستمرة (backoff) لحد ما الاتصال يرجع
+    },100);
+  });
+}
+_initFirebase();
+async function fbGet(path){
+  await waitForFirebase();
+  if(!_fbRTDB)return null;
+  const snap=await _fbRTDB.ref(path).get();
+  return snap.exists()?snap.val():null;
+}
+// قراءة صارمة: لو مفيش اتصال بنرمي خطأ بدل ما نرجع null (null كانت بتتفسّر "مفيش بيانات")
+async function fbGetStrict(path){
+  await waitForFirebase();
+  if(!_fbRTDB)throw new Error('no-connection');
+  const snap=await _fbRTDB.ref(path).get();
+  return snap.exists()?snap.val():null;
+}
+async function fbSet(path,val){
+  await waitForFirebase();
+  if(!_fbRTDB)throw new Error('لا يوجد اتصال بالإنترنت');
+  return _fbRTDB.ref(path).set(val);
+}
+async function fbUpdate(path,val){
+  await waitForFirebase();
+  if(!_fbRTDB)throw new Error('لا يوجد اتصال بالإنترنت');
+  return _fbRTDB.ref(path).update(val);
+}
+async function fbPush(path,val){
+  await waitForFirebase();
+  if(!_fbRTDB)throw new Error('لا يوجد اتصال بالإنترنت');
+  const ref=_fbRTDB.ref(path).push();
+  await ref.set({...val,id:ref.key});
+  return ref.key;
+}
+function toArr(v){if(!v)return[];return Array.isArray(v)?v.filter(Boolean):Object.values(v).filter(Boolean);}
+// مطابقة اسم المندوب — بتتجاهل فراغات زيادة واختلاف حالة الأحرف، عشان فروق كتابية بسيطة
+// (مسافة زيادة، حرف كبير/صغير لو الاسم إنجليزي) متبقاش سبب لاختفاء عميل/حالة من البورتال
+// تطبيع الاسم: يتجاهل التشكيل والمسافات الزيادة وأ/إ/آ=ا وة=ه وى=ي وحالة الحروف
+function _normName(x){
+  return String(x==null?'':x).toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
+}
+function _sameDelegateName(a,b){
+  if(!a||!b)return false;
+  return _normName(a)===_normName(b);
+}
+// مطابقة "هل العميل ده تابع للمندوب الحالي؟" — الأولوية دايمًا للـ delegateId (ثابت لا يتأثر
+// بتغيير اسم المندوب لاحقًا من الأدمن)، وبعدين أسماء delegate/delegateName كـ fallback للسجلات
+// القديمة اللي اتربطت قبل ما ميزة delegateId تتضاف، أو لو الربط اتعمل من مكان تاني.
+function _belongsToDelegate(c){
+  if(c.delegateId&&_user.id){
+    if(c.delegateId===_user.id)return true;
+    // كود مختلف = مندوب تاني بالتأكيد، بس لو كود المندوب الحالي اتأكد من سجله الحقيقي
+    if(_user.realId)return false;
+  }
+  return _sameDelegateName(c.delegate,_user.name)||_sameDelegateName(c.delegateName,_user.name);
+}
+async function hashPassword(pass){
+  const enc=new TextEncoder();
+  const buf=await crypto.subtle.digest('SHA-256',enc.encode(pass));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function _isHash(v){return typeof v==='string'&&/^[0-9a-f]{64}$/i.test(v);}
+async function verifyPassword(pass,stored){
+  if(!stored)return false;
+  stored=String(stored);
+  if(!_isHash(stored))return pass===stored; // نص قديم: يُقارن كنص (ويُرقّى لهاش عند أول دخول ناجح في doLogin)
+  return (await hashPassword(pass))===stored.toLowerCase();
+}
+
+// ═══════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════
+// ═══════════════════════════════════════
+// THEME SWITCHER — 3 ألوان دافئة عصرية
+// ═══════════════════════════════════════
+const THEMES=['goldblack','whitegreen'];
+const THEME_NAMES={goldblack:'👑 ذهبي ملكي وأسود لامع',whitegreen:'🤍 أبيض وأخضر'};
+function applyTheme(t){document.body.setAttribute('data-theme',t);localStorage.setItem('dp_theme',t);}
+function cycleTheme(){
+  const cur=localStorage.getItem('dp_theme')||'goldblack';
+  const next=THEMES[(THEMES.indexOf(cur)+1)%THEMES.length];
+  applyTheme(next);
+  toast(THEME_NAMES[next]);
+}
+(function(){applyTheme(localStorage.getItem('dp_theme')||'goldblack');})();
+
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function fmt(n){return Number(n||0).toLocaleString('ar-EG');}
+// تنسيق تاريخ ووقت مقروء (يوم/شهر/سنة - hh:mm بنظام ١٢ ساعة) — مستخدمة لعرض
+// لحظة نزول التسليم فعليًا من السيستم الكبير (بروفة/أرشيف)، مش تاريخ الحالة نفسها
+function _fmtDateTime(ts){
+  if(!ts)return '-';
+  const d=new Date(+ts);
+  const dd=String(d.getDate()).padStart(2,'0'),mm=String(d.getMonth()+1).padStart(2,'0'),yy=d.getFullYear();
+  let h=d.getHours();const min=String(d.getMinutes()).padStart(2,'0');
+  const ap=h>=12?'م':'ص';h=h%12;if(h===0)h=12;
+  return `${dd}/${mm}/${yy} - ${h}:${min} ${ap}`;
+}
+// يوم شغل المندوب: من ٣ العصر لـ٣ الفجر — أي وقت قبل الساعة ٣ فجرًا لسه بيتحسب على يوم الشغل اللي فات
+function shiftToday(ts){
+  const d=new Date((ts||Date.now())-3*3600*1000);
+  return d.toISOString().split('T')[0];
+}
+
+// ═══════════════════════════════════════
+// محافظات ومدن مصر (لقوائم العنوان)
+// ═══════════════════════════════════════
+const EGY_CITIES={
+  'الشرقية':['منية القمح','فاقوس','ههيا','الزقازيق','بلبيس','العاشر من رمضان','أبو حماد','ديرب نجم'],
+  'المنوفية':['شبين الكوم','منوف','أشمون','السادات','قويسنا','بركة السبع'],
+  'الإسماعيلية':['الإسماعيلية','فايد','القنطرة شرق','القنطرة غرب'],
+  'بورسعيد':['بورسعيد','بورفؤاد'],
+  'السويس':['السويس','الجناين','عتاقة'],
+  'القاهرة':['مدينة نصر','مصر الجديدة','المعادي','حلوان','شبرا','عين شمس','المطرية','الزيتون','السيدة زينب','الدرب الأحمر','مدينتي','التجمع الخامس','القاهرة الجديدة','الزمالك','وسط البلد','المقطم'],
+  'الجيزة':['الدقي','المهندسين','فيصل','الهرم','أكتوبر 6','الشيخ زايد','العمرانية','بولاق الدكرور','إمبابة','أوسيم'],
+  'الإسكندرية':['سموحة','ميامي','سيدي جابر','العجمي','المنتزه','محرم بك','الإبراهيمية','ستانلي','برج العرب','كرموز'],
+  'الدقهلية':['المنصورة','طلخا','ميت غمر','دكرنس','أجا','السنبلاوين','بلقاس','منية النصر'],
+  'الغربية':['طنطا','المحلة الكبرى','كفر الزيات','زفتى','السنطة','بسيون'],
+  'القليوبية':['بنها','شبرا الخيمة','قليوب','الخانكة','القناطر الخيرية','طوخ'],
+  'البحيرة':['دمنهور','كفر الدوار','رشيد','إدكو','أبو حمص','إيتاي البارود'],
+  'كفر الشيخ':['كفر الشيخ','دسوق','فوه','بلطيم','الحامول','قلين'],
+  'دمياط':['دمياط','رأس البر','فارسكور','الزرقا','كفر سعد'],
+  'شمال سيناء':['العريش','الشيخ زويد','رفح','بئر العبد'],
+  'جنوب سيناء':['شرم الشيخ','دهب','نويبع','طابا','سانت كاترين'],
+  'بني سويف':['بني سويف','الواسطى','ناصر','ببا','الفشن'],
+  'الفيوم':['الفيوم','سنورس','إطسا','طامية','يوسف الصديق'],
+  'المنيا':['المنيا','ملوي','سمالوط','مغاغة','بني مزار'],
+  'أسيوط':['أسيوط','ديروط','منفلوط','أبنوب','القوصية'],
+  'سوهاج':['سوهاج','جرجا','أخميم','طهطا','طما'],
+  'قنا':['قنا','نجع حمادي','قوص','دشنا','أبوتشت'],
+  'الأقصر':['الأقصر','الكرنك','إسنا','الزينية'],
+  'أسوان':['أسوان','إدفو','كوم أمبو','دراو'],
+  'البحر الأحمر':['الغردقة','رأس غارب','سفاجا','مرسى علم','القصير'],
+  'الوادي الجديد':['الخارجة','الداخلة','الفرافرة','باريس'],
+  'مطروح':['مرسى مطروح','العلمين','سيدي براني','السلوم']
+};
+const EGY_GOVS=Object.keys(EGY_CITIES);
+function toast(msg,type='ok'){
+  const el=document.getElementById('toast');
+  el.textContent=msg;
+  el.style.background=type==='err'?'rgba(239,68,68,.9)':type==='warn'?'rgba(249,115,22,.9)':'var(--bg3)';
+  el.classList.add('show');clearTimeout(window._tt);window._tt=setTimeout(()=>el.classList.remove('show'),2500);
+}
+
+// ═══════════════════════════════════════
+// AUTH
+// ═══════════════════════════════════════
+async function doLogin(){
+  const uname=document.getElementById('lg-user').value.trim();
+  const pass=document.getElementById('lg-pass').value.trim();
+  if(!uname||!pass){toast('أدخل البيانات','err');return;}
+  try{
+    await waitForFirebase();
+    if(!_fbRTDB){
+      const saved=localStorage.getItem('dp_user');
+      if(saved){_user=JSON.parse(saved);showApp();return;}
+      showErr('لا يوجد اتصال بالإنترنت');return;
+    }
+    const users=toArr(await fbGet('data/shared/users'));
+    const u=users.find(x=>x.role==='delegate'&&(x.name===uname||x.email===uname)&&x.active!==false);
+    if(!u||!(await verifyPassword(pass,u.passHash||u.pass||''))){showErr();return;}
+    // ترقية كلمة سر قديمة (نص عادي) لهاش بعد دخول ناجح — تحديث حقلين فقط في سجل المستخدم نفسه، وأي فشل يُتجاهل ولا يمنع الدخول
+    try{
+      if(!_isHash(u.passHash||u.pass||'')){
+        const raw=await fbGet('data/shared/users');
+        const ents=Array.isArray(raw)?raw.map((v,i)=>[String(i),v]):Object.entries(raw||{});
+        const hit=ents.find(([k,v])=>v&&v.role==='delegate'&&v.name===u.name&&v.email===u.email&&(v.passHash||v.pass||'')===(u.passHash||u.pass||''));
+        if(hit)await fbUpdate('data/shared/users/'+hit[0],{passHash:await hashPassword(pass),pass:null});
+      }
+    }catch(e){console.warn('pass upgrade skipped',e&&(e.code||e.message));}
+    const delegates=toArr(await fbGet('data/shared/delegates'));
+    const del=delegates.find(d=>d.name===u.name)||{};
+    _user={name:u.name,id:del.id||u.uid||u.name,commRate:del.comm||0,salary:del.salary||0};
+    localStorage.setItem('dp_user',JSON.stringify(_user));
+    showApp();
+  }catch(e){
+    console.error(e);
+    const saved=localStorage.getItem('dp_user');
+    if(saved){_user=JSON.parse(saved);showApp();}
+    else showErr('خطأ في الاتصال');
+  }
+}
+function showErr(m='اسم المستخدم أو كلمة المرور غلط'){
+  const el=document.getElementById('lg-err');el.textContent=m;el.style.display='block';
+}
+function doLogout(){
+  if(!confirm('تسجيل الخروج؟'))return;
+  _user=null;localStorage.removeItem('dp_user');location.reload();
+}
+
+// ═══════════════════════════════════════
+// APP
+// ═══════════════════════════════════════
+function showApp(){
+  document.getElementById('login-screen')?.classList.add('hidden');
+  ['main-header','main-tabs','main-content'].forEach(id=>document.getElementById(id).style.display=id==='main-content'?'block':'flex');
+  document.getElementById('hd-name').textContent=_user.name;
+  document.getElementById('hd-avatar').textContent=(_user.name||'م')[0];
+  document.getElementById('search-wrap').style.display='none';
+  loadTab('collect');
+  _startAutoRefresh();
+}
+
+// ═══════════════════════════════════════
+// تحديث تلقائي دوري (كل 45 ثانية): بيعيد تحميل بيانات التاب الحالي من
+// Firebase من غير ما يوقف المستخدم أو يفضح Spinner — عشان أي حالة اتنقلت
+// للبروفه/الأرشيف من السيستم الكبير تظهر هنا من غير ما المندوب يحتاج يقفل
+// التاب ويفتحه تاني أو يعمل Reload كامل للصفحة.
+let _autoRefreshTimer=null;
+function _startAutoRefresh(){
+  if(_autoRefreshTimer)return;
+  _autoRefreshTimer=setInterval(()=>{
+    if(document.hidden)return; // متبقاش تسحب بيانات وهي مقفولة في تاب تاني
+    if(!_user)return;
+    _silentReloadTab(_curTab);
+  },45000);
+}
+async function _silentReloadTab(tab){
+  try{
+    await _loadSharedData();
+    rerenderCurrentTab();
+  }catch(e){console.warn('Auto-refresh error:',e);}
+}
+
+function switchTab(tab,el){
+  _curTab=tab;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  el.classList.add('on');
+  _searchQuery='';
+  const si=document.getElementById('search-input');
+  if(si)si.value='';
+  document.getElementById('search-clear-btn')?.classList.remove('show');
+  const searchable=(tab==='clients'||tab==='cases'||tab==='deliveries'||tab==='visits');
+  document.getElementById('search-wrap').style.display=searchable?'block':'none';
+  if(tab!=='deliveries'){
+    document.getElementById('analytics-fab')?.classList.add('hidden');
+    closeAnalyticsDrawer();
+  }
+  loadTab(tab,true);
+}
+
+function onSearchInput(val){
+  _searchQuery=(val||'').trim().toLowerCase();
+  document.getElementById('search-clear-btn')?.classList.toggle('show',!!_searchQuery);
+  rerenderCurrentTab();
+}
+
+function clearSearch(){
+  _searchQuery='';
+  const si=document.getElementById('search-input');
+  if(si)si.value='';
+  document.getElementById('search-clear-btn')?.classList.remove('show');
+  rerenderCurrentTab();
+}
+
+function rerenderCurrentTab(){
+  if(_curTab==='collect')renderCollect();
+  else if(_curTab==='clients')renderClients();
+  else if(_curTab==='cases')renderCases();
+  else if(_curTab==='deliveries')renderDeliveries();
+  else if(_curTab==='visits')renderVisits();
+}
+
+function matchesSearch(fields){
+  if(!_searchQuery)return true;
+  return fields.some(f=>String(f||'').toLowerCase().includes(_searchQuery));
+}
+
+// ═══════════════════════════════════════
+// فلتر التاريخ (من - إلى)
+// ═══════════════════════════════════════
+let _dateFrom='',_dateTo='';
+function onDateFilterChange(){
+  _dateFrom=document.getElementById('date-from').value||'';
+  _dateTo=document.getElementById('date-to').value||'';
+  document.getElementById('date-clear-btn').style.display=(_dateFrom||_dateTo)?'inline-block':'none';
+  rerenderCurrentTab();
+}
+function clearDateFilter(){
+  document.getElementById('date-from').value='';
+  document.getElementById('date-to').value='';
+  _dateFrom='';_dateTo='';
+  document.getElementById('date-clear-btn').style.display='none';
+  rerenderCurrentTab();
+}
+function matchesDateRange(dateStr){
+  if(!_dateFrom&&!_dateTo)return true;
+  if(!dateStr)return true;
+  if(_dateFrom&&dateStr<_dateFrom)return false;
+  if(_dateTo&&dateStr>_dateTo)return false;
+  return true;
+}
+
+// تحميل البيانات المشتركة من data/shared الحقيقي — مستخدمة في التحميل العادي
+// للتاب (loadTab) وكمان في التحديث التلقائي الصامت (_silentReloadTab) عشان
+// المنطق يفضل مكان واحد بس ومايحصلش تعارض بين النسختين.
+async function _loadSharedData(){
+  const [clients,dafter,proof,archive,prospects,prospectVisits,delegates,treasury,settlements,handoverLog,lateReasons,neglectAlerts]=await Promise.all([
+    fbGetStrict('data/shared/clients'),
+    fbGetStrict('data/shared/dafter'),
+    fbGetStrict('data/shared/proof'),
+    fbGetStrict('data/shared/archive'),
+    fbGetStrict('data/shared/prospects'),
+    fbGetStrict('data/shared/prospect_visits'),
+    fbGetStrict('data/shared/delegates'),
+    fbGetStrict('data/shared/treasury'),
+    fbGetStrict('data/shared/settlements'),
+    fbGetStrict('data/shared/delegateHandoverLog'), // ⚠️ مسار منفصل تمامًا ومعزول عن دفتر/بروفة/أرشيف السيستم الكبير — قراءة فقط، لسجل تأكيدات المندوب
+    fbGetStrict('data/shared/delegateLateReasons'), // ⚠️ معزول برضه — أسباب تأخير التسليم بعد مهلة الـ 10 ساعات، توثيقي بس
+    fbGetStrict('data/shared/delegateClientNeglectAlerts') // ⚠️ معزول برضه — قرارات المندوب على تنبيهات العملاء المهملين، بلاغ توثيقي يشوفه المدير بس
+  ]);
+  // تأكيد كود المندوب من سجله الحقيقي (بالكود أو بالاسم المطبَّع) قبل ما نفلتر أي حاجة
+  {
+    const _dl=toArr(delegates);
+    const _me=_dl.find(d=>d.id&&d.id===_user.id)||_dl.find(d=>_sameDelegateName(d.name,_user.name));
+    if(_me&&_me.id){_user.id=_me.id;_user.realId=true;try{localStorage.setItem('dp_user',JSON.stringify(_user));}catch(e){}}
+  }
+  _myClients=toArr(clients).filter(c=>_belongsToDelegate(c));
+  _dafter=toArr(dafter).filter(r=>_belongsToDelegate(r));
+  _proof=toArr(proof).filter(r=>_belongsToDelegate(r));
+  _archive=toArr(archive).filter(r=>_belongsToDelegate(r));
+  _deliveryLog=toArr(handoverLog).filter(r=>_belongsToDelegate(r));
+  _lateReasons=toArr(lateReasons).filter(r=>_belongsToDelegate(r));
+  _neglectAlerts=toArr(neglectAlerts).filter(r=>_belongsToDelegate(r));
+  _myProspects=toArr(prospects).filter(p=>_belongsToDelegate(p)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  _myVisits=toArr(prospectVisits).filter(v=>_belongsToDelegate(v)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  // كارت حساب العميل: نحمّل فقط حركات الخزنة والتسويات الخاصة بعملاء هذا المندوب (خصوصية)
+  {
+    const myClientIds=new Set(_myClients.map(cl=>cl.id));
+    const myClientNames=new Set(_myClients.map(cl=>cl.name));
+    const belongsToMe=x=>(x.clientId&&myClientIds.has(x.clientId))||(!x.clientId&&myClientNames.has(x.accName));
+    _treasury=toArr(treasury).filter(belongsToMe);
+    _mySettlements=toArr(settlements).filter(belongsToMe);
+  }
+  // نسب العمولة المخصصة لكل عميل — متسجّلة جوه سجل المندوب نفسه (data/shared/delegates → clients[])
+  // زي صفحة "ربط العملاء بالمناديب" بالسيستم الكبير بالظبط
+  const myDel=toArr(delegates).find(d=>d.id&&d.id===_user.id)||toArr(delegates).find(d=>_sameDelegateName(d.name,_user.name));
+  _myDelRecord=myDel||null;
+  _myDelegateClientMap={};
+  (myDel&&myDel.clients||[]).forEach(cc=>{if(cc&&cc.clientId)_myDelegateClientMap[cc.clientId]=cc;});
+  // كشف حساب المندوب (مستحق/مصروف/سلفة) — بينشره السيستم الكبير. قراءة اختيارية: فشلها ما يوقفش التحميل.
+  try{_myStatement=await fbGetStrict('data/shared/delegateStatements/'+_user.id);_stmtErr='';}
+  catch(e){_myStatement=null;_stmtErr=String((e&&(e.code||e.message))||e);}
+}
+
+let _sharedAt=0,_sharedP=null;
+function _setBar(on){
+  let b=document.getElementById('ld-bar');
+  if(!b){b=document.createElement('div');b.id='ld-bar';b.className='ld-bar';document.body.appendChild(b);}
+  b.style.display=on?'block':'none';
+}
+function _loadSharedOnce(){
+  if(_sharedP)return _sharedP;
+  _sharedP=_loadSharedData().then(function(r){_sharedAt=Date.now();try{_updateLateBadge();}catch(e){}return r;}).finally(function(){_sharedP=null;});
+  return _sharedP;
+}
+async function loadTab(tab,allowCache){
+  const content=document.getElementById('tab-content');
+  const spinner=document.getElementById('loading-spinner');
+  const render=()=>{
+    if(tab!==_curTab)return;
+    if(tab==='collect')renderCollect();
+    else if(tab==='clients')renderClients();
+    else if(tab==='cases')renderCases();
+    else if(tab==='deliveries')renderDeliveries();
+    else if(tab==='visits')renderVisits();
+    else if(tab==='commission')renderCommission();
+    else if(tab==='addclient')renderAddClient();
+  };
+  // تبديل التاب من القايمة: لو فيه بيانات اتحمّلت قبل كده نعرضها فورًا (من غير انتظار)
+  // ونحدّثها في الخلفية لو عدّى عليها أكتر من 20 ثانية، مع شريط تحميل رفيع فوق
+  if(allowCache&&_sharedAt){
+    spinner.style.display='none';
+    render();
+    if(Date.now()-_sharedAt>20000){
+      _setBar(true);
+      _loadSharedOnce().then(()=>{if(tab===_curTab)rerenderCurrentTab();}).catch(()=>{}).finally(()=>_setBar(false));
+    }
+    return;
+  }
+  content.innerHTML='<div id="ld-msg" style="text-align:center;color:var(--text3);font-size:13px;margin-top:-14px">جاري تحميل البيانات…</div>';spinner.style.display='block';
+  const _slow=setTimeout(()=>{const m=document.getElementById('ld-msg');if(m)m.textContent='الاتصال بطيء، لحظات وهيظهر كل حاجة…';},6000);
+  try{
+    // مهلة 20 ثانية بدل لف التحميل للأبد لو الاتصال بطيء أو واقف
+    await Promise.race([_loadSharedOnce(),new Promise((_,rj)=>setTimeout(()=>rj(new Error('timeout')),20000))]);
+    clearTimeout(_slow);
+    if(tab!==_curTab)return;
+    spinner.style.display='none';
+    render();
+  }catch(e){
+    clearTimeout(_slow);
+    console.error(e);
+    if(tab!==_curTab)return;
+    spinner.style.display='none';
+    if(_sharedAt){render();return;}
+    content.innerHTML=`<div class="empty"><div class="empty-icon">⚠️</div><p>تعذّر تحميل البيانات. تأكد من الإنترنت وجرّب تاني.</p><button class="btn" style="margin-top:12px" onclick="loadTab(_curTab)">إعادة المحاولة</button></div>`;
+  }
+}
+
+// ═══════════════════════════════════════
+// CLIENTS TAB
+// ═══════════════════════════════════════
+let _clientMonth='current';
+let _clientCustomRange={}; // {[clientId]: {from,to}} — فترة مخصصة لكارت حساب عميل معين (تتجاوز فلتر الشهر)
+function _clientCommRate(cl){
+  // نسبة العمولة بتتخزن مرة واحدة على سجل العميل نفسه (client.commRate) في السيستم الكبير:
+  // فاضية = النسبة الافتراضية للمندوب | 0 = لا عمولة | رقم = نسبة خاصة بالعميل
+  if(!cl)return {rate:_user.commRate||0,registered:false};
+  const raw=cl.commRate;
+  if(raw!==null&&raw!==undefined&&raw!==''&&!isNaN(+raw))return {rate:Math.max(0,Math.min(100,+raw)),registered:true};
+  return {rate:_user.commRate||0,registered:!!_myDelegateClientMap[cl.id]};
+}
+// نسبة حالة مؤرشفة: النسبة المثبّتة وقت الأرشفة (commRateSnap) لو موجودة، وإلا نسبة العميل الحالية
+function _recRate(r,cl){
+  if(r&&r.commRateSnap!==undefined&&r.commRateSnap!==null&&!isNaN(+r.commRateSnap))return +r.commRateSnap;
+  return _clientCommRate(cl).rate;
+}
+function _monthKey(dateStr){ // 'YYYY-MM' من تاريخ نصي أو timestamp
+  if(!dateStr)return null;
+  const d=typeof dateStr==='number'?new Date(dateStr):new Date(dateStr);
+  if(isNaN(d))return null;
+  return d.toISOString().slice(0,7);
+}
+const AR_MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+function _monthLabel(key){
+  const [y,m]=key.split('-').map(Number);
+  return AR_MONTHS[m-1]+(y!==new Date().getFullYear()?' '+y:'');
+}
+function _caseMonthKey(r){ return _monthKey(r.archivedAt)||_monthKey(r.date)||_monthKey(r.createdAt); }
+
+// ═══════════════════════════════════════
+// كارت حساب العميل — نفس منطق _clientAccountSummary بالسيستم الكبير بالظبط
+// (رصيد افتتاحي + مديونية سابقة + فواتير/مدفوعات الفترة - التسويات) لكن مقصور على
+// بيانات هذا المندوب المحمّلة مسبقًا (_archive/_treasury/_mySettlements)
+// ═══════════════════════════════════════
+// تاريخ محلي (مش UTC) — بنفس منطق السيستم الكبير
+function _localDayP(ts){const d=new Date(ts);if(isNaN(d))return '';return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function _matchClRec(r,cl){ return cl.id?r.clientId===cl.id:(!r.clientId&&r.client===cl.name); }
+function _matchClTrs(t,cl){ return cl.id?t.clientId===cl.id:(!t.clientId&&t.accName===cl.name); }
+function _clOpeningBal(cl){
+  if(!cl||!cl.openingBalance||!cl.openingBalance.type||!cl.openingBalance.amount)return 0;
+  const amt=+cl.openingBalance.amount||0;
+  return cl.openingBalance.type==='debit'?amt:-amt;
+}
+function _clientAccountSummaryD(cl,from,to){
+  const linkedSettledIds=new Set(_mySettlements.filter(s=>s.invoiceId).map(s=>s.invoiceId));
+  const legacySettles=_mySettlements.filter(s=>!s.invoiceId);
+  const openingBal=_clOpeningBal(cl);
+  const dOf=r=>r.archivedAt?_localDayP(r.archivedAt):(r.date||'');
+  const prevArc=from?_archive.filter(r=>_matchClRec(r,cl)&&dOf(r)<from&&!linkedSettledIds.has(r.id)):[];
+  const prevArcTotal=prevArc.reduce((s,r)=>s+(+r.total||0),0);
+  const prevTrsPaid=(from?_treasury.filter(t=>_matchClTrs(t,cl)&&t.date<from&&!t.isTransfer&&t.type==='in'):[]).reduce((s,t)=>s+ +t.amount,0);
+  const prevSettled=(from?legacySettles.filter(s=>_matchClTrs(s,cl)&&s.date<from):[]).reduce((s,x)=>s+ +x.amount,0);
+  // حركات out على حساب العميل (رد فلوس / تسوية عكسية) بتتحسب زي السيستم الكبير بالظبط
+  const prevTrsOut=(from?_treasury.filter(t=>_matchClTrs(t,cl)&&t.date<from&&!t.isTransfer&&t.type==='out'):[]).reduce((s,t)=>s+ +t.amount,0);
+  const prevDebt=prevArcTotal-prevTrsPaid+prevTrsOut-prevSettled;
+  const periodArc=_archive.filter(r=>_matchClRec(r,cl)&&(!from||dOf(r)>=from)&&(!to||dOf(r)<=to)&&!linkedSettledIds.has(r.id));
+  const periodTrs=_treasury.filter(t=>_matchClTrs(t,cl)&&(!from||t.date>=from)&&(!to||t.date<=to)&&!t.isTransfer);
+  const periodSettles=legacySettles.filter(s=>_matchClTrs(s,cl)&&(!from||s.date>=from)&&(!to||s.date<=to));
+  const withdrawn=periodArc.reduce((s,r)=>s+ +r.total,0);
+  const realPaid=periodTrs.filter(t=>t.type==='in').reduce((s,t)=>s+ +t.amount,0);
+  const settledAmt=periodSettles.reduce((s,x)=>s+ +x.amount,0);
+  const paid=realPaid+settledAmt;
+  const refunded=periodTrs.filter(t=>t.type==='out').reduce((s,t)=>s+ +t.amount,0);
+  const totalDebt=(openingBal+prevDebt)+withdrawn-paid+refunded;
+  return {prevDebt,openingBal,withdrawn,paid,realPaid,settledAmt,refunded,totalDebt,periodArc,periodTrs};
+}
+// فترة كارت الحساب المالي — مبنية على الشهر المختار من فلتر "عملائي" (📅 الكل / شهر معيّن)
+function _accPeriodFromMonth(curMonthKey){
+  curMonthKey=curMonthKey||new Date().toISOString().slice(0,7);
+  const activeMonth=_clientMonth==='current'?curMonthKey:_clientMonth;
+  let accFrom='',accTo='';
+  if(activeMonth!=='all'){
+    const [ay,am]=activeMonth.split('-').map(Number);
+    accFrom=activeMonth+'-01';
+    accTo=new Date(ay,am,0).toISOString().slice(0,10);
+  }
+  return {activeMonth,accFrom,accTo};
+}
+function renderClients(){
+  const c=document.getElementById('tab-content');
+  if(!_myClients.length){
+    c.innerHTML=`<div class="empty"><div class="empty-icon">👥</div><p>لا يوجد عملاء مرتبطون بك بعد</p></div>`;return;
+  }
+  // كل شهور الفعاليات المتاحة من حالات عملاءك (دفتر+بروفه+أرشيف)
+  const clientIds=new Set(_myClients.map(cl=>cl.id));
+  const clientNames=new Set(_myClients.map(cl=>cl.name));
+  const allMine=[..._dafter,..._proof,..._archive].filter(r=>clientIds.has(r.clientId)||clientNames.has(r.client));
+  const curMonthKey=new Date().toISOString().slice(0,7);
+  const monthKeys=[...new Set(allMine.map(_caseMonthKey).filter(Boolean))].sort().reverse();
+  if(!monthKeys.includes(curMonthKey))monthKeys.unshift(curMonthKey);
+
+  const pills=`<div class="month-pills">
+    <div class="month-pill ${_clientMonth==='all'?'on':''}" onclick="setClientMonth('all')">📅 الكل</div>
+    ${monthKeys.map(k=>`<div class="month-pill ${_clientMonth===k?'on':''}" onclick="setClientMonth('${k}')">${k===curMonthKey?'الشهر الحالي':_monthLabel(k)}</div>`).join('')}
+  </div>
+  <div style="text-align:left;margin-bottom:8px"><a href="javascript:void(0)" onclick="debugClientCard()" style="font-size:12px;color:var(--text3);text-decoration:underline">❓ عميل مش ظاهر عندك؟ اضغط هنا</a></div>`;
+
+  const {activeMonth,accFrom,accTo}=_accPeriodFromMonth(curMonthKey);
+
+  const list=_myClients.filter(cl=>matchesSearch([cl.name,cl.phone,cl.specialty]));
+  if(!list.length){
+    c.innerHTML=pills+`<div class="empty"><div class="empty-icon">🔍</div><p>لا توجد نتائج مطابقة للبحث</p></div>`;return;
+  }
+
+  const cards=list.map(cl=>{
+    let cDafter=_dafter.filter(r=>r.clientId===cl.id||r.client===cl.name);
+    let cProof=_proof.filter(r=>r.clientId===cl.id||r.client===cl.name);
+    let cArchive=_archive.filter(r=>r.clientId===cl.id||r.client===cl.name);
+    if(activeMonth!=='all'){
+      cDafter=cDafter.filter(r=>_caseMonthKey(r)===activeMonth);
+      cProof=cProof.filter(r=>_caseMonthKey(r)===activeMonth);
+      cArchive=cArchive.filter(r=>_caseMonthKey(r)===activeMonth);
+    }
+    // ملحوظة: قبل كده كنا بنخفي كارت العميل بالكامل لو مفيش نشاط في الشهر المختار —
+    // اتغيّر عشان "عملائي" يفضل يعرض كل عملاء المندوب المرتبطين بيه دايمًا، حتى لو
+    // مسجلش شغل الفترة دي، بدل ما يختفي العميل من القائمة خالص.
+    // ملحوظة: المبالغ (متبقي/مبيعات) مصدرها الأرشيف فقط، لأنه هو مصدر البيانات المالية المعتمد بنفس منطق السيستم الكبير
+    const debt=cArchive.reduce((s,r)=>s+(+r.remaining||0),0);
+    const range=_clientCustomRange[cl.id]||{from:accFrom,to:accTo};
+    const acc=_clientAccountSummaryD(cl,range.from,range.to);
+    const hasActivity=cDafter.length||cProof.length||cArchive.length||debt>0;
+    return`<div class="client-card" style="${hasActivity?'':'opacity:.55'}">
+      <div class="client-head" onclick="toggleClient('cl-${esc(cl.id)}')">
+        <div style="flex:1">
+          <div class="client-name">${esc(cl.name)}</div>
+          <div class="client-meta">${esc(cl.phone||'-')} ${cl.specialty?'· '+esc(cl.specialty):''}</div>
+          <div class="client-stats">
+            ${cDafter.length?`<span class="stat-pill pill-blue">📒 ${cDafter.length} دفتر</span>`:''}
+            ${cProof.length?`<span class="stat-pill pill-orange">🔬 ${cProof.length} بروفه</span>`:''}
+            ${cArchive.length?`<span class="stat-pill pill-green">📁 ${cArchive.length} أرشيف</span>`:''}
+            ${debt>0?`<span class="stat-pill pill-red">💸 ${fmt(debt)}</span>`:''}
+            ${hasActivity?'':`<span class="stat-pill" style="background:var(--bg3);color:var(--text3)">لا يوجد نشاط ${activeMonth!=='all'?'في '+(activeMonth===curMonthKey?'الشهر الحالي':_monthLabel(activeMonth)):''}</span>`}
+          </div>
+        </div>
+        <span style="color:var(--text3);font-size:19px" id="arr-cl-${esc(cl.id)}">▾</span>
+      </div>
+      <div class="client-body" id="cl-${esc(cl.id)}">
+        <!-- حالات الدفتر -->
+        ${cDafter.length?`<div style="font-size:13px;font-weight:700;color:var(--blue);margin-bottom:6px">📒 الدفتر</div>${cDafter.map(r=>`<div class="case-row"><div class="case-row-head"><span>#${esc(String(r.caseId||'-'))} ${esc(r.noteName?'· '+r.noteName:'')}</span><span class="case-src src-dafter">دفتر</span></div><div style="font-size:12px;color:var(--text3)">${esc(r.product||'-')} · ${esc(r.date||'-')}</div></div>`).join('')}`:''}
+        <!-- حالات البروفه -->
+        ${cProof.length?`<div style="font-size:13px;font-weight:700;color:var(--orange);margin-bottom:6px;margin-top:8px">🔬 البروفه</div>${cProof.map(r=>`<div class="case-row"><div class="case-row-head"><span>#${esc(String(r.caseId||'-'))} ${esc(r.noteName?'· '+r.noteName:'')}</span><span class="case-src src-proof">بروفه</span></div><div style="font-size:12px;color:var(--text3)">${esc(r.product||'-')} · ${esc(r.proofDate||r.date||'-')}</div></div>`).join('')}`:''}
+        <!-- الحالات المنتهية (مؤرشفة) — قسم مميز -->
+        ${cArchive.length?`<div style="border-top:2px solid var(--gold);margin-top:10px;padding-top:8px">
+          <div style="font-size:13px;font-weight:900;color:var(--gold2);margin-bottom:6px">✅ الحالات المنتهية (مؤرشفة)</div>
+          ${cArchive.map(r=>{const h=_deliveryLog.find(x=>x.sourceId===r.id);const hs=h?h.handoverStatus:null;return`<div class="case-row"><div class="case-row-head"><span>#${esc(String(r.caseId||'-'))} ${esc(r.noteName?'· '+r.noteName:'')}</span><span class="deliv-badge ${hs==='returned'?'returned':'delivered'}">${hs==='returned'?'↩️ مرتجع':hs==='admin_cancelled'?'🚫 ملغية من الإدارة':hs==='delivered'?(h&&h.byAdmin?'✅ تم التسليم (إدارة)':'✅ تم التسليم'):'أرشيف'}</span></div><div style="font-size:12px;color:var(--text3)">${esc(r.product||'-')} · ${esc(r.archivedAt?_localDayP(r.archivedAt):r.date||'-')} ${+r.remaining>0?`· <span style="color:var(--red)">متبقي: ${fmt(r.remaining)}</span>`:''}</div></div>`}).join('')}
+        </div>`:''}
+        <!-- 🃏 كارت حساب العميل — نفس منطق السيستم الكبير -->
+        <div style="border-top:2px solid var(--gold);margin-top:10px;padding-top:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px">
+            <div style="font-size:13px;font-weight:900;color:var(--gold2)">🃏 كارت الحساب — ${range.from||'البداية'} ← ${range.to||'اليوم'}</div>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-sm" style="background:var(--bg3);border:1px solid var(--border2);color:var(--text2);padding:5px 8px;font-size:12px;border-radius:8px" onclick="event.stopPropagation();printClientAccountCard('${esc(cl.id)}')">🖨️ طباعة</button>
+              <button class="btn btn-sm" style="background:#25d366;color:#fff;border:none;padding:5px 10px;font-size:12px;border-radius:8px" onclick="event.stopPropagation();sendClientAccountWA('${esc(cl.id)}')">💬 واتساب للعميل</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;background:var(--bg3);border-radius:8px;padding:6px 8px" onclick="event.stopPropagation()">
+            <span style="font-size:11px;color:var(--text3)">فترة مخصصة:</span>
+            <input type="date" id="cr-from-${esc(cl.id)}" value="${range.from||''}" style="font-size:11px;padding:3px 5px;border-radius:5px;border:1px solid var(--border2);background:var(--bg2);color:var(--text)">
+            <span style="font-size:11px;color:var(--text3)">←</span>
+            <input type="date" id="cr-to-${esc(cl.id)}" value="${range.to||''}" style="font-size:11px;padding:3px 5px;border-radius:5px;border:1px solid var(--border2);background:var(--bg2);color:var(--text)">
+            <button class="btn btn-sm" style="font-size:11px;padding:3px 8px;border-radius:6px" onclick="applyClientCustomRange('${esc(cl.id)}')">تطبيق</button>
+            ${_clientCustomRange[cl.id]?`<button class="btn btn-sm" style="font-size:11px;padding:3px 8px;border-radius:6px;background:var(--bg2)" onclick="clearClientCustomRange('${esc(cl.id)}')">إلغاء</button>`:''}
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;margin-bottom:8px">
+            ${range.from?`<div>مديونية سابقة: <b style="color:${acc.prevDebt>0?'var(--red)':'var(--text2)'}">${fmt(acc.prevDebt)}</b></div>`:''}
+            ${acc.openingBal?`<div>رصيد افتتاحي: <b>${fmt(acc.openingBal)}</b></div>`:''}
+            <div>مسحوب الفترة: <b>${fmt(acc.withdrawn)}</b></div>
+            <div>مدفوع الفترة: <b style="color:var(--green,#22c55e)">${fmt(acc.paid)}</b></div>
+            <div style="grid-column:1/-1;border-top:1px solid var(--border);padding-top:4px;margin-top:2px">الإجمالي المتبقي: <b style="color:${acc.totalDebt>0?'var(--red)':'var(--text2)'}">${fmt(acc.totalDebt)}</b></div>
+          </div>
+          ${acc.periodArc.length?`<div style="font-size:12px;font-weight:700;color:var(--text2);margin-bottom:4px">📄 فواتير الفترة</div>
+          <div style="overflow-x:auto;margin-bottom:8px"><table style="width:100%;font-size:11px;border-collapse:collapse">
+            <tr style="color:var(--text3);text-align:right"><th style="padding:3px">رقم</th><th style="padding:3px">بيان</th><th style="padding:3px">المنتج</th><th style="padding:3px">كمية</th><th style="padding:3px">الإجمالي</th><th style="padding:3px">التاريخ</th></tr>
+            ${acc.periodArc.map(r=>`<tr style="border-top:1px solid var(--border)"><td style="padding:3px">${esc(String(r.invId||r.caseId||'-'))}</td><td style="padding:3px">${esc(r.noteName||'-')}</td><td style="padding:3px">${esc(r.product||'-')}</td><td style="padding:3px">${r.qty||1}</td><td style="padding:3px">${fmt(r.total)}</td><td style="padding:3px">${esc(r.archivedAt?_localDayP(r.archivedAt):(r.date||'-'))}</td></tr>`).join('')}
+          </table></div>`:''}
+          ${acc.periodTrs.length?`<div style="font-size:12px;font-weight:700;color:var(--text2);margin-bottom:4px">💳 حركات مالية</div>
+          <div style="overflow-x:auto"><table style="width:100%;font-size:11px;border-collapse:collapse">
+            <tr style="color:var(--text3);text-align:right"><th style="padding:3px">رقم</th><th style="padding:3px">النوع</th><th style="padding:3px">المبلغ</th><th style="padding:3px">الخزنة</th><th style="padding:3px">ملاحظات</th><th style="padding:3px">التاريخ</th></tr>
+            ${acc.periodTrs.map(t=>`<tr style="border-top:1px solid var(--border)"><td style="padding:3px">T-${esc(String(t.num||'-'))}</td><td style="padding:3px;color:${t.type==='in'?'var(--green,#22c55e)':'var(--red)'}">${t.type==='in'?'مقبوض':'مدفوع'}</td><td style="padding:3px">${fmt(t.amount)}</td><td style="padding:3px">${esc(t.box||'-')}</td><td style="padding:3px">${esc(t.notes||'-')}</td><td style="padding:3px">${esc(t.date||'-')}</td></tr>`).join('')}
+          </table></div>`:''}
+          ${!acc.periodArc.length&&!acc.periodTrs.length?`<div style="font-size:12px;color:var(--text3)">لا توجد فواتير أو حركات مالية في هذه الفترة</div>`:''}
+        </div>
+        ${(()=>{const cr=_clientCommRate(cl);return `<div style="font-size:12px;color:var(--text3);margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
+          💰 عمولة هذا الطبيب: <b style="color:${cr.rate>0?'var(--gold2)':'var(--red)'}">${cr.rate}%</b>${cr.registered?' (مسجّلة في ربط العملاء بالمناديب)':' (نسبتك العامة — غير مخصّصة لهذا العميل)'}
+        </div>`;})()}
+      </div>
+    </div>`;
+  }).join('');
+
+  const visibleCount=list.length;
+
+  c.innerHTML=pills+`<div style="font-size:14px;color:var(--text3);margin-bottom:10px">${visibleCount} عميل${activeMonth!=='all'?' — '+(activeMonth===curMonthKey?'الشهر الحالي':_monthLabel(activeMonth)):''}</div>`+
+    (cards.replace(/\s/g,'')?cards:`<div class="empty"><div class="empty-icon">📅</div><p>لا يوجد نشاط لعملاءك في الشهر المختار</p></div>`);
+}
+function setClientMonth(k){_clientMonth=k;renderClients();}
+
+function toggleClient(id){
+  const body=document.getElementById(id);
+  const arr=document.getElementById('arr-'+id);
+  if(!body)return;
+  body.classList.toggle('open');
+  if(arr)arr.textContent=body.classList.contains('open')?'▴':'▾';
+}
+
+function _effectiveClientRange(clientId){
+  if(_clientCustomRange[clientId])return _clientCustomRange[clientId];
+  const {accFrom,accTo}=_accPeriodFromMonth();
+  return {from:accFrom,to:accTo};
+}
+function applyClientCustomRange(clientId){
+  const from=document.getElementById('cr-from-'+clientId)?.value||'';
+  const to=document.getElementById('cr-to-'+clientId)?.value||'';
+  if(!from&&!to){toast('اختر تاريخ البداية أو النهاية على الأقل','err');return;}
+  _clientCustomRange[clientId]={from,to};
+  renderClients();
+}
+function clearClientCustomRange(clientId){
+  delete _clientCustomRange[clientId];
+  renderClients();
+}
+function printClientAccountCard(clientId){
+  const cl=_myClients.find(x=>x.id===clientId);
+  if(!cl){toast('العميل غير موجود','err');return;}
+  const range=_effectiveClientRange(clientId);
+  const acc=_clientAccountSummaryD(cl,range.from,range.to);
+  const w=window.open('','_blank');
+  if(!w){toast('المتصفح منع فتح نافذة الطباعة — اسمح بالنوافذ المنبثقة','err');return;}
+  w.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>كارت حساب — ${esc(cl.name)}</title>
+  <style>
+    body{font-family:Tahoma,Arial,sans-serif;padding:20px;color:#111}
+    h2{margin-bottom:2px}
+    .meta{color:#666;font-size:13px;margin-bottom:16px}
+    table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:13px}
+    th,td{border:1px solid #ccc;padding:6px 8px;text-align:right}
+    th{background:#f2f2f2}
+    .summary{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px}
+    .box{border:1px solid #ccc;border-radius:6px;padding:10px}
+    .box b{display:block;font-size:16px;margin-top:4px}
+    .red{color:#c0392b}.green{color:#27ae60}
+  </style></head><body>
+  <h2>🃏 كارت حساب العميل: ${esc(cl.name)}</h2>
+  <div class="meta">الفترة: ${esc(range.from||'البداية')} ← ${esc(range.to||'اليوم')} — المندوب: ${esc(_user.name)}</div>
+  <div class="summary">
+    ${range.from?`<div class="box">مديونية سابقة<b class="${acc.prevDebt>0?'red':''}">${fmt(acc.prevDebt)}</b></div>`:''}
+    ${acc.openingBal?`<div class="box">رصيد افتتاحي<b>${fmt(acc.openingBal)}</b></div>`:''}
+    <div class="box">مسحوب الفترة<b>${fmt(acc.withdrawn)}</b></div>
+    <div class="box">مدفوع الفترة<b class="green">${fmt(acc.paid)}</b></div>
+    <div class="box" style="grid-column:1/-1">الإجمالي المتبقي<b class="${acc.totalDebt>0?'red':'green'}">${fmt(acc.totalDebt)}</b></div>
+  </div>
+  <h3>📄 فواتير الفترة (${acc.periodArc.length})</h3>
+  <table><tr><th>رقم</th><th>بيان</th><th>المنتج</th><th>كمية</th><th>الإجمالي</th><th>التاريخ</th></tr>
+    ${acc.periodArc.map(r=>`<tr><td>${esc(String(r.invId||r.caseId||'-'))}</td><td>${esc(r.noteName||'-')}</td><td>${esc(r.product||'-')}</td><td>${r.qty||1}</td><td>${fmt(r.total)}</td><td>${esc(r.archivedAt?_localDayP(r.archivedAt):(r.date||'-'))}</td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;color:#999">لا توجد فواتير</td></tr>'}
+  </table>
+  ${acc.periodTrs.length?`<h3>💳 التعاملات المالية (${acc.periodTrs.length})</h3>
+  <table><tr><th>رقم</th><th>النوع</th><th>المبلغ</th><th>الخزنة</th><th>ملاحظات</th><th>التاريخ</th></tr>
+    ${acc.periodTrs.map(t=>`<tr><td>T-${esc(String(t.num||'-'))}</td><td>${t.type==='in'?'مقبوض':'مدفوع'}</td><td>${fmt(t.amount)}</td><td>${esc(t.box||'-')}</td><td>${esc(t.notes||'-')}</td><td>${esc(t.date||'-')}</td></tr>`).join('')}
+  </table>`:''}
+  <script>window.onload=()=>{window.print();};<\/script>
+  </body></html>`);
+  w.document.close();
+}
+async function sendClientAccountWA(clientId){
+  const cl=_myClients.find(x=>x.id===clientId);
+  if(!cl){toast('العميل غير موجود','err');return;}
+  const phone=cl.wa||cl.phone;
+  if(!phone){toast('لا يوجد رقم هاتف مسجّل لهذا العميل','err');return;}
+  const {from:accFrom,to:accTo}=_effectiveClientRange(clientId);
+  const acc=_clientAccountSummaryD(cl,accFrom,accTo);
+  const li=(await fbGet('data/shared/labinfo'))||{};
+  const labParts=[li.name||'Perfect Lab Pro'];
+  if(li.ph1)labParts.push('📞 '+li.ph1);
+  if(li.wa)labParts.push('💬 '+li.wa);
+  const labLine=labParts.join(' | ');
+  const sep='———————————';
+  const debtLine=acc.totalDebt>0?'🔴 المتبقي: '+fmt(acc.totalDebt):'✅ رصيد دائن للعميل: '+fmt(Math.abs(acc.totalDebt));
+  const msg=[labLine,sep,'📋 كارت حساب العميل: '+cl.name,
+    '📅 الفترة: '+(accFrom||'البداية')+' ← '+(accTo||new Date().toISOString().slice(0,10)),'',
+    '📊 ملخص الحساب:','💰 إجمالي الفواتير: '+fmt(acc.withdrawn),
+    '✅ إجمالي المدفوع: '+fmt(acc.paid),debtLine,
+    sep,labLine].join('\n');
+  window.open(_waLink(phone,msg),'_blank');
+}
+// ═══════════════════════════════════════
+// CASES TAB
+// ═══════════════════════════════════════
+function renderCases(){
+  const c=document.getElementById('tab-content');
+  // صفحة الحالات مخصّصة للحالات الجارية بس (دفتر + بروفه) — الحالات المنتهية/المؤرشفة تلاقيها في تبويب "عملائي"
+  const all=[
+    ..._dafter.map(r=>({...r,src:'دفتر'})),
+    ..._proof.map(r=>({...r,src:'بروفه'}))
+  ].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+
+  if(!all.length){c.innerHTML=`<div class="empty"><div class="empty-icon">📋</div><p>لا توجد حالات جارية حاليًا</p></div>`;return;}
+
+  const filtered=all.filter(r=>matchesSearch([r.client,r.noteName,r.caseId,r.product])&&matchesDateRange(r.date));
+  if(!filtered.length){c.innerHTML=`<div class="empty"><div class="empty-icon">🔍</div><p>لا توجد نتائج مطابقة للبحث</p></div>`;return;}
+
+  c.innerHTML=`<div style="font-size:14px;color:var(--text3);margin-bottom:4px">📋 الحالات الجارية فقط (دفتر: ${_dafter.length} · بروفه: ${_proof.length})</div>
+    <div style="font-size:12px;color:var(--text3);margin-bottom:10px">الحالات المنتهية والمؤرشفة موجودة في تبويب "عملائي"</div>`+
+  filtered.map(r=>`<div class="card" style="padding:12px 14px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start">
+      <div>
+        <div style="font-size:15px;font-weight:900">${esc(r.client)}</div>
+        ${r.noteName?`<div style="font-size:13px;color:var(--teal)">👤 ${esc(r.noteName)}</div>`:''}
+        <div style="font-size:13px;color:var(--text3)">#${esc(String(r.caseId||'-'))} · ${esc(r.product||'-')}</div>
+        <div style="font-size:12px;color:var(--text3)">${esc(r.date||'-')} ${r.qty>1?`· ${r.qty} وحدة`:''}</div>
+      </div>
+      <span class="case-src ${r.src==='دفتر'?'src-dafter':'src-proof'}">${esc(r.src)}</span>
+    </div>
+  </div>`).join('');
+}
+
+// ═══════════════════════════════════════
+// تقرير واتساب يومي للإدارة (شغل اليوم + حساب اليوم)
+// ═══════════════════════════════════════
+function buildDailyReportMsg(){
+  // لو المندوب حدد فلتر تاريخ (من/لحد) فوق في الهيدر، التقرير بياخد نفس الفترة دي.
+  // لو مفيش فلتر متحدد، الافتراضي زي ما كان: يوم شغل المندوب النهارده بس (من ٣ العصر لـ٣ الفجر)
+  const fromDate=_dateFrom||shiftToday();
+  const toDate=_dateTo||_dateFrom||shiftToday();
+  const isSingleToday=fromDate===toDate&&fromDate===shiftToday();
+  // المصدر هنا لوج التأكيد المعزول (delegateHandoverLog) مش أرشيف السيستم الكبير —
+  // التاب مجرد بيوثّق إن المندوب أكّد التسليم/الارتجاع، من غير أي لمس لسجلات الأرشيف الحقيقية
+  const todayLog=_deliveryLog.filter(r=>{const d=shiftToday(r.createdAt);return d>=fromDate&&d<=toDate;});
+  const delivered=todayLog.filter(r=>r.handoverStatus==='delivered'&&!r.byAdmin); // تسليمات الإدارة مبتتعدّش في تقرير المندوب
+  const returned=todayLog.filter(r=>r.handoverStatus==='returned');
+  // تحصيل/استلام من عميل مالوش تسليم النهارده أصلاً — مسجّل يدويًا من أزرار العملاء الجانبية
+  const manual=todayLog.filter(r=>r.handoverStatus==='manual');
+  const visitsToday=_myVisits.filter(v=>v.date>=fromDate&&v.date<=toDate);
+
+  let msg=`📋 *${isSingleToday?'تقرير يومي':'تقرير الفترة'} — ${_user.name}*\n`;
+  msg+=isSingleToday?`📅 ${fromDate}\n\n`:`📅 من ${fromDate} إلى ${toDate}\n\n`;
+
+  const totalCollected=[...delivered,...manual].reduce((s,r)=>s+ +(r.delegateReportedAmount||0),0);
+  const totalNewCases=[...delivered,...manual].reduce((s,r)=>s+ +(r.reportedNewCasesCount||0),0);
+  const periodWord=isSingleToday?'اليوم':'الفترة';
+  msg+=`🧾 *سند تسليم ${periodWord} — ${delivered.length} حالة*\n\n`;
+  delivered.forEach(r=>{
+    msg+=`👤 ${r.client||'-'}${r.noteName?' — '+r.noteName:''}\n`;
+    msg+=`✅ تم التسليم — ${r.product||'-'} (${r.deliveryType||'-'})\n`;
+    if(+(r.delegateReportedAmount||0)>0)msg+=`💰 تم تحصيل ${r.delegateReportedAmount}ج (محتاج اعتماد الخزنة)\n`;
+    if(+(r.reportedNewCasesCount||0)>0)msg+=`📥 تم استلام ${r.reportedNewCasesCount} حالة جديدة\n`;
+    msg+=`\n`;
+  });
+  if(manual.length){
+    msg+=`💼 *تحصيل/استلام من عملاء بدون تسليم ${periodWord}:* ${manual.length}\n\n`;
+    manual.forEach(r=>{
+      msg+=`👤 ${r.client||'-'}\n`;
+      if(+(r.delegateReportedAmount||0)>0)msg+=`💰 تم تحصيل ${r.delegateReportedAmount}ج (محتاج اعتماد الخزنة)\n`;
+      if(+(r.reportedNewCasesCount||0)>0)msg+=`📥 تم استلام ${r.reportedNewCasesCount} حالة جديدة\n`;
+      msg+=`\n`;
+    });
+  }
+  if(totalCollected>0||totalNewCases>0){
+    msg+=`— الإجمالي —\n`;
+    if(totalCollected>0)msg+=`💰 إجمالي التحصيل: ${totalCollected}ج\n`;
+    if(totalNewCases>0)msg+=`📥 إجمالي الحالات الجديدة: ${totalNewCases}\n`;
+    msg+=`\n`;
+  }
+  if(returned.length){
+    msg+=`↩️ *مرتجعات ${periodWord}:* ${returned.length}\n`;
+    returned.forEach(r=>{
+      msg+=`  • ${r.client||'-'}${r.noteName?' — 👤 اسم المريض: '+r.noteName:''}\n`;
+    });
+    msg+=`\n`;
+  }
+
+  const fmtVisitLine=v=>{
+    const p=_myProspects.find(pp=>pp.id===v.prospectId);
+    let s=`  • ${p?p.doctor:(v.doctor||'طبيب #'+v.prospectId)}\n`;
+    if(p&&p.phone)s+=`    ☎️ ${p.phone}\n`;
+    if(p&&(p.address||p.city||p.gov))s+=`    📍 ${[p.address,p.city,p.gov].filter(Boolean).join('، ')}\n`;
+    s+=`    النتيجة: ${RESULT_LABELS[v.result]||v.result||'-'}\n`;
+    if(v.notes)s+=`    ملاحظة: ${v.notes}\n`;
+    if(p&&p.geo)s+=`    🗺️ https://maps.google.com/?q=${p.geo.lat},${p.geo.lng}\n`;
+    return s;
+  };
+  const newVisits=visitsToday.filter(v=>v.result==='new');
+  const followVisits=visitsToday.filter(v=>v.result!=='new');
+
+  if(newVisits.length){
+    msg+=`\n🆕✨ *عملاء جدد تمت زيارتهم ${periodWord}:* ${newVisits.length}\n`;
+    newVisits.forEach(v=>msg+=fmtVisitLine(v));
+  }else{
+    msg+=`\n🆕✨ *عملاء جدد تمت زيارتهم ${periodWord}:* 0\n`;
+  }
+  if(followVisits.length){
+    msg+=`\n🔄 *متابعة زيارة ${periodWord}:* ${followVisits.length}\n`;
+    followVisits.forEach(v=>msg+=fmtVisitLine(v));
+  }else{
+    msg+=`\n🔄 *متابعة زيارة ${periodWord}:* 0\n`;
+  }
+
+  if(!delivered.length&&!returned.length&&!visitsToday.length)msg+=`\n— لا يوجد نشاط مسجّل ${isSingleToday?'اليوم':'في الفترة دي'} —`;
+  return msg;
+}
+
+// ═══════════════════════════════════════
+// إرسال للإدارة — نفس منطق الكبير بالظبط: الأرقام من data/shared/labinfo
+// (admin1/admin2/adminExtra) — رقم واحد يبعت مباشرة، أكتر من رقم يعرض قائمة اختيار
+// ═══════════════════════════════════════
+async function _getAdminNumbers(){
+  const li=(await fbGet('data/shared/labinfo'))||{};
+  const list=[];
+  if(li.admin1)list.push({label:'رقم الإدارة 1',phone:li.admin1,group:li.admin1Group||li.group1||''});
+  if(li.admin2)list.push({label:'رقم الإدارة 2',phone:li.admin2,group:li.admin2Group||li.group2||''});
+  (li.adminExtra||[]).forEach(a=>{if(a.phone)list.push({label:a.label||'رقم إدارة إضافي',phone:a.phone,group:a.group||''});});
+  // جروبات واتساب (روابط دعوة) — نفس li.waGroups المستخدمة في الملف الرئيسي
+  (li.waGroups||[]).forEach(g=>{if(g.link)list.push({label:'📢 '+(g.name||'جروب واتساب'),phone:null,isGroup:true,link:g.link});});
+  return list;
+}
+function _waLink(phone,msg){
+  const clean=String(phone||'').replace(/[^0-9]/g,'');
+  return `https://wa.me/${clean}?text=${encodeURIComponent(msg)}`;
+}
+// نسخ النص وفتح رابط جروب الواتساب — واتساب لا يسمح بحقن نص جاهز داخل جروب عبر رابط الدعوة
+function _waGroupSend(msg,link){
+  const openLink=()=>{if(link)window.open(link,'_blank');};
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(msg).then(()=>{toast('✅ تم نسخ النص — الصقه داخل الجروب بعد فتحه');openLink();}).catch(openLink);
+  }else{openLink();}
+}
+let _pendingAdminMsg='';
+async function sendToAdminWithPicker(msg){
+  const numbers=await _getAdminNumbers();
+  if(!numbers.length){toast('لا يوجد رقم إدارة أو جروب مسجّل في بيانات المعمل الأساسية','err');return;}
+  if(numbers.length===1){
+    if(numbers[0].isGroup)_waGroupSend(msg,numbers[0].link);
+    else window.open(_waLink(numbers[0].phone,msg),'_blank');
+    return;
+  }
+  _pendingAdminMsg=msg;
+  const list=document.getElementById('admin-pick-list');
+  list.innerHTML=numbers.map((n,i)=>`<button class="btn btn-gold" style="margin-bottom:8px;width:100%" onclick="_sendAdminMsgTo(${i})">${esc(n.label)}${n.group?' — 🏷️ '+esc(n.group):''}${n.phone?' — '+esc(n.phone):''}</button>`).join('');
+  list.dataset.numbers=JSON.stringify(numbers);
+  document.getElementById('admin-pick-modal').classList.remove('hidden');
+}
+function _sendAdminMsgTo(idx){
+  const list=document.getElementById('admin-pick-list');
+  const numbers=JSON.parse(list.dataset.numbers||'[]');
+  const n=numbers[idx];
+  document.getElementById('admin-pick-modal').classList.add('hidden');
+  if(!n)return;
+  if(n.isGroup)_waGroupSend(_pendingAdminMsg,n.link);
+  else window.open(_waLink(n.phone,_pendingAdminMsg),'_blank');
+}
+function closeAdminPick(){document.getElementById('admin-pick-modal').classList.add('hidden');}
+
+function _reportBtnLabel(){
+  if(_dateFrom||_dateTo){
+    const f=_dateFrom||_dateTo,t=_dateTo||_dateFrom;
+    return f===t?`📱 إرسال تقرير يوم ${f} للإدارة (واتساب)`:`📱 إرسال تقرير الفترة (${f} → ${t}) للإدارة (واتساب)`;
+  }
+  return '📱 إرسال تقرير اليوم للإدارة (واتساب)';
+}
+function sendDailyReportToAdmin(){
+  const msg=buildDailyReportMsg();
+  sendToAdminWithPicker(msg);
+}
+
+// ═══════════════════════════════════════
+// DELIVERIES TAB — تسليم / ارتجاع (بروفه أو نهائي)
+// ═══════════════════════════════════════
+// ⚠️ ملحوظة مهمة جدًا عن فلسفة التاب ده:
+// التاب ده مش بيعمل أي نقل حالات ولا بيلمس دفتر/بروفة/أرشيف السيستم الكبير خالص.
+// النقل الفعلي (دفتر→بروفه، دفتر→أرشيف، بروفه→أرشيف) بيحصل فقط جوه السيستم الكبير
+// من الموظف. التاب ده مجرد "مراقب" (read-only على البيانات المشتركة): بيشوف إن حالة
+// معينة اتنقلت فعلاً في السيستم الكبير (يعني بقت موجودة دلوقتي في _proof أو _archive)
+// وبيعرضها هنا عشان المندوب يأكّد إنه فعلاً سلّم/استرجع الحالة دي على الأرض.
+// التأكيد ده بيتسجّل في مسار منفصل تمامًا (data/shared/delegateHandoverLog) — لوج
+// توثيقي بس، من غير ما نعدّل ولا نضيف ولا نمسح أي سجل في dafter/proof/archive
+// الحقيقيين، ومن غير ما نأثر على أي حساب مديونية عميل أو خزنة.
+function isHandoverConfirmed(sourceId){
+  return _deliveryLog.some(h=>h.sourceId===sourceId);
+}
+
+// ⚠️ تحديث منطق التسليمات (٢٠٢٦-٠٧-٢٩): من دلوقتي، أي نقل جديد (دفتر→بروفة أو
+// بروفة→أرشيف) بيولّد بند تسليم جديد في القائمة دي، من غير أي شرط تاريخ على
+// الإطلاق — المعيار الوحيد هو عدم وجود تأكيد تسليم (isHandoverConfirmed). الاستثناء
+// الوحيد: حالات البروفة أو الأرشيف اللي كانت موجودة وساكنة في السيستم الكبير *قبل*
+// التحديث ده (يعني قبل الـ Cutoff بتاعها) بيتم تجاهلها، لأنها أصلًا اتسلّمت بالفعل
+// للعميل من زمان (خصوصًا الأرشيف) ومفيش داعي المندوب يأكّدها تاني — لكن أي نقل جديد
+// (دفتر→بروفة أو بروفة→أرشيف) بعد الـ Cutoff بيظهر فورًا زي أي بند جديد، مفيش استثناء
+// على أي نقل مستقبلي خالص، سواء للبروفة أو للأرشيف.
+const PROOF_BACKLOG_CUTOFF=new Date('2026-07-29T00:00:00').getTime();
+// تعديل ٢٠٢٦-٠٧-٢٩ (مرحلة ٢): نفس فكرة PROOF_BACKLOG_CUTOFF بالظبط، لكن للأرشيف —
+// أي حالة أرشيف موجودة فعلاً *قبل* اللحظة دي متتحطش في تسليماتي (لأنها بالفعل بقت
+// مسلَّمة للعميل من قبل التعديل)، وأي حالة تتنقل للأرشيف *بعد* اللحظة دي (سواء جاية
+// من بروفة أو من دفتر مباشر) تظهر فورًا زي أي بند جديد.
+const ARCHIVE_BACKLOG_CUTOFF=new Date('2026-07-29T09:30:00').getTime();
+// مهلة التسليم: 10 ساعات من لحظة دخول البند للقائمة (movedAt للبروفة، archivedAt
+// للنهائي). بعد ما تعدّي المهلة من غير تأكيد ولا سبب مسجّل، بيظهر تنبيه + اهتزاز
+// لحد ما المندوب يكتب سبب التأخير (تسجيل توثيقي بس، مش بيوقف التسليم الفعلي).
+const LATE_SLA_HOURS=10;
+
+// سجل أسباب التأخير — معزول تمامًا زي delegateHandoverLog، مفتاحه المركّب
+// sourceId+delivType عشان لو نفس الحالة اتأخرت في مرحلة البروفة وبعدين في مرحلة
+// النهائي كمان، كل مرحلة تتسجّل لوحدها.
+function lateReasonKey(sourceId,delivType){return sourceId+'::'+delivType;}
+function findLateReason(sourceId,delivType){
+  const k=lateReasonKey(sourceId,delivType);
+  return _lateReasons.find(x=>lateReasonKey(x.sourceId,x.deliveryType)===k)||null;
+}
+function submitLateReasonFor(groupKey,sourceId){
+  const grp=_pendingGroups[groupKey];
+  const r=grp&&grp.items.find(x=>String(x.id)===String(sourceId));
+  if(!r)return;
+  submitLateReason(r.id,r.delivType,r);
+}
+async function submitLateReason(sourceId,delivType,r){
+  const extraHtml=`<textarea id="late-reason-txt" rows="3" style="width:100%;margin-top:8px;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--bg2);color:var(--text);font-family:inherit;font-size:14px" placeholder="اكتب سبب تأخير التسليم..."></textarea>`;
+  showModal('⏰ سبب تأخير التسليم',`الحالة #${r.caseId||'-'} (${r.noteName||r.client||'-'}) اتأخرت أكتر من ${LATE_SLA_HOURS} ساعات من غير تسليم. اكتب السبب:`,async()=>{
+    const txt=document.getElementById('late-reason-txt')?.value.trim();
+    if(!txt){toast('لازم تكتب سبب التأخير','err');throw new Error('empty reason');}
+    const entry={
+      sourceId,deliveryType:delivType,caseId:r.caseId||'-',client:r.client||'-',noteName:r.noteName||'',
+      delegateId:_user.id||_user.delegateId||null,delegate:_user.name||'-',
+      reason:txt,reportedAt:Date.now()
+    };
+    entry.id=await fbPush('data/shared/delegateLateReasons',entry);
+    _lateReasons=[..._lateReasons,entry];
+    closeModal();
+    toast('✅ اتسجّل السبب');
+    renderDeliveries();
+  },extraHtml);
+}
+function _checkLateVibration(items){
+  const hasUnexplainedLate=items.some(r=>{
+    const enteredAt=r.delivType==='بروفة'?(+r.movedAt||+r.createdAt||0):(+r.archivedAt||0);
+    const hoursLate=(Date.now()-enteredAt)/3600000;
+    return hoursLate>=LATE_SLA_HOURS&&!findLateReason(r.id,r.delivType);
+  });
+  if(hasUnexplainedLate&&navigator.vibrate)navigator.vibrate([200,100,200,100,200]);
+}
+
+// FEAT #GROUP-DELIVERIES: كاش لآخر تجميع بالعميل — بيتقرا وقت التأكيد الدفعي
+// (checkbox بيخزّن id الحالة بس، فمحتاجين نرجع نلاقي الأوبچكت الكامل بتاعها)
+let _pendingGroups={};
+
+// ═══════════════════════════════════════
+// ⚠️ تنبيه العميل المهمَل (٧ أيام) — عميل من غير أي استلام أو تسليم منه/له لأكتر من
+// أسبوع. المندوب يقدر يقيّم المتابعة أو يرفضها؛ القرار ده بلاغ توثيقي بس يتسجل في
+// data/shared/delegateClientNeglectAlerts (معزول تمامًا زي أي بلاغ تاني) ويشوفه
+// المدير بس في السيستم الكبير — مفيش أي لمس لحساب العميل أو بياناته الحقيقية.
+// ═══════════════════════════════════════
+const NEGLECT_DAYS=7;
+function _clientLastActivityAt(cl){
+  const logs=_deliveryLog.filter(h=>!h.byAdmin&&((cl.id&&h.clientId===cl.id)||h.client===cl.name)); // إجراءات الإدارة مبتتحسبش نشاط للمندوب
+  if(!logs.length)return 0;
+  return Math.max(...logs.map(h=>+h.createdAt||0));
+}
+function _clientLastNeglectDecisionAt(cl){
+  const decs=_neglectAlerts.filter(a=>(cl.id&&a.clientId===cl.id)||a.client===cl.name);
+  if(!decs.length)return 0;
+  return Math.max(...decs.map(a=>+a.createdAt||0));
+}
+// بيرجّع العملاء اللي مالهومش نشاط (أو قرار متابعة) من ٧ أيام أو أكتر. المرجع بيتحدّث
+// تلقائيًا بأحدث حاجة (نشاط فعلي أو قرار سابق) عشان مش هيفضل نفس التنبيه ظاهر يوميًا
+// لو المندوب سبق وقيّم المتابعة ولسه مفيش نشاط جديد.
+function _neglectedClientsList(){
+  const now=Date.now();
+  const ms=NEGLECT_DAYS*86400000;
+  const out=[];
+  _myClients.forEach(cl=>{
+    const lastActivity=_clientLastActivityAt(cl);
+    const lastDecision=_clientLastNeglectDecisionAt(cl);
+    const baseline=lastActivity||+cl.createdAt||0;
+    const refAt=Math.max(baseline,lastDecision);
+    if(!refAt)return; // مفيش مرجع تاريخ موثوق (نادر) — نتجاهل بدل تنبيه غير دقيق
+    if((now-refAt)>=ms)out.push({cl,daysSince:Math.floor((now-refAt)/86400000)});
+  });
+  return out.sort((a,b)=>b.daysSince-a.daysSince);
+}
+function renderNeglectAlertsHtml(){
+  const list=_neglectedClientsList();
+  if(!list.length)return '';
+  const rows=list.map(({cl,daysSince})=>`
+    <div class="pr-result-row" style="cursor:default">
+      <div>
+        <div style="font-size:13px;font-weight:700">${esc(cl.name)}</div>
+        <div style="font-size:11px;color:var(--red)">⏰ من غير تواصل من ${daysSince} يوم</div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn btn-sm btn-gold" onclick="decideNeglectAlert('${esc(cl.id)}','follow',this)">📅 هتابع</button>
+        <button class="btn btn-sm btn-ghost" onclick="decideNeglectAlert('${esc(cl.id)}','dismissed',this)">🚫 مش دلوقتي</button>
+      </div>
+    </div>`).join('');
+  return `<div style="border:1.5px solid var(--red);border-radius:12px;padding:10px 12px;margin-bottom:12px">
+    <div style="font-weight:900;color:var(--red);margin-bottom:8px">⚠️ عملاء محتاجين متابعة (${list.length})</div>
+    ${rows}
+  </div>`;
+}
+async function decideNeglectAlert(clientId,decision,btnEl){
+  if(_submittingNeglect.has(String(clientId)))return; // FIX: منع دبل-تاب من تسجيل نفس القرار مرتين
+  const cl=_myClients.find(c=>String(c.id)===String(clientId));
+  if(!cl)return;
+  _submittingNeglect.add(String(clientId));
+  const row=btnEl?btnEl.closest('div[style*="display:flex"]'):null;
+  const btns=row?[...row.querySelectorAll('button')]:[];
+  btns.forEach(b=>{b.disabled=true;b.style.opacity='.6';});
+  const entry={
+    clientId:cl.id||null,
+    client:cl.name||'-',
+    delegateId:_user.id||_user.delegateId||null,
+    delegateName:_user.name||'-',
+    decision, // 'follow' (المندوب هيتابع) | 'dismissed' (رفض المتابعة دلوقتي)
+    date:shiftToday(),
+    createdAt:Date.now()
+  };
+  try{
+    entry.id=await fbPush('data/shared/delegateClientNeglectAlerts',entry);
+    _neglectAlerts=[..._neglectAlerts,entry];
+    toast(decision==='follow'?'✅ اتسجل إنك هتتابع العميل ده':'تم — مش هيظهر تاني دلوقتي');
+    renderDeliveries();
+  }catch(e){
+    toast('خطأ أثناء التسجيل','err');
+    btns.forEach(b=>{b.disabled=false;b.style.opacity='1';});
+  }
+  finally{_submittingNeglect.delete(String(clientId));}
+}
+
+// ═══════════════════════════════════════
+// 📊 لوحة تحليل الأداء — شغل كل عميل (شغّال بالفعل معانا) أسبوعيًا وشهريًا جنب بعض.
+// تعديل ٢٠٢٦-٠٧-٢٩ (مرحلة ٣): التحليل بطبيعته لازم يكون على مستوى العميل "الشغال"
+// فقط — أي عميل محتمل (prospect) أو زيارة (visit) مش عميل بنتعامل معاه فعليًا ولا
+// حتى بنستهدف تشغيله بالضرورة، فمفيش داعي لأي تحليل عليه خالص. اتشال قمع التحويل
+// ومتوسط وقت التعاقد بالكامل (كانوا مبنيين على _myVisits/_myProspects).
+// المصدر بقى الأرشيف (_archive) — الشغل المنتهي فعليًا في السيستم الكبير — بدل
+// delegateHandoverLog اللي كان توثيقي بس ومحدود بتأكيدات المندوب نفسه. المطابقة
+// بتحصل بنفس منطق _matchClRec المستخدم في تاب العميل نفسه (عملاؤك من data/shared/clients).
+// ═══════════════════════════════════════
+function computeClientAnalytics(){
+  const now=Date.now(),oneDay=86400000,oneWeek=7*oneDay,oneMonth=30*oneDay;
+  const thisWeekStart=now-oneWeek,lastWeekStart=now-2*oneWeek;
+  const thisMonthStart=now-oneMonth,lastMonthStart=now-2*oneMonth;
+  // FEAT #ROLLING-BASELINE: مقارنة أسبوع واحد سابق بس بتتقلب بسهولة مع أي عميل صغير.
+  // نضيف كمان متوسط آخر 4 أسابيع (مش الأسبوع الحالي) كخط أساس أكتر استقرارًا وواقعية.
+  const avg4wStart=now-5*oneWeek;
+  const dOf=r=>+(r.archivedAt||0)||(r.date?new Date(r.date).getTime():0);
+  return _myClients.map(cl=>{
+    const cArchive=_archive.filter(r=>_matchClRec(r,cl));
+    const x={name:cl.name||'-',thisWeek:0,lastWeek:0,thisMonth:0,lastMonth:0,avg4wSum:0};
+    cArchive.forEach(r=>{
+      const t=dOf(r);
+      if(!t)return;
+      if(t>=thisWeekStart)x.thisWeek++;
+      else if(t>=lastWeekStart&&t<thisWeekStart)x.lastWeek++;
+      if(t>=thisMonthStart)x.thisMonth++;
+      else if(t>=lastMonthStart&&t<thisMonthStart)x.lastMonth++;
+      if(t>=avg4wStart&&t<thisWeekStart)x.avg4wSum++;
+    });
+    return {...x,avg4w:Math.round((x.avg4wSum/4)*10)/10};
+  })
+  .filter(x=>x.thisWeek||x.lastWeek||x.thisMonth||x.lastMonth)
+  .sort((a,b)=>(b.thisMonth-a.thisMonth)||(b.thisWeek-a.thisWeek));
+}
+// FEAT #MONTHLY-QUOTA: كوتة شهرية اختيارية — لو حقل monthlyTarget متسجّل في بيانات
+// المندوب (data/shared/delegates)، بنقارن التسليم الفعلي الشهر ده بيها. لو مش متسجّل
+// (النظام الأساسي لسه مفيهوش واجهة لضبطها) الكارت بيختفي تلقائيًا من غير أي خطأ.
+function _quotaCard(monthTotal){
+  const target=+(_myDelRecord&&(_myDelRecord.monthlyTarget||_myDelRecord.target))||0;
+  if(!target)return '';
+  const pct=Math.min(100,Math.round((monthTotal/target)*100));
+  const now=new Date();
+  const daysInMonth=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+  const dayOfMonth=now.getDate();
+  const expectedPct=Math.round((dayOfMonth/daysInMonth)*100);
+  const status=pct>=expectedPct?`<span style="color:var(--green)">✅ في المسار الصح</span>`:`<span style="color:var(--red)">⚠️ متأخر عن المتوقع (${expectedPct}%)</span>`;
+  return `<div class="an-card">
+    <div class="an-card-name">🎯 الكوتة الشهرية</div>
+    <div class="an-bar-track" style="height:18px"><div class="an-bar-fill cur" style="width:${Math.max(pct,monthTotal?6:0)}%"></div><span class="an-bar-val">${monthTotal} / ${target}</span></div>
+    <div class="an-tip">${pct}% من الهدف — ${status}</div>
+  </div>`;
+}
+function _anTrendBadge(cur,prev){
+  if(cur===0&&prev>0)return `<span class="an-trend down">▼ متوقف</span>`;
+  // FEAT #REALISTIC-TREND: مع أرقام صغيرة (أقل من 5) النسبة المئوية بتضلل — من 0 لـ 1 يطلع
+  // "100%▲" وده مش فرق حقيقي. في العينات الصغيرة نعرض الفرق المطلق بدل النسبة.
+  const small=cur<5&&prev<5;
+  if(small){
+    const d=cur-prev;
+    if(d>0)return `<span class="an-trend up">▲ +${d}</span>`;
+    if(d<0)return `<span class="an-trend down">▼ ${d}</span>`;
+    return `<span class="an-trend flat">➖ ثابت</span>`;
+  }
+  if(cur>prev)return `<span class="an-trend up">▲ ${prev?Math.round(((cur-prev)/prev)*100):100}%</span>`;
+  if(cur<prev)return `<span class="an-trend down">▼ ${Math.round(((prev-cur)/prev)*100)}%</span>`;
+  return `<span class="an-trend flat">➖ ثابت</span>`;
+}
+function _anBarRow(lbl,cur,prev){
+  const max=Math.max(cur,prev,1);
+  return `<div class="an-row">
+    <div class="an-row-lbl"><span>${lbl}</span>${_anTrendBadge(cur,prev)}</div>
+    <div class="an-bars">
+      <div class="an-bar-track"><div class="an-bar-fill cur" style="width:${Math.max((cur/max)*100,cur?6:0)}%"></div><span class="an-bar-val">${cur}</span></div>
+      <div class="an-bar-track"><div class="an-bar-fill prev" style="width:${Math.max((prev/max)*100,prev?6:0)}%"></div><span class="an-bar-val">${prev}</span></div>
+    </div>
+  </div>`;
+}
+function renderAnalyticsDrawer(){
+  const rows=computeClientAnalytics();
+  const summaryEl=document.getElementById('analytics-summary');
+  const bodyEl=document.getElementById('analytics-drawer-body');
+  const fab=document.getElementById('analytics-fab');
+  const badge=document.getElementById('analytics-fab-badge');
+  if(!summaryEl||!bodyEl)return;
+  // FEAT #NEGLECT-IN-ANALYTICS: نفس قائمة العملاء المهملين اللي بتظهر في تبويب العملاء،
+  // بندمج ملخصها هنا كمان عشان تبقى لوحة الأداء مكان واحد شامل بدل ما تتوه بين تبويبات.
+  const neglectList=_neglectedClientsList();
+  const neglectHtml=neglectList.length?`<div class="an-card" style="border-color:var(--red)">
+    <div class="an-card-name" style="color:var(--red)">⚠️ عملاء محتاجين متابعة (${neglectList.length})</div>
+    ${neglectList.slice(0,5).map(({cl,daysSince})=>`<div class="an-row-lbl" style="margin-bottom:6px"><span>${esc(cl.name)}</span><span style="color:var(--red);font-weight:700">${daysSince} يوم</span></div>`).join('')}
+    ${neglectList.length>5?`<div class="an-tip">و${neglectList.length-5} عميل تاني — التفاصيل والإجراءات في تبويب العملاء</div>`:''}
+  </div>`:'';
+  if(!rows.length){
+    summaryEl.innerHTML='';
+    bodyEl.innerHTML=neglectHtml+_quotaCard(0)||`<div class="an-empty">📊 لسه مفيش بيانات كفاية لعرض تحليل</div>`;
+    if(badge)badge.classList.add('hidden');
+    return;
+  }
+  const weekTotal=rows.reduce((s,r)=>s+r.thisWeek,0);
+  const monthTotal=rows.reduce((s,r)=>s+r.thisMonth,0);
+  const dropping=rows.filter(r=>r.thisWeek<r.lastWeek).length;
+  summaryEl.innerHTML=`
+    <div class="an-sum-box"><div class="n">${weekTotal}</div><div class="l">حالة مؤرشفة / أسبوع</div></div>
+    <div class="an-sum-box"><div class="n">${monthTotal}</div><div class="l">حالة مؤرشفة / شهر</div></div>
+    <div class="an-sum-box"><div class="n">${dropping}</div><div class="l">في نقصان</div></div>`;
+  const cardsHtml=rows.map(r=>{
+    let tip;
+    if(r.thisWeek===0&&r.lastWeek>0)tip=`📉 مفيش شغل مؤرشف لـ<strong>${esc(r.name)}</strong> الأسبوع ده بعد ${r.lastWeek} الأسبوع اللي فات — يستاهل تواصل`;
+    else if(r.thisWeek>r.lastWeek)tip=`📈 نشاط <strong>${esc(r.name)}</strong> في زيادة أسبوعيًا`;
+    else if(r.thisWeek<r.lastWeek)tip=`📉 نشاط <strong>${esc(r.name)}</strong> في نقصان أسبوعيًا — تابع السبب`;
+    else tip=`➖ <strong>${esc(r.name)}</strong> مستقر أسبوعيًا`;
+    return `<div class="an-card">
+      <div class="an-card-name">${esc(r.name)}</div>
+      ${_anBarRow('📅 أسبوع (الحالي / السابق)',r.thisWeek,r.lastWeek)}
+      ${_anBarRow('📊 أسبوع (الحالي / متوسط 4 أسابيع)',r.thisWeek,r.avg4w)}
+      ${_anBarRow('🗓️ شهر (الحالي / السابق)',r.thisMonth,r.lastMonth)}
+      <div class="an-tip">${tip}</div>
+    </div>`;
+  }).join('');
+  bodyEl.innerHTML=_quotaCard(monthTotal)+neglectHtml+cardsHtml;
+  if(badge){
+    if(dropping>0){badge.textContent=dropping;badge.classList.remove('hidden');}
+    else badge.classList.add('hidden');
+  }
+}
+function openAnalyticsDrawer(){
+  renderAnalyticsDrawer();
+  document.getElementById('analytics-drawer')?.classList.add('show');
+  document.getElementById('analytics-overlay')?.classList.add('show');
+}
+function closeAnalyticsDrawer(){
+  document.getElementById('analytics-drawer')?.classList.remove('show');
+  document.getElementById('analytics-overlay')?.classList.remove('show');
+}
+
+function renderDeliveries(){
+  const c=document.getElementById('tab-content');
+  // 📊 التحليل بقى في درج جانبي منفصل (زرار عائم) بدل ما يكون فوق قائمة التسليمات —
+  // هنا بس بنظهر الزرار ونحدّث بياناته في الخلفية.
+  document.getElementById('analytics-fab')?.classList.remove('hidden');
+  renderAnalyticsDrawer();
+  // بروفه: حالات موجودة فعلاً في بروفة السيستم الكبير دلوقتي ولسه المندوب ما أكّدش تسليمها.
+  // بنستبعد بس الأرصدة القديمة الساكنة من قبل تحديث ٢٩ يوليو (PROOF_BACKLOG_CUTOFF) —
+  // أي نقل جديد دفتر→بروفة بعد كده بيظهر فورًا مهما كان تاريخه.
+  const _dTs=d=>{const t=Date.parse(d||'');return isNaN(t)?0:t;};
+  const _tsP=r=>+r.movedAt||+r.createdAt||_dTs(r.date)||0;
+  const _tsA=r=>+r.archivedAt||+r.createdAt||_dTs(r.date)||0; // لو archivedAt ناقص نرجع لتاريخ الإنشاء/الحالة بدل ما نخفيها
+  const _unconfP=_proof.filter(r=>!isHandoverConfirmed(r.id));
+  const proofItems=_unconfP.filter(r=>_tsP(r)>=PROOF_BACKLOG_CUTOFF).map(r=>({...r,delivType:'بروفة'}));
+  // نهائي: أي حالة اتأرشفت فعلاً في السيستم الكبير (من بروفه أو من دفتر مباشر) ولسه
+  // المندوب ما أكّدش التسليم النهائي بتاعها. زي البروفة بالظبط، بنستبعد الأرصدة
+  // القديمة الساكنة من قبل ARCHIVE_BACKLOG_CUTOFF — دي أصلًا حالات اتسلّمت فعلاً
+  // للعميل قبل ما الفيتشر ده يتفعّل، فمفيش داعي المندوب يأكّدها. أي حالة تتأرشف بعد
+  // الـ Cutoff ده تظهر فورًا مهما كان تاريخها الأصلي.
+  const _unconfA=_archive.filter(r=>!isHandoverConfirmed(r.id));
+  const finalItems=_unconfA.filter(r=>_tsA(r)>=ARCHIVE_BACKLOG_CUTOFF).map(r=>({...r,delivType:'نهائي'}));
+  const _excluded=(_unconfP.length-proofItems.length)+(_unconfA.length-finalItems.length);
+  const exclHtml=_excluded>0?`<div style="font-size:12px;color:var(--text3);background:var(--bg3);border-radius:8px;padding:8px 10px;margin-bottom:10px">ℹ️ ${_excluded} حالة قديمة (قبل تفعيل التسليمات يوم 29 يوليو) مش ظاهرة في القائمة دي. لو ناقصك حاجة منها بلّغ الإدارة.</div>`:'';
+  const source=[...proofItems,...finalItems].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const pending=source.filter(r=>matchesSearch([r.client,r.noteName,r.caseId,r.product])&&matchesDateRange(r.date));
+  _checkLateVibration(pending);
+
+  // أزرار جانبية بأسماء عملاء المندوب — لتسجيل تحصيل/استلام حالة من عميل مالوش
+  // أي تسليم ظاهر اليوم في القائمة فوق. توثيقي بس (زي أي بلاغ تاني)، مش هيأثر
+  // على حساب العميل مباشرة.
+  const clientsWithPendingToday=new Set(pending.map(r=>r.client));
+  const quickClients=_myClients.filter(cl=>!clientsWithPendingToday.has(cl.name)).filter(cl=>matchesSearch([cl.name]));
+  const quickClientsHtml=quickClients.length?`
+    <div style="font-size:13px;font-weight:700;color:var(--teal);margin:14px 0 8px">💼 تسجيل تحصيل/استلام من عميل بدون تسليم اليوم</div>
+    <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;margin-bottom:6px;scrollbar-width:none">`+
+      quickClients.map(cl=>`<button class="btn btn-ghost btn-sm" style="flex:none" onclick="openManualClientAction('${esc(cl.id)}')">${esc(cl.name)}</button>`).join('')+
+    `</div>`:'';
+
+  const neglectAlertsHtml=exclHtml+renderNeglectAlertsHtml();
+
+  if(!source.length){
+    c.innerHTML=`<button class="btn btn-teal btn-sm btn-block" style="margin-bottom:12px" onclick="sendDailyReportToAdmin()">${_reportBtnLabel()}</button>`+
+      neglectAlertsHtml+
+      quickClientsHtml+
+      `<div class="empty"><div class="empty-icon">🚚</div><p>مفيش حالات جاهزة للتسليم دلوقتي</p></div>`;return;
+  }
+  if(!pending.length){
+    c.innerHTML=neglectAlertsHtml+quickClientsHtml+`<div class="empty"><div class="empty-icon">🔍</div><p>لا توجد نتائج مطابقة للبحث</p></div>`;return;
+  }
+
+  // تجميع الحالات المعلّقة تحت اسم العميل (أو clientId لو متوفر) — عشان عميل عنده أكتر من
+  // فاتورة يتسلّم دفعة واحدة بدل ما كل فاتورة تظهر كارت مستقل
+  _pendingGroups={};
+  pending.forEach(r=>{
+    const key=String(r.clientId||r.client||'—');
+    if(!_pendingGroups[key])_pendingGroups[key]={client:r.client,items:[]};
+    _pendingGroups[key].items.push(r);
+  });
+  const groupKeys=Object.keys(_pendingGroups).sort((a,b)=>{
+    const la=_pendingGroups[a].items[0],lb=_pendingGroups[b].items[0];
+    return (lb.createdAt||0)-(la.createdAt||0);
+  });
+
+  const groupsHtml=groupKeys.map(key=>{
+    const grp=_pendingGroups[key];
+    const rowsHtml=grp.items.map(r=>{
+      const enteredAt=r.delivType==='بروفة'?(+r.movedAt||+r.createdAt||0):(+r.archivedAt||0);
+      const hoursLate=(Date.now()-enteredAt)/3600000;
+      const isOverdue=hoursLate>=LATE_SLA_HOURS;
+      const lateReason=isOverdue?findLateReason(r.id,r.delivType):null;
+      const lateHtml=!isOverdue?'':lateReason
+        ?`<div style="margin-top:6px;font-size:11px;color:var(--text3);background:rgba(239,68,68,.08);border-radius:8px;padding:6px 8px">⏰ متأخر · السبب: ${esc(lateReason.reason)}</div>`
+        :`<div style="margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span style="font-size:11px;font-weight:700;color:var(--red);animation:pulse 1.4s infinite">⏰ متأخر ${Math.floor(hoursLate)} ساعة</span>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:4px 10px;font-size:11px" onclick="event.preventDefault();event.stopPropagation();submitLateReasonFor('${esc(key)}','${esc(r.id)}')">📝 سجّل السبب</button>
+          </div>`;
+      return `
+      <label class="dg-row">
+        <input type="checkbox" class="dg-chk" data-group="${esc(key)}" data-id="${esc(r.id)}" checked>
+        <div style="flex:1">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px">
+            <div>
+              ${r.noteName?`<div style="font-size:13px;color:var(--teal)">👤 ${esc(r.noteName)}</div>`:''}
+              <div class="deliv-meta">#${esc(String(r.caseId||'-'))} · ${esc(r.date||'-')}</div>
+              <div class="deliv-product">🦷 ${esc(r.product||'-')} ${r.qty>1?`× ${r.qty}`:''}</div>
+              <div style="font-size:11px;color:var(--text3);margin-top:2px">📥 نزلت ${r.delivType==='بروفة'?'بروفة':'أرشيف'} من السيستم: ${esc(_fmtDateTime(enteredAt))}</div>
+            </div>
+            <span class="case-src ${r.delivType==='بروفة'?'src-proof':'src-dafter'}">${esc(r.delivType)}</span>
+          </div>
+          ${lateHtml}
+        </div>
+      </label>`;}).join('');
+    return `
+    <div class="client-group" id="grp-${esc(key)}">
+      <div class="client-group-head">
+        <div class="client-group-name">👤 ${esc(grp.client)}</div>
+        <div class="client-group-count">${grp.items.length} فاتورة جاهزة</div>
+      </div>
+      ${rowsHtml}
+      <div class="client-group-actions">
+        <button class="btn btn-green" onclick="confirmDeliveryBatch('${esc(key)}')">✅ تأكيد تسليم المحدد</button>
+        <button class="btn btn-red" onclick="confirmReturnBatch('${esc(key)}')">↩️ تأكيد ارتجاع المحدد</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  c.innerHTML=`<button class="btn btn-teal btn-sm btn-block" style="margin-bottom:12px" onclick="sendDailyReportToAdmin()">${_reportBtnLabel()}</button>`+
+    neglectAlertsHtml+
+    quickClientsHtml+
+    `<div style="font-size:14px;color:var(--text3);margin-bottom:10px">${pending.length} حالة جاهزة للتسليم لـ${groupKeys.length} عميل (بروفه: ${proofItems.length} · نهائي: ${finalItems.length})</div>`+
+    groupsHtml;
+}
+
+// تحديد/إلغاء تحديد كل صفوف عميل معيّن دفعة واحدة (زرار اختياري لو حبيت تضيفه بصريًا لاحقًا)
+function toggleGroupChecks(key,val){
+  document.querySelectorAll(`.dg-chk[data-group="${key}"]`).forEach(chk=>{chk.checked=val;});
+}
+
+// ✅ تأكيد تسليم دفعة من الحالات المحدَّدة (بعلامة صح) لنفس العميل — نافذة واحدة موحّدة
+// (تسليم + تحصيل + حالات جديدة) بدل ٣ نوافذ متتالية، مع فصل بصري واضح بين كل قسم.
+function confirmDeliveryBatch(key){
+  const grp=_pendingGroups[key];if(!grp)return;
+  const checked=[...document.querySelectorAll(`.dg-chk[data-group="${CSS.escape(key)}"]:checked`)];
+  if(!checked.length){toast('اختر حالة واحدة على الأقل بعلامة صح','err');return;}
+  const ids=new Set(checked.map(chk=>chk.dataset.id));
+  const items=grp.items.filter(r=>ids.has(String(r.id)));
+  if(!items.length){toast('اختر حالة واحدة على الأقل بعلامة صح','err');return;}
+  const listHtml=items.map(r=>`<div class="batch-section-item">#${esc(String(r.caseId||'-'))} · ${esc(r.product||'-')} <span style="color:var(--text3)">(${esc(r.delivType)})</span></div>`).join('');
+  const extraHtml=`
+    <div class="batch-section">
+      <div class="batch-section-title" style="color:var(--green)">✅ الحالات اللي هيتأكد تسليمها (${items.length})</div>
+      <div class="batch-section-list">${listHtml}</div>
+    </div>
+    <div class="batch-section">
+      <div class="batch-section-title" style="color:var(--purple)">💰 فيه تحصيل من العميل؟ (اختياري)</div>
+      <input type="number" id="batch-collect-amount" inputmode="decimal" placeholder="0" style="width:100%;font-size:16px">
+    </div>
+    <div class="batch-section" style="margin-bottom:0">
+      <div class="batch-section-title" style="color:var(--blue)">📥 استلمت مقاسات/حالات جديدة من نفس العميل؟ (اختياري)</div>
+      <input type="number" id="batch-newcases-count" inputmode="numeric" min="0" placeholder="0" style="width:100%;font-size:16px">
+    </div>`;
+  showModal(`✅ تأكيد تسليم — ${grp.client}`,`هيتأكد تسليم ${items.length} فاتورة لعميل "${grp.client}" دفعة واحدة`,async()=>{
+    try{
+      let lastEntry=null;
+      for(const r of items){lastEntry=await logHandover(r,'delivered',r.delivType);}
+      const amtInput=document.getElementById('batch-collect-amount');
+      const cntInput=document.getElementById('batch-newcases-count');
+      const amount=Math.max(0,+((amtInput&&amtInput.value)||0));
+      const count=Math.max(0,Math.round(+((cntInput&&cntInput.value)||0)));
+      if(amount>0&&lastEntry){
+        lastEntry.delegateReportedAmount=amount;
+        try{await logDelegateReportedCollection(lastEntry,amount);await updateHandoverLogEntry(lastEntry);}catch(e){}
+      }
+      if(count>0&&lastEntry){
+        lastEntry.reportedNewCasesCount=count;
+        try{await logDelegateNewCases(lastEntry,count);await updateHandoverLogEntry(lastEntry);}catch(e){}
+      }
+      closeModal();
+      toast(`✅ تم تأكيد تسليم ${items.length} فاتورة لعميل ${grp.client}`);
+      loadTab('deliveries');
+    }catch(e){toast('خطأ أثناء التأكيد','err');}
+  },extraHtml,undefined,'delivery');
+}
+
+// ↩️ تأكيد ارتجاع دفعة من الحالات المحدَّدة لنفس العميل — نافذة واحدة، بدون تحصيل/حالات جديدة
+function confirmReturnBatch(key){
+  const grp=_pendingGroups[key];if(!grp)return;
+  const checked=[...document.querySelectorAll(`.dg-chk[data-group="${CSS.escape(key)}"]:checked`)];
+  if(!checked.length){toast('اختر حالة واحدة على الأقل بعلامة صح','err');return;}
+  const ids=new Set(checked.map(chk=>chk.dataset.id));
+  const items=grp.items.filter(r=>ids.has(String(r.id)));
+  if(!items.length){toast('اختر حالة واحدة على الأقل بعلامة صح','err');return;}
+  const listHtml=items.map(r=>`<div class="batch-section-item">#${esc(String(r.caseId||'-'))} · ${esc(r.product||'-')} <span style="color:var(--text3)">(${esc(r.delivType)})</span></div>`).join('');
+  const extraHtml=`<div class="batch-section" style="margin-bottom:0">
+    <div class="batch-section-title" style="color:var(--red)">↩️ الحالات اللي هيتأكد ارتجاعها (${items.length})</div>
+    <div class="batch-section-list">${listHtml}</div>
+  </div>`;
+  showModal(`↩️ تأكيد ارتجاع — ${grp.client}`,`هيتأكد ارتجاع ${items.length} فاتورة من عميل "${grp.client}"`,async()=>{
+    try{
+      for(const r of items){await logHandover(r,'returned',r.delivType);}
+      closeModal();
+      toast(`↩️ تم تسجيل ارتجاع ${items.length} فاتورة`);
+      loadTab('deliveries');
+    }catch(e){toast('خطأ أثناء التأكيد','err');}
+  },extraHtml,undefined,'return');
+}
+
+// kind (اختياري): 'delivery'|'return'|'collect'|'newcases'|'manual' — بيلوّن حدّ النافذة
+// من فوق وعنوانها (وزرار التأكيد لو مختلف) عشان نافذة "تحصيل" متتلغبطش بصريًا مع
+// نافذة "تسليم/استلام" حتى لو اتفتحوا ورا بعض في نفس السلسلة. من غير kind بترجع
+// للون الذهبي الافتراضي.
+function showModal(title,msg,onOk,extraHtml,onCancel,kind){
+  document.getElementById('cm-title').textContent=title;
+  document.getElementById('cm-msg').textContent=msg;
+  const modalBox=document.querySelector('#confirm-modal .modal-box');
+  if(modalBox){if(kind)modalBox.setAttribute('data-kind',kind);else modalBox.removeAttribute('data-kind');}
+  const extraBox=document.getElementById('cm-extra');
+  if(extraHtml){extraBox.innerHTML=extraHtml;extraBox.classList.remove('hidden');}
+  else{extraBox.innerHTML='';extraBox.classList.add('hidden');}
+  const okBtn=document.getElementById('cm-ok');
+  const newOk=okBtn.cloneNode(true); // إزالة أي مستمعين سابقين
+  okBtn.parentNode.replaceChild(newOk,okBtn);
+  newOk.disabled=false; // نتأكد إنه شغّال دايمًا مع أي ظهور جديد للمودال، حتى لو الاستخدام اللي فات سابه معطّل بالغلط
+  newOk.addEventListener('click',async()=>{
+    if(newOk.disabled)return; // يمنع دبل-تاب من تنفيذ onOk مرتين ويسجّل نفس العملية مرتين
+    newOk.disabled=true;
+    try{ if(onOk)await onOk(); }
+    finally{ newOk.disabled=false; } // لو onOk سابت المودال مفتوح (مثلاً بسبب خطأ) الزرار يرجع شغّال تاني
+  });
+  const cancelBtn=document.getElementById('cm-cancel');
+  const newCancel=cancelBtn.cloneNode(true);
+  cancelBtn.parentNode.replaceChild(newCancel,cancelBtn);
+  // onCancel اختياري: لو محدّدة بتستخدم للانتقال لخطوة تانية في سلسلة نوافذ بدل ما تقفل على طول
+  newCancel.addEventListener('click',()=>{if(onCancel)onCancel();else closeModal();});
+  document.getElementById('confirm-modal').classList.remove('hidden');
+}
+function closeModal(){document.getElementById('confirm-modal').classList.add('hidden');}
+
+// تسجيل تحصيل/استلام من عميل مالوش تسليم مسجّل النهارده — بره تسلسل تأكيد
+// التسليم العادي. برضه معزول تمامًا: بيتسجّل في نفس delegateHandoverLog بحقل
+// handoverStatus:'manual' (مش تسليم ولا ارتجاع)، وبيغذّي قوائم المراجعة المعزولة
+// (delegatePendingCollections/delegatePendingNewCases) بالظبط زي أي بلاغ عادي —
+// من غير أي لمس لحساب العميل أو الخزنة الحقيقية.
+async function logManualClientAction(cl,amount,count,proofReturnCount){
+  const entry={
+    sourceId:null,
+    sourceType:'manual',
+    caseId:'-',
+    client:cl.name||'-',
+    clientId:cl.id||null,
+    noteName:'',
+    product:'-',
+    deliveryType:'-',
+    handoverStatus:'manual',
+    delegateReportedAmount:amount||0,
+    reportedNewCasesCount:count||0,
+    delegateId:_user.id||_user.delegateId||null,
+    delegate:_user.name||'-',
+    date:shiftToday(),
+    createdAt:Date.now()
+  };
+  const path='data/shared/delegateHandoverLog';
+  entry.id=await fbPush(path,entry); // push بيدّي مفتاح فريد من Firebase نفسه — من غير قراءة/إعادة كتابة المصفوفة كلها (بيتفادى تعارض كتابتين في نفس اللحظة)
+  _deliveryLog=[..._deliveryLog,entry];
+  if(amount>0){try{await logDelegateReportedCollection(entry,amount);}catch(e){}}
+  if(count>0){try{await logDelegateNewCases(entry,count);}catch(e){}}
+  if(proofReturnCount>0){try{await logDelegateProofReturn(entry,proofReturnCount);}catch(e){}}
+  return entry;
+}
+
+function openManualClientAction(clientId){
+  const cl=_myClients.find(c=>c.id===clientId);
+  if(!cl)return;
+  const extraHtml=`<div class="form-group" style="margin:0 0 10px">
+      <label>💰 المبلغ المحصّل الآن (سيبها فاضية لو مفيش)</label>
+      <input type="number" id="manual-amount-input" inputmode="decimal" placeholder="0" style="width:100%;font-size:16px">
+    </div>
+    <div class="form-group" style="margin:0 0 10px">
+      <label>📥 عدد المقاسات/الحالات الجديدة المستلمة (سيبها فاضية لو مفيش)</label>
+      <input type="number" id="manual-newcases-input" inputmode="numeric" min="0" placeholder="0" style="width:100%;font-size:16px">
+    </div>
+    <div class="form-group" style="margin:0">
+      <label>↩️ عدد البروفات الراجعة من نفس العميل (سيبها فاضية لو مفيش)</label>
+      <input type="number" id="manual-proofreturn-input" inputmode="numeric" min="0" placeholder="0" style="width:100%;font-size:16px">
+    </div>`;
+  showModal('💼 تسجيل من عميل بدون تسليم',`عميل "${cl.name}" — التسجيل ده توثيقي بس ومحتاج اعتماد الإدارة، ومش هيأثر على حساب العميل مباشرة`,async()=>{
+    const amtInput=document.getElementById('manual-amount-input');
+    const countInput=document.getElementById('manual-newcases-input');
+    const proofInput=document.getElementById('manual-proofreturn-input');
+    const amount=Math.max(0,+((amtInput&&amtInput.value)||0));
+    const count=Math.max(0,Math.round(+((countInput&&countInput.value)||0)));
+    const proofReturnCount=Math.max(0,Math.round(+((proofInput&&proofInput.value)||0)));
+    if(amount<=0&&count<=0&&proofReturnCount<=0){toast('اكتب مبلغ أو عدد الأول','err');return;}
+    try{
+      await logManualClientAction(cl,amount,count,proofReturnCount);
+      toast('✅ تم التسجيل (توثيقي — محتاج اعتماد الإدارة)');
+      closeModal();
+      loadTab('deliveries');
+    }catch(e){toast('خطأ أثناء التسجيل','err');}
+  },extraHtml,undefined,'manual');
+}
+
+function findDelivItem(id,delivType){
+  // بروفة/نهائي: الحالة أصلاً موجودة في بروفة أو أرشيف السيستم الكبير — إحنا بس بنقرا منها، مش بننقلها
+  return delivType==='بروفة'?_proof.find(x=>x.id===id):_archive.find(x=>x.id===id);
+}
+
+async function confirmDelivery(id,delivType){
+  const r=findDelivItem(id,delivType);
+  if(!r)return;
+  showModal('✅ تأكيد التسليم',`هل تم تسليم حالة "${r.client}" · #${r.caseId||'-'} (${delivType}) فعلاً للعميل؟\n(التأكيد ده تسجيل توثيقي بس — مش هيلمس ولا سجل في دفتر/بروفة/أرشيف السيستم الكبير)`,async()=>{
+    try{
+      const logEntry=await logHandover(r,'delivered',delivType);
+      loadTab('deliveries'); // الصفحة تفضل فاضية من الحالة دي بعد التأكيد
+      askCollection(logEntry); // بعد التسليم مباشرة: نافذة تلقائية — هل فيه تحصيل؟
+    }catch(e){toast('خطأ أثناء التأكيد','err');closeModal();}
+  },undefined,undefined,'delivery');
+}
+
+// خطوة ٢ (اتوماتيك بعد التسليم): هل حصّل المندوب مبلغ من العميل؟
+// ⚠️ ملحوظة: المبلغ ده "بلاغ" من المندوب بس، بينسجل في لوج منفصل ومعلَّم "pending"،
+// ولا بيتسجّل في حساب العميل ولا الخزنة الحقيقية مباشرة أبدًا — الاعتماد والترحيل يدوي من الإدارة.
+function askCollection(logEntry){
+  const extraHtml=`<div class="form-group" style="margin:0">
+    <label>💰 اكتب المبلغ اللي حصّلته من العميل الآن (سيبها فاضية أو دوس إلغاء لو مفيش تحصيل)</label>
+    <input type="number" id="collect-amount-input" inputmode="decimal" placeholder="0" style="width:100%;font-size:16px">
+  </div>`;
+  showModal('💰 فيه تحصيل؟',`حالة "${logEntry.client}" — تم التسليم ✅`,async()=>{
+    const input=document.getElementById('collect-amount-input');
+    const amount=Math.max(0,+((input&&input.value)||0));
+    if(amount>0){
+      logEntry.delegateReportedAmount=amount; // بيتحدّث محليًا عشان يظهر في تقرير اليوم
+      try{await logDelegateReportedCollection(logEntry,amount);await updateHandoverLogEntry(logEntry);}catch(e){}
+    }
+    askNewCases(logEntry);
+  },extraHtml,()=>askNewCases(logEntry),'collect'); // إلغاء = مفيش تحصيل، وكمِّل للخطوة الجاية
+}
+
+// خطوة ٣ (اتوماتيك بعد التحصيل): هل استلم مقاسات/حالات جديدة (مش بروفة) من نفس العميل؟
+// ⚠️ ملحوظة: العدد ده "بلاغ" بس عشان موظف الدفتر يفتح سجلات جديدة يدويًا — مفيش
+// أي إضافة تلقائية لحالات في دفتر السيستم الكبير من هنا.
+function askNewCases(logEntry){
+  const extraHtml=`<div class="form-group" style="margin:0">
+    <label>📥 استلمت مقاسات جديدة من نفس العميل؟ اكتب العدد (سيبها فاضية أو دوس إلغاء لو مفيش)</label>
+    <input type="number" id="newcases-count-input" inputmode="numeric" min="0" placeholder="0" style="width:100%;font-size:16px">
+  </div>`;
+  const finish=async()=>{
+    const input=document.getElementById('newcases-count-input');
+    const count=Math.max(0,Math.round(+((input&&input.value)||0)));
+    if(count>0){
+      logEntry.reportedNewCasesCount=count; // بيتحدّث محليًا عشان يظهر في تقرير اليوم
+      try{await logDelegateNewCases(logEntry,count);await updateHandoverLogEntry(logEntry);}catch(e){}
+    }
+    askProofReturn(logEntry);
+  };
+  showModal('📥 استلمت مقاسات جديدة؟',`عميل "${logEntry.client}"`,finish,extraHtml,finish,'newcases');
+}
+
+// تسجيل مبلغ بلَّغ عنه المندوب وقت تسليم حالة معيّنة — قائمة منفصلة تمامًا عن data/shared/treasury
+// الهدف: توثيق سريع وسهل من المندوب، من غير ما نلمس حسابات الخزنة الفعلية أو نخاطر بتعارض
+// الكتابة على نفس المسار اللي بيستخدمه السيستم الكبير. الإدارة تراجع وتعتمد/ترحّل يدويًا من
+// صفحة الخزنة الأساسية. لو حبينا لاحقًا نربطها تلقائيًا بدفتر السيستم الكبير (تسهيل الإدخال)،
+// المكان ده جاهز كمصدر بيانات — يحتاج شغل إضافي في الملف الرئيسي مش هنا.
+async function logDelegateReportedCollection(r,amount){
+  try{
+    const path='data/shared/delegatePendingCollections';
+    const entry={
+      sourceId:r.sourceId||r.id,
+      caseId:r.caseId||'-',
+      client:r.client||'-',
+      clientId:r.clientId||r.delegateClientId||null,
+      product:r.product||'-',
+      amount,
+      delegateId:_user.id||_user.delegateId||null,
+      delegateName:_user.name||'-',
+      date:r.date||shiftToday(),
+      status:'pending', // pending → لسه محتاج اعتماد الإدارة وترحيله للخزنة يدويًا
+      createdAt:Date.now()
+    };
+    await fbPush(path,entry); // فريد من Firebase — من غير قراءة/إعادة كتابة كل القائمة
+  }catch(e){/* فشل تسجيل المبلغ للمراجعة ما يمنعش إتمام التسليم نفسه */}
+}
+
+// تسجيل عدد مقاسات/حالات جديدة استلمها المندوب من العميل — قائمة منفصلة عن data/shared/dafter
+// الهدف: تجهيز البيانات عشان موظف الدفتر في السيستم الكبير يلاقي إشعار جاهز (اسم العميل +
+// عدد الحالات) بدل ما يستنى المندوب يقوله شفهيًا. الإدخال الفعلي في الدفتر لسه محتاج شغل
+// إضافي في الملف الرئيسي (مش هنا) عشان يقرا المسار ده ويعرضه كنافذة عند فتح صفحة الدفتر.
+async function logDelegateNewCases(r,count){
+  try{
+    const path='data/shared/delegatePendingNewCases';
+    const entry={
+      sourceId:r.sourceId||r.id,
+      client:r.client||'-',
+      clientId:r.clientId||r.delegateClientId||null,
+      reportedCount:count,
+      confirmedCount:null, // هيتملى من موظف الدفتر لما يتأكد العدد اللي فعلاً وصل المعمل
+      delegateId:_user.id||_user.delegateId||null,
+      delegateName:_user.name||'-',
+      date:r.date||shiftToday(),
+      status:'pending', // pending → لسه محتاج فتح ٨ سجلات دفتر جديدة باسم العميل
+      createdAt:Date.now()
+    };
+    await fbPush(path,entry); // فريد من Firebase — من غير قراءة/إعادة كتابة كل القائمة
+  }catch(e){/* فشل التسجيل ما يمنعش إتمام التسليم نفسه */}
+}
+
+// تفعيل عميل جديد فورًا بعد أول تعاقد من صفحة الزيارات — كتابة مباشرة على
+// data/shared/clients (نفس شكل العميل اللي بينشئه السيستم الكبير في confirmActivateProspect
+// بالظبط: id, name, center, phone, wa, gov, city, addr, map, delegate, discount:0, balance:0).
+// مفيش أي بلاغ pending محتاج مراجعة موظف هنا — العميل بيبقى فعلي على طول وبيظهر في
+// _myClients فورًا (وبالتبعية كزرار سريع "تسجيل من عميل بدون تسليم" في تبويب التسليمات)
+// عشان المندوب يقدر يسجل استلام أول حالة منه على طول من غير أي انتظار.
+async function activateClientFromContract(p){
+  const newClient={
+    id:'c_'+Date.now(),
+    name:p.doctor||p.center||'-',
+    center:p.center||'',
+    phone:p.phone||'',
+    wa:p.whatsapp||'',
+    gov:p.gov||'',
+    city:p.city||'',
+    addr:p.address||'',
+    map:p.mapsLink||(p.lat&&p.lng?`https://www.google.com/maps?q=${p.lat},${p.lng}`:''),
+    delegate:_user.name||'-',
+    discount:0,
+    balance:0,notes:'',img:'',phonesExtra:'',
+    createdAt:Date.now(),fromProspect:p.id
+  };
+  const current=toArr(await fbGet('data/shared/clients'));
+  current.push(newClient);
+  await fbSet('data/shared/clients',current);
+  _myClients=[..._myClients,newClient];
+  return newClient;
+}
+
+// ═══════════════════════════════════════
+// ↩️ استلام بروفة من العميل (رجوع البروفة من عند العميل للمعمل) — عكس اتجاه التسليم
+// ═══════════════════════════════════════
+// ⚠️ فيتشر منفصل تمامًا عن تأكيد التسليم فوق: هنا المندوب بيبلّغ بعدد بس (مش
+// باختيار حالة بعينها) إن كذا بروفة رجعت من عند العميل. البلاغ ده بيتسجل pending في
+// data/shared/delegatePendingProofReturns بس — من غير أي لمس مباشر لسجل البروفة
+// نفسه في data/shared/proof. موظف في السيستم الكبير هو اللي بيطابق الأسماء الفعلية
+// (لأنه شايف الحالات الراجعة قدامه) ويأكّد البلاغ؛ وقتها بس الصفوف اللي يختارها
+// تتلوّن ويتسجل فيها تاريخ الرجوع — نفس فلسفة delegatePendingNewCases/Collections/
+// Activations بالظبط، لكن المطابقة هنا بالاسم مش بالمعرّف.
+// بيتسجل كخطوة اختيارية جوه سلسلة نوافذ التسليم (بعد "استلمت مقاسات جديدة؟")،
+// أو كحقل تالت جوه نافذة "تسجيل من عميل بدون تسليم" — مفيش نافذة مخصصة منفصلة.
+function askProofReturn(logEntry){
+  const extraHtml=`<div class="form-group" style="margin:0">
+    <label>↩️ عدد البروفات الراجعة من نفس العميل (سيبها فاضية أو دوس إلغاء لو مفيش)</label>
+    <input type="number" id="proofreturn-count-input" inputmode="numeric" min="0" placeholder="0" style="width:100%;font-size:16px">
+  </div>`;
+  const finish=async()=>{
+    const input=document.getElementById('proofreturn-count-input');
+    const count=Math.max(0,Math.round(+((input&&input.value)||0)));
+    if(count>0){
+      try{await logDelegateProofReturn(logEntry,count);}catch(e){}
+    }
+    closeModal();
+  };
+  showModal('↩️ فيه بروفة راجعة؟',`عميل "${logEntry.client}" — الموظف في السيستم الكبير هيطابق الأسماء بنفسه وقت المراجعة`,finish,extraHtml,finish,'proofreturn');
+}
+
+// تسجيل بلاغ "استلام بروفة من العميل" — قائمة منفصلة تمامًا عن data/shared/proof،
+// بتظهر كبلاغ في صفحة البروفة بالسيستم الكبير (نفس فكرة بلاغات الحالات الجديدة/
+// التحصيل/التفعيل بالظبط). البلاغ بيحمل اسم العميل والعدد بس — مفيش أي ربط بحالة
+// بعينها من هنا، لأن الموظف هناك هو اللي بيطابق الأسماء من الحالات الفعلية الراجعة
+// قدامه، مش المندوب. موظف المراجعة هو اللي بيلوّن صفوف البروفة الحقيقية بعد المراجعة
+// — مفيش أي كتابة مباشرة على data/shared/proof من هنا.
+async function logDelegateProofReturn(r,count){
+  const path='data/shared/delegatePendingProofReturns';
+  const entry={
+    client:r.client||'-',
+    clientId:r.clientId||r.delegateClientId||null,
+    count:count||0,
+    matchedCount:0, // هيتزود من السيستم الكبير كل ما موظف يطابق دفعة من الأسماء
+    delegateId:_user.id||_user.delegateId||null,
+    delegateName:_user.name||'-',
+    date:shiftToday(),
+    status:'pending', // pending → لسه محتاج مطابقة ومراجعة من السيستم الكبير
+    createdAt:Date.now()
+  };
+  await fbPush(path,entry);
+}
+
+async function confirmReturn(id,delivType){
+  const r=findDelivItem(id,delivType);
+  if(!r)return;
+  showModal('↩️ تأكيد الارتجاع',`هل تم ارتجاع حالة "${r.client}" · #${r.caseId||'-'} (${delivType}) من العميل؟\n(التأكيد ده تسجيل توثيقي بس — مش هيلمس ولا سجل في دفتر/بروفة/أرشيف السيستم الكبير)`,async()=>{
+    try{
+      await logHandover(r,'returned',delivType);
+      toast('↩️ تم تسجيل الارتجاع (توثيقي)');
+      loadTab('deliveries');
+    }catch(e){toast('خطأ أثناء التأكيد','err');}
+    closeModal();
+  },undefined,undefined,'return');
+}
+
+// ═══════════════════════════════════════
+// لوج تأكيد التسليم/الارتجاع — معزول تمامًا عن dafter/proof/archive الحقيقيين
+// ═══════════════════════════════════════
+// ⚠️ الدالة دي لا تقرأ ولا تكتب في data/shared/dafter أو data/shared/proof أو
+// data/shared/archive أبدًا. هي بس بتسجّل "تأكيد من المندوب" في مسار مستقل
+// (data/shared/delegateHandoverLog) بيشاور على الحالة الأصلية بحقل sourceId،
+// من غير أي نقل أو حذف أو تعديل على السجل الأصلي، ومن غير أي تأثير على حساب
+// مديونية العميل أو الخزنة. النقل الفعلي للحالة بين دفتر/بروفه/أرشيف يفضل بالكامل
+// مسؤولية السيستم الكبير وموظفيه.
+async function logHandover(r,handoverStatus,delivType){
+  const path='data/shared/delegateHandoverLog';
+  const entry={
+    sourceId:r.id, // إشارة فقط لحالة موجودة أصلاً في proof/archive — بدون لمسها
+    sourceType:delivType==='بروفة'?'proof':'archive',
+    caseId:r.caseId||'-',
+    client:r.client||'-',
+    clientId:r.clientId||r.delegateClientId||null,
+    noteName:r.noteName||'',
+    product:r.product||'-',
+    deliveryType:delivType, // 'بروفة' | 'نهائي'
+    handoverStatus, // 'delivered' | 'returned'
+    delegateReportedAmount:0,
+    reportedNewCasesCount:0,
+    delegateId:_user.id||_user.delegateId||null,
+    delegate:_user.name||'-',
+    date:shiftToday(),
+    createdAt:Date.now()
+  };
+  entry.id=await fbPush(path,entry); // مفتاح فريد من Firebase — بيقفل الباب على تعارض كتابتين في نفس اللحظة (مندوبين مع بعض أو نفس المندوب فاتح تابين)
+  _deliveryLog=[..._deliveryLog,entry];
+  return entry;
+}
+
+// تحديث لاحق (تحصيل/مقاسات جديدة) على نفس سجل التأكيد — تحديث مباشر على مفتاح
+// السجل نفسه فقط (entry.id هو مفتاح fbPush الأصلي)، من غير قراءة/إعادة كتابة
+// اللوج كله، وبرضه معزول تمامًا عن أي مسار حقيقي في السيستم الكبير.
+async function updateHandoverLogEntry(entry){
+  try{
+    if(!entry.id)return;
+    await fbUpdate('data/shared/delegateHandoverLog',{[entry.id]:{...entry,delegateReportedAmount:entry.delegateReportedAmount||0,reportedNewCasesCount:entry.reportedNewCasesCount||0}});
+  }catch(e){/* فشل تحديث اللوج التوثيقي ما يمنعش استمرار العملية */}
+}
+
+
+const RESULT_LABELS={interested:'✅ مهتم',not_interested:'❌ غير مهتم',follow:'🔄 متابعة',contracted:'🤝 تم التعاقد',new:'🆕 أول زيارة'};
+function renderVisits(){
+  const c=document.getElementById('tab-content');
+  c.innerHTML=`<button class="btn btn-gold btn-sm" style="margin-bottom:12px" onclick="openVisitModal()">➕ تسجيل متابعة زيارة</button>
+  <button class="btn btn-ghost btn-sm" style="margin-bottom:12px;width:100%" onclick="backfillOldVisits()">🔁 تعبئة رجعية للأطباء بدون زيارة (كل المناديب)</button>
+  <button class="btn btn-ghost btn-sm" style="margin-bottom:12px;width:100%" onclick="cleanupDuplicateVisits()">🧹 حذف الزيارات المكررة (كل المناديب)</button>`;
+  if(!_myProspects.length){
+    c.innerHTML+=`<div class="empty"><div class="empty-icon">🔄</div><p>لسه معندكش زيارات مسجّلة — ضيفي واحدة من تاب "زيارة جديدة"</p></div>`;return;
+  }
+  // قائمة الأطباء اللي عندك عشان تقدر تسجّل متابعة لأي حد فيهم بضغطة واحدة
+  const pFiltered=_myProspects.filter(p=>matchesSearch([p.doctor,p.city,p.gov]));
+  const filtered=_myVisits.filter(v=>{
+    const p=_myProspects.find(pp=>pp.id===v.prospectId);
+    return matchesSearch([p?.doctor,v.doctor,v.notes])&&matchesDateRange(v.date);
+  });
+  c.innerHTML+=`<div style="font-size:14px;color:var(--text3);margin-bottom:10px">${_myProspects.length} طبيب · ${_myVisits.length} متابعة مسجّلة</div>`;
+
+  if(pFiltered.length){
+    c.innerHTML+=`<div style="font-size:13px;font-weight:700;color:var(--gold2);margin-bottom:8px">👨‍⚕️ سجّل متابعة سريعة</div>`;
+    c.innerHTML+=`<div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;margin-bottom:6px;scrollbar-width:none">`+
+      pFiltered.map(p=>`<div style="flex:none;display:flex;gap:4px">
+        <button class="btn btn-ghost btn-sm" style="flex:none" onclick="openVisitModal(${esc(p.id)})">${esc(p.doctor)}</button>
+        <button class="btn btn-sm" style="flex:none;background:var(--green);color:#fff;border:none" title="تسجيل تعاقد سريع لـ ${esc(p.doctor)}" onclick="openVisitModal(${esc(p.id)},'contracted')">🤝</button>
+      </div>`).join('')+
+    `</div>`;
+  }
+
+  if(!filtered.length){
+    c.innerHTML+=`<div class="empty"><div class="empty-icon">🔍</div><p>لا توجد متابعات مسجّلة مطابقة</p></div>`;return;
+  }
+  c.innerHTML+=filtered.map(v=>{
+    const p=_myProspects.find(pp=>pp.id===v.prospectId);
+    return`<div class="card" style="padding:12px 14px;margin-bottom:10px">
+      <div style="font-size:15px;font-weight:900">${esc(p?p.doctor:(v.doctor||'طبيب #'+v.prospectId))}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
+        <span class="visit-type vt-${v.result==='contracted'?'visit':v.result==='interested'?'followup':v.result==='not_interested'?'call':'other'}">${RESULT_LABELS[v.result]||v.result}</span>
+        <span style="font-size:12px;color:var(--text3)">${esc(v.date)}</span>
+      </div>
+      ${v.notes?`<div style="font-size:14px;margin-top:6px">${esc(v.notes)}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+// تعبئة رجعية: أي طبيب (لأي مندوب) اتضاف قبل ميزة "أول زيارة" ومفيش له سجل
+// زيارة خالص، بنعمله سجل "🆕 أول زيارة" بتاريخ النهاردة عشان يظهر في تاب
+// "متابعة زيارة" وفي تقرير الواتساب فورًا. الميزة عامة لكل المناديب مش بس
+// الأطباء الظاهرين عند المندوب الحالي.
+async function backfillOldVisits(){
+  try{
+    toast('⏳ جارِ التعبئة الرجعية...');
+    const[prospectsSnap,visitsSnap]=await Promise.all([fbGet('data/shared/prospects'),fbGet('data/shared/prospect_visits')]);
+    const allProspects=toArr(prospectsSnap);
+    const allVisits=toArr(visitsSnap);
+    const idsWithVisit=new Set(allVisits.map(v=>v.prospectId));
+    const missing=allProspects.filter(p=>!idsWithVisit.has(p.id));
+    if(!missing.length){toast('✅ كل الأطباء ليهم زيارة مسجّلة بالفعل');return;}
+    const updates={};
+    missing.forEach(p=>{
+      const key='bf'+p.id;
+      updates[key]={id:key,delegate:p.delegate,prospectId:p.id,doctor:p.doctor,date:shiftToday(p.createdAt),result:'new',notes:p.notes||'',createdAt:p.createdAt||Date.now(),backfilled:true};
+    });
+    await fbUpdate('data/shared/prospect_visits',updates);
+    const mineNew=Object.values(updates).filter(v=>_sameDelegateName(v.delegate,_user.name));
+    if(mineNew.length)_myVisits=[...mineNew,..._myVisits];
+    toast(`✅ تم إنشاء ${missing.length} زيارة أولى لكل المناديب`);
+    loadTab(_curTab);
+  }catch(e){console.error(e);toast('خطأ أثناء التعبئة الرجعية','err');}
+}
+
+// أداة تنظيف: بتلمّ الزيارات المكررة اللي اتسجّلت بسبب باج الضغط المزدوج (نفس
+// العميل + نفس الدكتور + نفس النتيجة + نفس اليوم، واتسجّلوا خلال أقل من دقيقتين
+// من بعض) وبتسيب واحدة بس (الأقدم) وتشيل الباقي. الأداة عامة لكل المناديب —
+// بتقرأ prospect_visits كله وبتشتغل على أي تكرار موجود بغض النظر مين سجّله.
+async function cleanupDuplicateVisits(){
+  if(!confirm('هيتم فحص كل الزيارات (لكل المناديب) وحذف أي زيارة مكررة اتسجلت غلط بسبب ضغط مزدوج على زرار الحفظ، وهيسيب زيارة واحدة بس من كل مجموعة مكررة. متأكد إنك عايز تكمل؟'))return;
+  try{
+    toast('⏳ جارِ فحص الزيارات المكررة...');
+    const visitsSnap=await fbGet('data/shared/prospect_visits');
+    const allVisits=toArr(visitsSnap);
+    // تجميع حسب مفتاح التطابق: نفس العميل + الدكتور + النتيجة + اليوم
+    const groups={};
+    allVisits.forEach(v=>{
+      const key=[v.prospectId,v.doctor||'',v.result||'',v.date||''].join('|');
+      (groups[key]=groups[key]||[]).push(v);
+    });
+    const toDelete=[];
+    Object.values(groups).forEach(list=>{
+      if(list.length<2)return;
+      list.sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)); // الأقدم الأول
+      for(let i=1;i<list.length;i++){
+        // نعتبرها تكرار بسبب الباج بس لو الفرق بينها وبين اللي قبلها أقل من دقيقتين
+        if((list[i].createdAt||0)-(list[i-1].createdAt||0)<120000){
+          toDelete.push(list[i]);
+        }
+      }
+    });
+    if(!toDelete.length){toast('✅ مفيش زيارات مكررة');return;}
+    const updates={};
+    toDelete.forEach(v=>{updates[v.id]=null;}); // null في fbUpdate بيحذف المفتاح
+    await fbUpdate('data/shared/prospect_visits',updates);
+    const deletedIds=new Set(toDelete.map(v=>String(v.id)));
+    _myVisits=_myVisits.filter(v=>!deletedIds.has(String(v.id)));
+    toast(`✅ اتحذفت ${toDelete.length} زيارة مكررة`);
+    loadTab(_curTab);
+  }catch(e){console.error(e);toast('خطأ أثناء تنظيف الزيارات المكررة','err');}
+}
+
+// أداة تشخيص تانية: بتحاكي بالظبط نفس المنطق اللي renderClients بيستخدمه (بما فيه
+// فلتر الشهر النشط) على البيانات الحقيقية المحمّلة دلوقتي، عشان تحدد بدقة هل
+// العميل مخفي بسبب فلتر الشهر، ولا مش موجود في _myClients أصلًا لسبب تاني.
+function debugClientCard(){
+  const q=(prompt('اسم العميل (أو جزء منه) اللي مش ظاهر عندك:')||'').trim();
+  if(!q)return;
+  const ql=q.toLowerCase();
+  const cl=_myClients.find(c=>String(c.name||'').toLowerCase().includes(ql));
+  if(!cl){
+    alert(`❌ العميل مش موجود في قائمة "عملائك" المحمّلة دلوقتي (${_myClients.length} عميل) — يعني مش مسألة فلتر شهر، المشكلة في الربط نفسه. استخدم زر 🔍 اللي في الهيدر (تشخيص الحالة) عشان تفحص ربط العميل بالتفصيل.`);
+    return;
+  }
+  const curMonthKey=new Date().toISOString().slice(0,7);
+  const{activeMonth}=_accPeriodFromMonth(curMonthKey);
+  let cArchive=_archive.filter(r=>r.clientId===cl.id||r.client===cl.name);
+  let cDafter=_dafter.filter(r=>r.clientId===cl.id||r.client===cl.name);
+  let cProof=_proof.filter(r=>r.clientId===cl.id||r.client===cl.name);
+  const before=`قبل فلتر الشهر: دفتر ${cDafter.length} · بروفة ${cProof.length} · أرشيف ${cArchive.length}`;
+  if(activeMonth!=='all'){
+    cArchive=cArchive.filter(r=>_caseMonthKey(r)===activeMonth);
+    cDafter=cDafter.filter(r=>_caseMonthKey(r)===activeMonth);
+    cProof=cProof.filter(r=>_caseMonthKey(r)===activeMonth);
+  }
+  const after=`بعد فلتر الشهر (${activeMonth}): دفتر ${cDafter.length} · بروفة ${cProof.length} · أرشيف ${cArchive.length}`;
+  const willShow=!(activeMonth!=='all'&&!cDafter.length&&!cProof.length&&!cArchive.length);
+  alert(`العميل: ${cl.name}\nموجود في _myClients: ✅\nالفلتر الحالي: ${_clientMonth==='all'?'📅 الكل':'📅 '+activeMonth}\n\n${before}\n${after}\n\n${willShow?'✅ الكارت المفروض يظهر — لو مش ظاهر فعليًا، جرب دور باسمه في مربع البحث فوق':'❌ الكارت مخفي بسبب فلتر الشهر النشط — دوس "📅 الكل" فوق عشان تشوفه'}`);
+}
+
+
+// حالة معيّنة (برقمها أو اسم عميلها) وتوريك بالظبط قيمة حقل "delegate" المسجّلة
+// عليها فعليًا في قاعدة البيانات، عشان نقارنها باسمك المسجّل هنا ونعرف مصدر الاختفاء.
+async function debugSearchCase(){
+  const q=(prompt('دور برقم الحالة، اسم العميل، أو اسم المريض:')||'').trim();
+  if(!q)return;
+  toast('⏳ جارِ البحث...');
+  try{
+    const[dafter,proof,archive,clients]=await Promise.all([fbGet('data/shared/dafter'),fbGet('data/shared/proof'),fbGet('data/shared/archive'),fbGet('data/shared/clients')]);
+    const all=[
+      ...toArr(dafter).map(r=>({...r,_src:'📗 دفتر'})),
+      ...toArr(proof).map(r=>({...r,_src:'📘 بروفة'})),
+      ...toArr(archive).map(r=>({...r,_src:'📦 أرشيف'}))
+    ];
+    const ql=q.toLowerCase();
+    const matches=all.filter(r=>
+      String(r.caseId||'').toLowerCase().includes(ql)||
+      String(r.client||'').toLowerCase().includes(ql)||
+      String(r.noteName||'').toLowerCase().includes(ql)||
+      String(r.invId||'').toLowerCase().includes(ql)
+    );
+    if(!matches.length){alert('❌ مفيش أي حالة مطابقة في دفتر/بروفة/أرشيف خالص (حتى بدون فلترة مندوب) — يبقى المشكلة إن الحالة أصلًا لسه متسجلتش، مش مسألة فلترة.');return;}
+    const allClients=toArr(clients);
+    const lines=matches.map(r=>{
+      const overallMatch=_belongsToDelegate(r); // نفس المنطق اللي بيستخدمه الفلتر الحقيقي دلوقتي (delegateId أولاً وبعدين الاسم)
+      const nameMatch=_sameDelegateName(r.delegate,_user.name);
+      const cl=allClients.find(x=>x.id===r.clientId||x.name===r.client);
+      let clLine;
+      if(!cl){
+        clLine=`⚠️ العميل "${r.client||'-'}" مش موجود أصلًا في قائمة العملاء (data/shared/clients) — عشان كده معندوش كارت في "عملائي" مهما كانت الحالة متطابقة`;
+      }else{
+        const clMatch=_belongsToDelegate(cl);
+        const idEq=String(r.clientId||'')===String(cl.id||'')&&!!r.clientId;
+        const nameEq=String(r.client||'')===String(cl.name||'');
+        const mk=_caseMonthKey(r);
+        const curMK=new Date().toISOString().slice(0,7);
+        clLine=`سجل العميل نفسه: delegateId="${cl.delegateId||'-'}" | delegate="${cl.delegate||'-'}" | delegateName="${cl.delegateName||'-'}"\n`+
+          `${clMatch?'✅ العميل مرتبط بيك — لازم يظهر':'❌ العميل مش مرتبط بيك — ده سبب اختفاء كل حالاته من "عملائي"'}\n`+
+          `ربط الحالة بالعميل: r.clientId="${r.clientId||'-'}" vs cl.id="${cl.id||'-'}" → ${idEq?'✅ متطابقين':'❌'} | r.client="${r.client||'-'}" vs cl.name="${cl.name||'-'}" → ${nameEq?'✅ متطابقين':'❌'} ${(idEq||nameEq)?'':'⚠️⚠️ ده سبب الاختفاء — الحالة مش هتترتبط بكارت العميل خالص'}\n`+
+          `تاريخ الحالة: r.date="${r.date||'(فاضي)'}" → شهرها المحسوب="${mk||'(معرفش يحسبه)'}" مقابل الشهر الحالي="${curMK}" ${mk&&mk!==curMK?'⚠️ الشهر مختلف — لو الفلتر على "الشهر الحالي" هتختفي، دوس "📅 الكل"':''}`;
+      }
+      return `${r._src} | #${r.caseId||'-'} | ${r.client||'-'}${r.noteName?' — '+r.noteName:''}\n`+
+        `ربط المندوب: delegateId="${r.delegateId||'(فاضي)'}" (اليوزر: "${_user.id||'(فاضي)'}") | اسم مسجّل: "${r.delegate||'(فاضي)'}" (اسمك: "${_user.name}") تطابق اسم=${nameMatch?'✅':'❌'} → ${overallMatch?'✅ الحالة هتظهر عندك':'❌ الحالة مش هتظهر عندك — دي حالة الاختفاء'}\n`+
+        clLine;
+    });
+    alert(`لقيت ${matches.length} نتيجة:\n\n`+lines.join('\n\n———————————\n\n'));
+  }catch(e){console.error(e);toast('خطأ أثناء البحث','err');}
+}
+
+// ═══════════════════════════════════════
+// COMMISSION TAB
+// ═══════════════════════════════════════
+let _commMonth='current';
+function renderCommission(){
+  const c=document.getElementById('tab-content');
+  const rate=_user.commRate||0;
+  const curMonthKey=new Date().toISOString().slice(0,7);
+  const monthKeys=[...new Set(_archive.map(_caseMonthKey).filter(Boolean))].sort().reverse();
+  if(!monthKeys.includes(curMonthKey))monthKeys.unshift(curMonthKey);
+  const activeMonth=_commMonth==='current'?curMonthKey:_commMonth;
+
+  const pills=`<div class="month-pills">
+    <div class="month-pill ${_commMonth==='all'?'on':''}" onclick="setCommMonth('all')">📅 كل الفترات</div>
+    ${monthKeys.map(k=>`<div class="month-pill ${activeMonth===k&&_commMonth!=='all'?'on':''}" onclick="setCommMonth('${k}')">${k===curMonthKey?'الشهر الحالي':_monthLabel(k)}</div>`).join('')}
+  </div>`;
+
+  const scoped=_commMonth==='all'?_archive:_archive.filter(r=>_caseMonthKey(r)===activeMonth);
+
+  // حساب العمولة بنسبة كل عميل (دكتور) المسجّلة في بياناته الأساسية — مش نسبة موحّدة لكل الحالات
+  let totalComm=0;
+  const byClient={};
+  // نبدأ بكل عملاء المندوب المرتبطين بيه (حتى لو معندهمش أي حالة/فاتورة في الفترة دي) عشان
+  // القائمة تعكس كل عملاءه الحقيقيين، مش بس اللي شغلوا في الفترة المختارة
+  _myClients.forEach(cl=>{
+    const cr=_clientCommRate(cl);
+    byClient[cl.name]={cases:0,total:0,comm:0,rate:cr.rate,registered:cr.registered};
+  });
+  scoped.forEach(r=>{
+    const total=+r.total||0;
+    const cl=_myClients.find(c=>c.name===r.client);
+    const cr=_clientCommRate(cl);
+    const comm=total*(_recRate(r,cl)/100);
+    totalComm+=comm;
+    const cn=r.client||'-';
+    if(!byClient[cn])byClient[cn]={cases:0,total:0,comm:0,rate:cr.rate,registered:cr.registered};
+    byClient[cn].cases++;byClient[cn].total+=total;byClient[cn].comm+=comm;
+  });
+
+  const totalDebt=scoped.reduce((s,r)=>s+(+r.remaining||0),0);
+  const totalCollected=scoped.reduce((s,r)=>s+(+r.paid||0),0);
+
+  // بطاقة اليوم — بنفس تعريف يوم الشغل (٣ العصر لـ٣ الفجر)
+  const shiftDate=shiftToday();
+  const deliveredSourceIds=new Set(_deliveryLog.filter(h=>h.handoverStatus==='delivered'&&!h.byAdmin&&shiftToday(h.createdAt)===shiftDate).map(h=>h.sourceId));
+  const todayDelivered=_archive.filter(r=>deliveredSourceIds.has(r.id));
+  const todaySales=todayDelivered.reduce((s,r)=>s+(+r.total||0),0);
+  const todayComm=todayDelivered.reduce((s,r)=>{
+    const cl=_myClients.find(c=>c.name===r.client);
+    return s+(+r.total||0)*(_recRate(r,cl)/100);
+  },0);
+
+  c.innerHTML=pills+_statementCardHtml()+`
+    <div class="comm-card">
+      <div style="font-size:14px;color:var(--text3);margin-bottom:6px">🕒 اليوم</div>
+      <div class="comm-row"><span style="color:var(--text3)">مبيعات اليوم</span><span style="font-weight:700">${fmt(todaySales)} ج.م</span></div>
+      <div class="comm-row"><span style="color:var(--text3)">عمولة اليوم</span><span style="font-weight:900;color:var(--gold2)">${fmt(todayComm)} ج.م</span></div>
+    </div>
+    <div class="comm-card">
+      <div style="font-size:14px;color:var(--text3);margin-bottom:6px">💰 إجمالي العمولة المحسوبة${_commMonth!=='all'?' — '+(activeMonth===curMonthKey?'الشهر الحالي':_monthLabel(activeMonth)):' — كل الفترات'}</div>
+      <div class="comm-total">${fmt(totalComm)} ج.م</div>
+      <div class="comm-sub">من ${scoped.length} حالة مكتملة (حسب نسبة عمولة كل دكتور)</div>
+    </div>
+    ${_user.salary>0?`<div class="comm-card">
+      <div style="font-size:14px;color:var(--text3);margin-bottom:6px">🏦 الراتب الثابت</div>
+      <div class="comm-total" style="color:var(--teal)">${fmt(_user.salary)} ج.م / شهريًا</div>
+      <div class="comm-sub">إجمالي مستحقاتك المتوقعة: ${fmt(_user.salary+totalComm)} ج.م (راتب + عمولة)</div>
+    </div>`:''}
+    <div class="comm-card">
+      <div style="font-size:14px;color:var(--text3);margin-bottom:10px">📊 ملخص مالي</div>
+      <div class="comm-row"><span style="color:var(--text3)">إجمالي مبيعات عملاءك</span><span style="font-weight:700">${fmt(scoped.reduce((s,r)=>s+(+r.total||0),0))} ج.م</span></div>
+      <div class="comm-row"><span style="color:var(--text3)">تم تحصيله</span><span style="font-weight:700;color:var(--green)">${fmt(totalCollected)} ج.م</span></div>
+      <div class="comm-row"><span style="color:var(--text3)">متبقي (ديون)</span><span style="font-weight:700;color:${totalDebt>0?'var(--red)':'var(--green)'}">${fmt(totalDebt)} ج.م</span></div>
+      <div class="comm-row"><span style="color:var(--text3)">نسبتك العامة الافتراضية</span><span style="font-weight:700;color:var(--gold2)">${rate}%</span></div>
+    </div>
+    <div class="comm-card">
+      <div style="font-size:14px;color:var(--text3);margin-bottom:10px">👥 تفصيل حسب العميل (${Object.keys(byClient).length} عميل)</div>
+      ${Object.entries(byClient).sort((a,b)=>b[1].comm-a[1].comm||a[0].localeCompare(b[0])).map(([name,d])=>`
+        <div class="comm-row" style="${d.cases?'':'opacity:.55'}">
+          <div>
+            <div style="font-size:14px;font-weight:700">${esc(name)}</div>
+            <div style="font-size:12px;color:var(--text3)">${d.cases?`${d.cases} حالة · ${fmt(d.total)} ج.م مبيعات`:'لا يوجد نشاط في هذه الفترة'} · نسبة ${d.rate}%${d.registered?'':' (افتراضية)'}</div>
+          </div>
+          <div style="font-weight:900;color:var(--gold2)">${fmt(d.comm)} ج.م</div>
+        </div>`).join('')}
+    </div>`;
+}
+
+// ═══════════════════════════════════════
+// التحصيل والتنبيهات — تنبيه تأخير السداد أولًا + ترتيب العملاء حسب أولوية التحصيل
+// ═══════════════════════════════════════
+// تعريف "متأخر في السداد" (افتراضي من عندي، قابل للتعديل): عميل عليه مديونية ≥ 1 ج،
+// ومرّ ٣٠ يوم أو أكتر من آخر دفعة منه (أو من أقدم فاتورة لو ما دفعش أبدًا).
+const LATE_PAY_DAYS=30;
+function _clientCollectInfo(cl){
+  const acc=_clientAccountSummaryD(cl,'','');
+  const dOf=r=>r.archivedAt?_localDayP(r.archivedAt):(r.date||'');
+  const pays=[];
+  _treasury.filter(t=>_matchClTrs(t,cl)&&!t.isTransfer&&t.type==='in').forEach(t=>{if(t.date)pays.push(t.date);});
+  _mySettlements.filter(x=>_matchClTrs(x,cl)||x.invoiceId&&_archive.some(a=>a.id===x.invoiceId&&_matchClRec(a,cl))).forEach(x=>{if(x.date)pays.push(x.date);});
+  const lastPay=pays.sort().pop()||'';
+  const arcDates=_archive.filter(r=>_matchClRec(r,cl)).map(dOf).filter(Boolean).sort();
+  const base=lastPay||arcDates[0]||'';
+  const days=base?Math.floor((Date.now()-new Date(base+'T00:00:00').getTime())/86400000):0;
+  const debt=acc.totalDebt;
+  return {cl,debt,paid:acc.paid,lastPay,days,late:debt>=1&&!!base&&days>=LATE_PAY_DAYS,neverPaid:!lastPay};
+}
+function _collectList(){return _myClients.map(_clientCollectInfo).filter(x=>x.debt>=1).sort((a,b)=>b.debt-a.debt);}
+function _readyDeliveryCounts(){
+  const _dTs=d=>{const t=Date.parse(d||'');return isNaN(t)?0:t;};
+  const p=_proof.filter(r=>!isHandoverConfirmed(r.id)&&((+r.movedAt||+r.createdAt||_dTs(r.date)||0)>=PROOF_BACKLOG_CUTOFF));
+  const a=_archive.filter(r=>!isHandoverConfirmed(r.id)&&((+r.archivedAt||+r.createdAt||_dTs(r.date)||0)>=ARCHIVE_BACKLOG_CUTOFF));
+  const over=p.filter(r=>(Date.now()-(+r.movedAt||+r.createdAt||0))/3600000>=LATE_SLA_HOURS).length+a.filter(r=>(Date.now()-(+r.archivedAt||+r.createdAt||0))/3600000>=LATE_SLA_HOURS).length;
+  return {total:p.length+a.length,over};
+}
+function _updateLateBadge(){
+  const fab=document.getElementById('nav-fab');if(!fab)return;
+  const n=_collectList().filter(x=>x.late).length;
+  fab.dataset.n=String(n);
+}
+function renderCollect(){
+  const c=document.getElementById('tab-content');
+  const all=_collectList();
+  const late=all.filter(x=>x.late);
+  const other=all.filter(x=>!x.late);
+  const rd=_readyDeliveryCounts();
+  const lateTotal=late.reduce((s,x)=>s+x.debt,0);
+  const row=(x,isLate)=>{
+    const tel=String(x.cl.phone||'').replace(/[^0-9+]/g,'');
+    const msg='أهلاً '+(x.cl.name||'')+'، بنفكّر حضرتك بالمتبقي على الحساب: '+fmt(x.debt)+' ج.م. شكراً لتعاونك.';
+    return `<div class="late-row" style="${isLate?'':'border-color:var(--border)'}">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
+        <div style="font-weight:800;font-size:15px">${esc(x.cl.name||'-')}</div>
+        <div style="font-weight:900;font-size:16px;color:var(--red)">${fmt(x.debt)} ج.م</div>
+      </div>
+      <div style="font-size:12px;color:var(--text3);margin-top:4px">
+        ${x.neverPaid?'ما دفعش أي دفعة لحد دلوقتي':'آخر دفعة: '+esc(x.lastPay)+' (من '+x.days+' يوم)'} · إجمالي المدفوع: ${fmt(x.paid)} ج.م
+        ${isLate&&x.neverPaid?' · أقدم فاتورة من '+x.days+' يوم':''}
+      </div>
+      ${tel?`<div style="margin-top:8px"><a class="late-btn" style="background:var(--gold);color:#fff" href="tel:${esc(tel)}">📞 اتصال</a><a class="late-btn" style="background:#25d366;color:#fff" href="${_waLink(tel,msg)}" target="_blank" rel="noopener">💬 واتساب</a></div>`:''}
+    </div>`;
+  };
+  let html='';
+  if(late.length){
+    html+=`<div class="late-card">
+      <div style="font-size:16px;font-weight:900;color:#be123c">⏰ متأخرين في السداد (${late.length})</div>
+      <div style="font-size:12px;color:#9f1239;margin-top:2px">إجمالي المتأخر: ${fmt(lateTotal)} ج.م · مرّ ${LATE_PAY_DAYS} يوم أو أكتر على آخر دفعة. ابدأ بالأعلى.</div>
+      ${late.map(x=>row(x,true)).join('')}
+    </div>`;
+  }else{
+    html+=`<div class="card" style="padding:12px;margin-bottom:12px;border-color:#86efac;background:#f0fdf4"><div style="font-weight:800;color:#15803d">✅ مفيش عميل متأخر في السداد (أكتر من ${LATE_PAY_DAYS} يوم)</div></div>`;
+  }
+  html+=`<div class="card" style="padding:12px;margin-bottom:12px;cursor:pointer" onclick="switchTab('deliveries',document.querySelector('#main-tabs .tab:nth-child(4)'))">
+      <div style="font-weight:800">🚚 جاهز للتسليم: ${rd.total} حالة</div>
+      <div style="font-size:12px;color:${rd.over?'var(--red)':'var(--text3)'};margin-top:3px">${rd.over?'منها '+rd.over+' عدّت مهلة التسليم ('+LATE_SLA_HOURS+' ساعات)':'مفيش حالة متأخرة عن المهلة'}</div>
+    </div>`;
+  html+=`<div style="font-size:14px;font-weight:800;margin:6px 0 4px">💸 باقي العملاء عليهم مديونية (${other.length})</div>`;
+  html+=other.length?other.map(x=>row(x,false)).join(''):`<div class="empty"><div class="empty-icon">👍</div><p>مفيش مديونيات تانية</p></div>`;
+  html+=`<div style="font-size:11px;color:var(--text3);margin-top:12px">المديونية محسوبة بنفس منطق كارت حساب العميل (كل الفترات). تعريف "متأخر" = ${LATE_PAY_DAYS} يوم من آخر دفعة.</div>`;
+  c.innerHTML=html;
+  _updateLateBadge();
+}
+function _statementCardHtml(){
+  const sal=_user.salary>0?`<div class="comm-row"><span style="color:var(--text3)">المرتب الشهري الثابت</span><span style="font-weight:800">${fmt(_user.salary)} ج.م</span></div>`:'';
+  const st=_myStatement;
+  if(!st){
+    return `<div class="comm-card"><div style="font-size:14px;color:var(--text3);margin-bottom:8px">🏦 حسابي (مرتب / مصروف / سلفة)</div>${sal}
+      <div style="font-size:12px;color:var(--text3);margin-top:6px;line-height:1.7">كشف الحساب (المستحق والمصروف) لسه ما وصلش من السيستم الكبير${_stmtErr?' ('+esc(_stmtErr)+')':''}. بيتحدّث تلقائيًا لما الإدارة تفتح السيستم الكبير.</div></div>`;
+  }
+  const rem=+st.remaining||0;
+  const pays=Array.isArray(st.payments)?st.payments:Object.values(st.payments||{});
+  return `<div class="comm-card">
+    <div style="font-size:14px;color:var(--text3);margin-bottom:8px">🏦 حسابي (مرتب / مصروف / سلفة)</div>
+    ${sal}
+    <div class="comm-row"><span style="color:var(--text3)">رصيد سابق</span><span style="font-weight:700">${fmt(st.prev||0)} ج.م</span></div>
+    <div class="comm-row"><span style="color:var(--text3)">المستحق (عمولة + مرتب)</span><span style="font-weight:700">${fmt(st.earned||0)} ج.م</span></div>
+    <div class="comm-row"><span style="color:var(--text3)">اللي اتصرف لك</span><span style="font-weight:700">${fmt(st.paid||0)} ج.م</span></div>
+    <div class="comm-row" style="border-top:1px solid var(--border);padding-top:6px"><span style="font-weight:800">${rem<0?'مسحوب زيادة (سلفة عليك)':'المتبقي لك'}</span><span style="font-weight:900;color:${rem<0?'var(--red)':'var(--green)'}">${fmt(Math.abs(rem))} ج.م</span></div>
+    ${pays.length?`<div style="font-size:12px;font-weight:700;margin:10px 0 4px">آخر المصروفات</div>${pays.map(p=>`<div class="comm-row" style="font-size:12px"><span style="color:var(--text3)">${esc(p.date||'')} ${esc(String(p.notes||'').slice(0,60))}</span><span style="font-weight:700">${fmt(p.amount||0)}</span></div>`).join('')}`:''}
+    <div style="font-size:11px;color:var(--text3);margin-top:8px;line-height:1.6">آخر تحديث من السيستم: ${esc(st.asOf||'-')}. السلف مش مسجلة كنوع منفصل في السيستم: أي مبلغ اتصرف أكتر من المستحق بيظهر "مسحوب زيادة".</div>
+  </div>`;
+}
+function setCommMonth(k){_commMonth=k;renderCommission();}
+
+// ═══════════════════════════════════════
+// ADD PROSPECT TAB — عميل محتمل جديد (نفس شكل data/shared/prospects الحقيقي)
+// ═══════════════════════════════════════
+let _ncGeo=null;
+function renderAddClient(){
+  const c=document.getElementById('tab-content');
+  c.innerHTML=`
+    <div class="card" style="padding:16px">
+      <h3 style="font-size:16px;font-weight:900;color:var(--gold2);margin-bottom:16px">➕ زيارة جديدة</h3>
+      <div class="form-group"><label>اسم الدكتور *</label><input type="text" id="nc-doctor" placeholder="اسم الدكتور"></div>
+      <div class="form-group"><label>رقم الهاتف</label><input type="tel" id="nc-phone" placeholder="01xxxxxxxxx"></div>
+      <div class="form-group"><label>واتساب</label><input type="tel" id="nc-whatsapp" placeholder="01xxxxxxxxx"></div>
+      <div class="form-group"><label>المحافظة</label>
+        <select id="nc-gov" onchange="onNcGovChange()">
+          <option value="">-- اختر المحافظة --</option>
+          ${EGY_GOVS.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group"><label>المدينة / المنطقة</label>
+        <select id="nc-city"><option value="">-- اختر المحافظة أولاً --</option></select>
+      </div>
+      <div class="form-group"><label>العنوان بالتفصيل</label><input type="text" id="nc-address" placeholder="اسم الشارع / علامة مميزة"></div>
+      <div class="form-group">
+        <label>الموقع الجغرافي</label>
+        <button type="button" class="geo-btn" id="nc-geo-btn" onclick="captureNcGeo()">📍 تحديد موقعي الحالي</button>
+      </div>
+      <div class="form-group"><label>ملاحظات</label><textarea id="nc-notes" rows="3" placeholder="أي ملاحظات إضافية..."></textarea></div>
+      <button class="btn btn-gold btn-block" onclick="submitNewProspect()">💾 حفظ الزيارة</button>
+    </div>
+    ${_myProspects.length?`
+    <div style="font-size:14px;color:var(--text3);margin-top:14px;margin-bottom:8px">🏥 الأطباء المسجّلون لديك (${_myProspects.length}) — دوس "تسجيل متابعة" لتسجيل نتيجة الزيارة</div>
+    ${_myProspects.map(p=>`
+      <div class="card" style="padding:10px 14px">
+        <div style="font-size:15px;font-weight:700">${esc(p.doctor)}</div>
+        <div style="font-size:12px;color:var(--text3)">${esc(p.phone||'-')} ${p.city?'· '+esc(p.city):''} ${p.gov?'· '+esc(p.gov):''}</div>
+        <div style="font-size:12px;color:var(--gold2);margin-top:2px">${RESULT_LABELS[p.status]||(p.status==='new'?'🆕 جديد':esc(p.status||'-'))}</div>
+        <button class="btn btn-ghost btn-sm" style="margin-top:8px;width:100%" onclick="openVisitModal(${esc(p.id)})">🔄 تسجيل متابعة</button>
+      </div>`).join('')}`:''}`;
+  _ncGeo=null;
+}
+
+function onNcGovChange(){
+  const gov=document.getElementById('nc-gov').value;
+  const citySel=document.getElementById('nc-city');
+  const cities=EGY_CITIES[gov]||[];
+  citySel.innerHTML='<option value="">-- اختر المدينة --</option>'+cities.map(ct=>`<option value="${esc(ct)}">${esc(ct)}</option>`).join('');
+}
+
+function captureNcGeo(){
+  const btn=document.getElementById('nc-geo-btn');
+  if(!navigator.geolocation){toast('الجهاز لا يدعم تحديد الموقع','err');return;}
+  btn.textContent='⏳ جاري التحديد...';
+  navigator.geolocation.getCurrentPosition(pos=>{
+    _ncGeo={lat:pos.coords.latitude,lng:pos.coords.longitude};
+    btn.textContent='✅ تم تحديد الموقع';
+    btn.classList.add('geo-ok');
+    toast('✅ تم تحديد موقعك');
+  },err=>{
+    btn.textContent='📍 تحديد موقعي الحالي';
+    toast('تعذّر تحديد الموقع — تأكد من تفعيل صلاحية الموقع','err');
+  },{enableHighAccuracy:true,timeout:10000});
+}
+
+async function submitNewProspect(){
+  if(_submittingProspect)return; // FIX: منع دبل-تاب من تسجيل الزيارة مرتين
+  const doctor=document.getElementById('nc-doctor').value.trim();
+  if(!doctor){toast('اسم الدكتور مطلوب','err');return;}
+  _submittingProspect=true;
+  const btn=document.querySelector('button[onclick="submitNewProspect()"]');
+  if(btn){btn.disabled=true;btn.style.opacity='.6';}
+  try{
+    const id=Date.now();
+    const rec={
+      id,center:doctor,doctor,
+      phone:document.getElementById('nc-phone').value.trim(),
+      whatsapp:document.getElementById('nc-whatsapp').value.trim(),
+      gov:document.getElementById('nc-gov').value,
+      city:document.getElementById('nc-city').value,
+      address:document.getElementById('nc-address').value.trim(),
+      notes:document.getElementById('nc-notes').value.trim(),
+      geo:_ncGeo||null,
+      delegate:_user.name,
+      doctorsCount:1,units:0,doctors:[],
+      status:'new',createdAt:Date.now()
+    };
+    await fbUpdate('data/shared/prospects',{[id]:rec});
+    _myProspects=[rec,..._myProspects];
+
+    // تسجيل أول زيارة تلقائيًا مع إضافة العميل — عشان تظهر في تاب "متابعة زيارة" وفي التقرير اليومي
+    const visitId='nv'+id;
+    const visitRec={id:visitId,delegate:_user.name,prospectId:id,doctor,date:shiftToday(),result:'new',notes:rec.notes,createdAt:Date.now()};
+    await fbUpdate('data/shared/prospect_visits',{[visitId]:visitRec});
+    _myVisits=[visitRec,..._myVisits];
+
+    toast('✅ تم حفظ الزيارة');
+    renderAddClient();
+  }catch(e){console.error(e);toast('خطأ في الحفظ','err');}
+  finally{_submittingProspect=false;if(btn){btn.disabled=false;btn.style.opacity='1';}}
+}
+
+// ═══════════════════════════════════════
+// VISIT MODAL
+// ═══════════════════════════════════════
+// ═══════════════════════════════════════
+// VISIT MODAL — تسجيل زيارة لعميل محتمل
+// ═══════════════════════════════════════
+function openVisitModal(prospectId,presetResult){
+  const sel=document.getElementById('vm-prospect');
+  sel.innerHTML='<option value="">-- اختر --</option>'+
+    _myProspects.map(p=>`<option value="${esc(p.id)}">${esc(p.center)} — ${esc(p.doctor)}</option>`).join('');
+  sel.value=prospectId||'';
+  document.getElementById('vm-notes').value='';
+  document.getElementById('vm-result').value=presetResult||'';
+  document.getElementById('vm-date').value=shiftToday();
+  onVisitProspectChange();
+  onVisitResultChange();
+  document.getElementById('visit-modal').classList.remove('hidden');
+}
+function onVisitProspectChange(){
+  const pid=document.getElementById('vm-prospect').value;
+  const drSel=document.getElementById('vm-doctor');
+  const p=_myProspects.find(x=>String(x.id)===String(pid));
+  if(!p){drSel.innerHTML='<option value="">-- اختر الدكتور --</option>';return;}
+  const options=[{name:p.doctor},...(p.doctors||[])].filter(d=>d.name);
+  drSel.innerHTML='<option value="">-- اختر الدكتور --</option>'+options.map(d=>`<option value="${esc(d.name)}">${esc(d.name)}</option>`).join('');
+  onVisitResultChange(); // العميل ممكن يتغيّر، فلازم نعيد حساب البيانات الناقصة
+}
+// الحقول الأساسية المطلوبة قبل ما "تم التعاقد" يبقى قابل للحفظ (شرط تفعيل كل البيانات الأساسية)
+const PROSPECT_REQUIRED_FIELDS=[['phone','رقم الهاتف'],['whatsapp','واتساب'],['gov','المحافظة'],['city','المدينة'],['address','العنوان']];
+function _prospectMissingFields(p){
+  if(!p)return PROSPECT_REQUIRED_FIELDS.map(f=>f[1]);
+  return PROSPECT_REQUIRED_FIELDS.filter(([key])=>!String(p[key]||'').trim()).map(f=>f[1]);
+}
+// تظهر صندوق استكمال البيانات بس لما النتيجة "تم التعاقد" وفيه حقول أساسية ناقصة فعلاً
+function onVisitResultChange(){
+  const result=document.getElementById('vm-result').value;
+  const box=document.getElementById('vm-activate-box');
+  const pid=document.getElementById('vm-prospect').value;
+  const p=_myProspects.find(x=>String(x.id)===String(pid));
+  const missing=_prospectMissingFields(p);
+  if(result==='contracted'&&missing.length){
+    box.classList.remove('hidden');
+    document.getElementById('vm-act-phone').value=p?.phone||'';
+    document.getElementById('vm-act-whatsapp').value=p?.whatsapp||'';
+    document.getElementById('vm-act-gov').value=p?.gov||'';
+    onVmActGovChange();
+    document.getElementById('vm-act-city').value=p?.city||'';
+    document.getElementById('vm-act-address').value=p?.address||'';
+  }else{
+    box.classList.add('hidden');
+  }
+}
+function onVmActGovChange(){
+  const gov=document.getElementById('vm-act-gov').value;
+  const citySel=document.getElementById('vm-act-city');
+  const cities=EGY_CITIES[gov]||[];
+  citySel.innerHTML='<option value="">-- اختر المدينة --</option>'+cities.map(ct=>`<option value="${esc(ct)}">${esc(ct)}</option>`).join('');
+}
+function closeVisitModal(){document.getElementById('visit-modal').classList.add('hidden');_submittingVisit=false;}
+
+async function saveVisit(){
+  if(_submittingVisit)return; // FIX: منع دبل-تاب من تسجيل الزيارة مرتين
+  const prospectId=+document.getElementById('vm-prospect').value;
+  const doctor=document.getElementById('vm-doctor').value;
+  const result=document.getElementById('vm-result').value;
+  const notes=document.getElementById('vm-notes').value.trim();
+  const date=document.getElementById('vm-date').value||shiftToday();
+  if(!prospectId||!doctor||!result){toast('العميل والدكتور والنتيجة مطلوبين','err');return;}
+  _submittingVisit=true;
+  const btn=document.querySelector('#visit-modal button[onclick="saveVisit()"]');
+  if(btn){btn.disabled=true;btn.style.opacity='.6';}
+  const idx=_myProspects.findIndex(p=>p.id===prospectId);
+  let prospectDraft=idx>=0?{..._myProspects[idx]}:null;
+
+  // FEAT #ACTIVATE-ON-CONTRACT: "تم التعاقد" لازم كل البيانات الأساسية تكون متملية —
+  // منع الحفظ لحد ما المندوب يراجع/يستكمل كل الحقول المطلوبة هنا في نفس النافذة
+  if(result==='contracted'&&prospectDraft){
+    prospectDraft.phone=document.getElementById('vm-act-phone').value.trim()||prospectDraft.phone||'';
+    prospectDraft.whatsapp=document.getElementById('vm-act-whatsapp').value.trim()||prospectDraft.whatsapp||'';
+    prospectDraft.gov=document.getElementById('vm-act-gov').value||prospectDraft.gov||'';
+    prospectDraft.city=document.getElementById('vm-act-city').value||prospectDraft.city||'';
+    prospectDraft.address=document.getElementById('vm-act-address').value.trim()||prospectDraft.address||'';
+    const missing=_prospectMissingFields(prospectDraft);
+    if(missing.length){
+      toast('استكمل البيانات الأساسية الأول: '+missing.join('، '),'err');
+      document.getElementById('vm-activate-box').classList.remove('hidden');
+      _submittingVisit=false;
+      if(btn){btn.disabled=false;btn.style.opacity='1';}
+      return;
+    }
+  }
+  try{
+    const id=Date.now();
+    const rec={id,delegate:_user.name,prospectId,doctor,date,result,notes,createdAt:Date.now()};
+    await fbUpdate('data/shared/prospect_visits',{[id]:rec});
+    // تحديث حالة العميل المحتمل بنتيجة الزيارة (+ البيانات المستكملة لو "تم التعاقد")
+    if(idx>=0){
+      _myProspects[idx]={...prospectDraft,status:result};
+      await fbUpdate('data/shared/prospects',{[prospectId]:_myProspects[idx]});
+    }
+    _myVisits=[rec,..._myVisits];
+
+    // تفعيل العميل فورًا للسيستم الكبير — مرة واحدة بس لكل عميل محتمل (أول تعاقد)،
+    // وبعد التأكد إن كل البيانات الأساسية مكتملة فعلاً (الشرط اتفحص فوق). كتابة مباشرة
+    // على data/shared/clients من غير أي بلاغ محتاج مراجعة موظف.
+    if(result==='contracted'&&idx>=0&&!_myProspects[idx].activatedClientId){
+      try{
+        const newClient=await activateClientFromContract(_myProspects[idx]);
+        _myProspects[idx].activatedClientId=newClient.id;
+        await fbUpdate('data/shared/prospects',{[prospectId]:_myProspects[idx]});
+      }catch(e){/* فشل إنشاء العميل ما يمنعش حفظ الزيارة نفسها */}
+    }
+
+    closeVisitModal();
+    toast(result==='contracted'?'✅ تم حفظ الزيارة وتفعيل العميل تلقائيًا':'✅ تم حفظ الزيارة');
+    loadTab(_curTab);
+  }catch(e){console.error(e);toast('خطأ في الحفظ','err');}
+  finally{_submittingVisit=false;if(btn){btn.disabled=false;btn.style.opacity='1';}}
+}
+
+// ═══════════════════════════════════════
+// AUTO LOGIN
+// ═══════════════════════════════════════
+// ═══════════════════════════════════════
+// AUTO LOGIN (لو فيه جلسة محفوظة على نفس الجهاز فقط)
+// ═══════════════════════════════════════
+window.addEventListener('load',async ()=>{
+  const saved=localStorage.getItem('dp_user');
+  if(saved){
+    try{_user=JSON.parse(saved);await waitForFirebase();showApp();return;}
+    catch(e){localStorage.removeItem('dp_user');}
+  }
+  // مفيش جلسة محفوظة — يفضل شاشة تسجيل الدخول ظاهرة وينتظر إدخال بيانات حقيقية
+});
+</script>
+<script>
+/* STAGE 5: قايمة عائمة — واجهة فقط. بتنادي نفس switchTab وبتستخدم نفس عناصر .tab المخفية، ومفيش منطق اتغيّر. */
+(function(){
+  var I={
+    collect:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>',
+    clients:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14c2.4 0 4 1.8 4 4.5"/></svg>',
+    cases:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>',
+    deliveries:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h12v10H2zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>',
+    visits:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14-4M4 4v4h4M4 13a8 8 0 0 0 14 4M20 20v-4h-4"/></svg>',
+    commission:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg>',
+    addclient:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>'
+  };
+  var L=[['collect','التحصيل والتنبيهات'],['clients','عملائي'],['cases','الحالات'],['deliveries','التسليمات'],['visits','متابعة زيارة'],['commission','عمولتي'],['addclient','زيارة جديدة']];
+  function init(){
+    if(document.getElementById('nav-fab'))return;
+    var fab=document.createElement('button');fab.id='nav-fab';fab.className='nav-fab';fab.setAttribute('aria-label','القائمة');
+    fab.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+    var ov=document.createElement('div');ov.id='nav-ov';ov.className='nav-ov';
+    var m=document.createElement('div');m.id='nav-menu';m.className='nav-menu';
+    m.innerHTML=L.map(function(x){return '<div class="nav-item" data-k="'+x[0]+'">'+I[x[0]]+'<span>'+x[1]+'</span></div>';}).join('');
+    document.body.appendChild(ov);document.body.appendChild(m);document.body.appendChild(fab);
+    function mark(){m.querySelectorAll('.nav-item').forEach(function(e){e.classList.toggle('on',e.dataset.k===_curTab);});}
+    function closeM(){ov.classList.remove('open');m.classList.remove('open');}
+    function openM(){mark();ov.classList.add('open');m.classList.add('open');}
+    fab.onclick=function(){m.classList.contains('open')?closeM():openM();};
+    ov.onclick=closeM;
+    document.addEventListener('keydown',function(e){if(e.key==='Escape')closeM();});
+    m.querySelectorAll('.nav-item').forEach(function(e){e.onclick=function(){
+      var k=e.dataset.k;var t=Array.prototype.find.call(document.querySelectorAll('#main-tabs .tab'),function(x){return (x.getAttribute('onclick')||'').indexOf("'"+k+"'")>-1;});
+      closeM();if(t)switchTab(k,t);
+    };});
+    // الزر يظهر بعد تسجيل الدخول بس (لما شاشة الدخول تتخفي)
+    var ls=document.getElementById('login-screen');
+    function sync(){fab.classList.toggle('show',!ls||ls.classList.contains('hidden'));}
+    if(ls)new MutationObserver(sync).observe(ls,{attributes:true,attributeFilter:['class']});
+    sync();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+</script>
+</body>
+</html>
