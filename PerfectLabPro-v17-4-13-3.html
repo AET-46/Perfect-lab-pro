@@ -2045,6 +2045,11 @@ body.theme-glass .ph h2{color:var(--blue2)}
       <div class="tbl-wrap"><table><thead><tr><th>المورد</th><th>الهاتف</th><th>إجمالي المشتريات</th><th>المدفوع</th><th>المديونية</th><th>آخر عملية</th><th>الإجراء</th></tr></thead><tbody id="supdebt-tb"></tbody></table></div>
       <div id="supdebt-empty" class="empty" style="display:none"><div class="ei">✅</div><p>لا توجد مديونيات</p></div>
     </div>
+    <div class="card" id="supdebt-credit-card" style="display:none">
+      <div class="card-head"><h3>💚 موردون دفعنا لهم زيادة</h3></div>
+      <div class="tbl-wrap"><table><thead><tr><th>المورد</th><th>الهاتف</th><th>إجمالي المشتريات</th><th>المدفوع</th><th>دفعنا زيادة</th><th>آخر عملية</th><th>الإجراء</th></tr></thead><tbody id="supdebt-credit-tb"></tbody></table></div>
+      <div style="font-size:11px;color:var(--text3);padding:8px 12px">دي موردين اتدفع لهم أكتر من قيمة فواتيرهم المسجلة، أو فواتيرهم مش متسجلة في النظام. راجع فواتيرهم قبل ما تعتبر الحساب مقفول.</div>
+    </div>
   </div>
 
   <!-- ===================== BATCHES (FIFO) ===================== -->
@@ -2071,6 +2076,10 @@ body.theme-glass .ph h2{color:var(--blue2)}
 
     <!-- بطاقة بدء الجرد الجديد -->
     <div id="inv-count-form" style="display:none">
+      <div id="irc-draft-note" style="display:none;margin-bottom:12px;padding:10px 12px;background:rgba(20,184,166,.1);border:1px solid rgba(20,184,166,.35);border-radius:10px;font-size:12px;color:var(--teal);line-height:1.8">
+        <span id="irc-draft-txt"></span>
+        <button class="btn btn-ghost btn-sm" style="margin-right:8px" onclick="_ircDraftClear(true)">🗑️ مسح المسودة وابدأ من الأول</button>
+      </div>
       <div class="card" style="padding:16px;margin-bottom:14px">
         <div class="sec-title">📅 بيانات الجرد</div>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;align-items:end;margin-top:10px">
@@ -4301,6 +4310,22 @@ body.theme-glass .ph h2{color:var(--blue2)}
   </div>
 </div>
 
+<!-- ADD TO SALARY (accrue) -->
+<div class="overlay" id="ov-accrue">
+  <div class="modal modal-sm">
+    <div class="mh"><h3>📥 تحويل للراتب</h3><div class="mc-btn" onclick="closeOv('ov-accrue')">✕</div></div>
+    <div class="mb">
+      <div class="ibox" id="ac-info"></div>
+      <div class="fgrid" style="grid-template-columns:1fr 1fr;margin-top:10px">
+        <div class="fg"><label>المبلغ اللي يتضاف</label><input id="ac-amt" type="number" min="0" step="0.01"></div>
+        <div class="fg"><label>الشهر</label><input id="ac-ym" type="month"></div>
+      </div>
+      <div style="font-size:11px;color:var(--text3);margin-top:8px">التحويل بيسجل صافي مستحقاته (عمولة + راتب ثابت − مصروف) على راتب الشهر من غير أي صرف من الخزنة. بيظهر بعدها في تقرير الرواتب تحت "محوّل لرواتب الشهر" والصرف بيتم من هناك أو من 💸.</div>
+    </div>
+    <div class="mf"><button class="btn btn-gold" onclick="saveAccrue()">📥 تحويل</button><button class="btn btn-ghost" onclick="closeOv('ov-accrue')">إلغاء</button></div>
+  </div>
+</div>
+
 <!-- SALARY PAY -->
 <div class="overlay" id="ov-salpay">
   <div class="modal modal-sm">
@@ -4334,18 +4359,31 @@ body.theme-glass .ph h2{color:var(--blue2)}
 </div>
 
 <!-- SALARY OLD REMAINDERS REVIEW -->
+<style>@media(max-width:560px){#srv-body .srv-opt{display:none}}</style>
 <div class="overlay" id="ov-salreview">
   <div class="modal modal-lg">
     <div class="mh"><h3>🔍 مراجعة المتبقيات القديمة للرواتب</h3><div class="mc-btn" onclick="closeSalaryReview()">✕</div></div>
     <div class="mb">
-      <div class="ibox" style="margin-bottom:10px;font-size:12px;line-height:1.8">الرواتب بقت تراكمية: الباقي من أي شهر بيفضل ظاهر ويتنقل للشهر اللي بعده. دي الشهور القديمة اللي طلع عليها باقي بعد إعادة حساب الصافي (راتب + بونص + مكافآت − غياب − سلف − مصروف). لو الباقي مش حقيقي (اتصرف برا السيستم أو تعديل على الحضور بعد الصرف) اضغط <b>تسوية</b> يتصفّر من غير صرف ويتسجل في سجل النشاط. الحساب بيبدأ من أول شهر ليه صرف مسجّل (أو تاريخ التعيين لو أحدث)، والفروق أقل من جنيه بتتجاهل.</div>
+      <div class="ibox" style="margin-bottom:10px;font-size:12px;line-height:1.8">الرواتب بقت تراكمية: الباقي من أي شهر بيفضل ظاهر ويتنقل للشهر اللي بعده. دي الشهور القديمة اللي طلع عليها باقي بعد إعادة حساب الصافي (راتب + بونص + مكافآت − غياب − سلف − مصروف). لو الباقي مش حقيقي (اتصرف برا السيستم أو تعديل على الحضور بعد الصرف) اضغط <b>تسوية</b> يتصفّر من غير صرف ويتسجل في سجل النشاط. ولو الشهر متصرف فيه <b>زيادة</b> عن المستحق، التسوية بتصفّر الزيادة كمان من غير ما فلوس ترجع. الحساب بيبدأ من أول شهر ليه صرف مسجّل (أو تاريخ التعيين لو أحدث)، والفروق أقل من جنيه بتتجاهل.</div>
       <div id="srv-body"></div>
     </div>
     <div class="mf"><button class="btn btn-ghost" onclick="closeSalaryReview()">إغلاق</button></div>
   </div>
 </div>
 
-<!-- DELIVERY ADMIN ACTION -->
+<!-- EMP CUMULATIVE SETTLEMENT -->
+<div class="overlay" id="ov-empsettle">
+  <div class="modal modal-lg">
+    <div class="mh"><h3>⚖️ تسوية مستحقات الموظف</h3><div class="mc-btn" onclick="closeOv('ov-empsettle')">✕</div></div>
+    <div class="mb">
+      <div id="es-body"></div>
+      <div style="font-size:11px;color:var(--text3);margin-top:10px;line-height:1.8">التسوية بتصفّر الشهر من غير أي فلوس تتصرف أو ترجع، وبتتسجل في سجل النشاط. الشهور اللي اتصرف فيها زيادة بتظهر بالأخضر وبرضه ينفع تتسوّى.</div>
+    </div>
+    <div class="mf"><button class="btn btn-purple" id="es-all" onclick="settleAllEmpMonths()">تسوية كل الباقي</button><button class="btn btn-ghost" onclick="closeOv('ov-empsettle')">إغلاق</button></div>
+  </div>
+</div>
+
+<!-- DELIVERY ACTION -->
 <div class="overlay" id="ov-ddact">
   <div class="modal modal-sm">
     <div class="mh"><h3 id="dda-title">إجراء</h3><div class="mc-btn" onclick="closeOv('ov-ddact')">✕</div></div>
@@ -7245,7 +7283,13 @@ function goPage(pg, fromHistory){
     notifications:()=>{renderNotificationsPage();loadNsSettings();},notes:renderNotes,
     suppliers:renderSuppliers,purchases:()=>{renderPurchases();renderPurStats()},supdebts:renderSupDebts,
     batches:renderBatches,
-    'inventory-report':()=>{document.getElementById('inv-count-form').style.display='none';document.getElementById('inv-history-card').style.display='';renderInventoryHistory();},
+    'inventory-report':()=>{
+      renderInventoryHistory();
+      // FIX #IRC-AUTOSAVE: لو فيه مسودة جرد ناقصة، الفورم يفتح بالأرقام بدل ما يتقفل
+      const _d=_ircDraftRead();
+      if(_d&&Object.keys(_d.entries||{}).length){openNewInventoryCount();}
+      else{document.getElementById('inv-count-form').style.display='none';document.getElementById('inv-history-card').style.display='';}
+    },
     'dept-withdrawal':renderDeptWithdrawals,'dept-inventory':renderDeptInventory,'fixed-assets':renderFixedAssets,'spare-parts':renderSpareParts,
     'production-report':()=>{const now=new Date();const yr=now.getFullYear();const mo=String(now.getMonth()+1).padStart(2,'0');const lastDay=new Date(yr,now.getMonth()+1,0).getDate();const f=document.getElementById('pr-from');const t=document.getElementById('pr-to');if(f&&!f.value)f.value=yr+'-'+mo+'-01';if(t&&!t.value)t.value=yr+'-'+mo+'-'+String(lastDay).padStart(2,'0');renderProductionReport();},profitability:()=>{
       // تهيئة الفترة للشهر الحالي إن كانت فارغة
@@ -14099,6 +14143,28 @@ function migrateTreasuryClientId(){
 }
 // ===== سجل التحديثات (يتضاف له سطر مع كل تعديل) =====
 const CHANGELOG=[
+  {date:'2026-12-06',ver:'التسوية التراكمية + تحويل للراتب + أرصدة الموردين',title:'التسوية بقت تراكمية، والتحويل للراتب رجع، ورصيد المورد الافتتاحي من غير تاريخ مبقاش يصفّر المورد',
+   items:[
+    'الرواتب: زرار "تسوية" مبقاش يقول "مفيش باقي على الشهر ده" — بقى بيفتح شاشة بتعرض كل شهور الموظف اللي عليها حركة مع إجمالي الباقي وإجمالي المدفوع زيادة، وفيه زرار "تسوية كل الباقي" يصفّرهم مرة واحدة.',
+    'الفنيين والمناديب: زرار "📥 تحويل للراتب" بيسجل صافي مستحقاته (عمولة + راتب ثابت − مصروف) على راتب الشهر من غير ما يقبض، وبيظهر في تقرير الرواتب تحت "محوّل لرواتب الشهر" ويتصرف من هناك. زرار 💸 فضل زي ما هو للصرف النقدي.',
+    'الموردين: مورد عنده رصيد افتتاحي من غير تاريخ كان بيتحسب كأنه مش موجود والدفعات القديمة بتتخصم منه فيطلع صفر — بقى الرصيد الافتتاحي من غير تاريخ بيتعامل كرصيد لحد النهاردة. والرصيد الافتتاحي وتاريخه بقوا ظاهرين تحت اسم المورد في قائمة الموردين.'
+   ]},
+  {date:'2026-12-06',ver:'حفظ تلقائي للجرد',title:'الجرد بيتحفظ أول بأول — مفيش شغل بيضيع لو الصفحة عملت reload',
+   items:[
+    'الجرد: كل خانة بتكتب فيها "المعدود الفعلي" بتتحفظ تلقائي في المتصفح لحظة الكتابة، وأي تعديل بيحفظ آخر قيمة. فيه كمان حفظ كل 20 ثانية وحفظ قبل ما الصفحة تتقفل أو تتخبى (قفل الشاشة أو فتح تطبيق تاني).',
+    'لو الصفحة عملت reload أو النور قطع، ترجع لصفحة جرد المخزن هتلاقي الفورم فتح لوحده والأرقام اللي عدّدتها رجعت زي ما هي، مع سطر فوق بيقول آخر حفظ كان الساعة كام.',
+    'زرار "🗑️ مسح المسودة وابدأ من الأول" لو عايز يبدأ جرد جديد نضيف. والمسودة بتتمسح لوحدها بعد الحفظ.',
+    'زرار "إلغاء" بقى يقفل الشاشة بس من غير ما يضيّع الأرقام — المسودة بتفضل وترجع من "+ جرد جديد".'
+   ]},
+  {date:'2026-12-05',ver:'إصلاحات الموردين والرواتب',title:'الرصيد الافتتاحي بتاريخه + "دفعنا زيادة" + "مدفوع زيادة" + إضافة على الراتب',
+   items:[
+    'الموردين: الرصيد الافتتاحي بقى بيتحسب بتاريخه — أي فاتورة أو دفعة قبل تاريخ الرصيد الافتتاحي مبتتحسبش تاني (كانت بتتحسب مرتين، فالمورد كان بيطلع صفر وهو له فلوس). ناجح بقى 19,015 ومحمد عبدالرحيم 27,735.',
+    'الموردين: موردين دفعناهم أكتر من فواتيرهم بقوا بيظهروا في قسم "موردون دفعنا لهم زيادة" بدل ما يختفوا من الكشف.',
+    'الرواتب: الشهور اللي اتصرف فيها أكتر من المستحق بقت بتظهر "مدفوع زيادة" بالأخضر بدل ما تبان "باقي" وزرار التسوية يرفضها.',
+    'المناديب والفنيين: زرار الصرف 💸 بيختفي لما المتبقي صفر (بيظهر "مسدد")، وضفنا زرار ➕ إضافة على الراتب اللي بيسجل استحقاق الشهر (راتب + عمولة − مصروف) من غير صرف من الخزنة.',
+    'الرواتب: "تسوية" بقت تشتغل على الشهور اللي اتصرف فيها زيادة كمان (مش بس اللي عليها باقي) — بتصفّر الزيادة من غير ما فلوس ترجع، وبتتسجل في سجل النشاط. ونافذة "مراجعة المتبقيات القديمة" بقت تعرض شهور الزيادة بـ "(دفع زيادة)" والزرار بيبان على الموبايل.',
+    'الموردين: كارت المورد المطبوع (اللي بيتبعت واتساب) بقى بياخد أرقامه من نفس حساب المورد زي القائمة وكشف المديونيات — قبل كده كان بيحسب لوحده من مدفوعات الفواتير وبيتجاهل الرصيد الافتتاحي والدفعات، فكان ممكن يطلع رقم مختلف. وبقى فيه سطر الرصيد الافتتاحي وتاريخه، والمتبقي بيظهر "دفعنا زيادة" لو دفعنا أكتر.'
+   ]},
   {date:'2026-12-02',ver:'مراجعة المناديب والفنيين والموردين',title:'عمولة التسوية + تصليح حسابات الموردين + تعديل الأسماء + التسوية العكسية',
    items:[
     'المناديب: التسوية ملهاش عمولة — الفاتورة المسوّاة كاملة عمولتها صفر، والجزئية عمولتها على الباقي (كل التقارير والرصيد).',
@@ -14249,6 +14315,7 @@ const HOWTOS={
   ]},
   suppliers:{title:'إزاي حساب الموردين شغال؟',points:[
     'المديونية = رصيد افتتاحي + الفواتير − كل المدفوعات للمورد − بيع الخامات له. نفس المعادلة في القائمة والكارت.',
+    'الرصيد الافتتاحي بيتحسب <b>بتاريخه</b>: أي فاتورة أو دفعة قبل تاريخ الرصيد الافتتاحي مبتتحسبش تاني لأنها داخلة في الرصيد نفسه. لو المورد اتدفع له أكتر من فواتيره بيظهر في قسم <b>"موردون دفعنا لهم زيادة"</b> بدل ما يختفي.',
     'دفعة أكبر من الفواتير (زي سداد الرصيد الافتتاحي) بتتحسب كاملة، والدفع بيتم من الخزنة (مدفوعات). مقبوضات من المورد بتتحسب استرداد وبتزوّد المديونية.',
     'تسوية عكسية على دفعة مورد بتتعكس على حسابه كمان. لو دفعنا زيادة، الرصيد الدائن بيتنقل للفترة اللي بعدها ومبيتقصّش.'
   ]},
@@ -16650,6 +16717,47 @@ function _openPersonPay(name){
   document.getElementById('tp-notes').value='';
   openOv('ov-techpay');
 }
+// ===== إضافة على الراتب (استحقاق بدون صرف) =====
+// بتسجل إن استحقاق الشهر اتضاف على الراتب — مفيش حركة خزنة ومفيش تغيير في الأرقام
+// (الرصيد أصلاً محسوب تلقائي)، المطلوب إن الصف يبان "مضاف ولسه ما اتصرفش".
+function _accruals(){return DB.get('salary_accruals')||[];}
+function _accrualFor(kind,name,ym){return _accruals().find(a=>a.kind===kind&&a.name===name&&a.ym===ym)||null;}
+function openPayAccrue(kind,name){
+  window._acKind=kind;window._acName=name;
+  // FIX #SAL-MOVE-KIND: الرصيد كان بيتجاب من _tpKind (آخر شاشة صرف اتفتحت) مش من نوع الشخص نفسه
+  const b=(kind==='dg')?_dgBalanceNow(name):_techBalanceNow(name);
+  const c=cur(),ym=today().slice(0,7);
+  const dg=(DB.get('delegates')||[]).find(x=>x.name===name)||{};
+  const fixed=kind==='dg'?_dgSalaryForMonth(dg,ym):0;
+  const ex=_accrualFor(kind,name,ym);
+  const _comm=Math.max(0,(+b.earned||0)-(kind==='dg'?fixed:0));
+  document.getElementById('ac-info').innerHTML=`<div class="irow"><label>${kind==='dg'?'المندوب':'الفني'}</label><span><strong>${esc(name)}</strong></span></div>`
+    +`<div class="irow"><label>${kind==='dg'?'عمولة الشغل':'شغل الحالات'}</label><span>${fmt(_comm)} ${c}</span></div>`
+    +(kind==='dg'?`<div class="irow"><label>الراتب الثابت (${esc(ym)})</label><span>${fmt(fixed)} ${c}</span></div>`:'')
+    +`<div class="irow"><label>الإجمالي المستحق</label><span><strong style="color:var(--gold2)">${fmt((+b.earned||0)+(+b.prev||0))} ${c}</strong></span></div>`
+    +`<div class="irow"><label>المصروف له</label><span style="color:var(--purple)">${fmt(b.paid)} ${c}</span></div>`
+    +`<div class="irow"><label>الصافي المطلوب تحويله</label><span><strong style="color:var(--green)">${fmt(Math.max(0,b.remaining))} ${c}</strong></span></div>`
+    +(ex?`<div class="irow"><label>اتحول قبل كده (${esc(ex.ym)})</label><span style="color:var(--green)">${fmt(ex.amount)} ${c}</span></div>`:'');
+  document.getElementById('ac-amt').value=(b.remaining>0.005?Math.round(b.remaining*100)/100:'');
+  document.getElementById('ac-ym').value=ym;
+  openOv('ov-accrue');
+}
+function saveAccrue(){
+  const kind=window._acKind,name=window._acName;
+  if(!kind||!name)return;
+  const amt=+document.getElementById('ac-amt').value||0;
+  const ym=document.getElementById('ac-ym').value||today().slice(0,7);
+  if(amt<=0){toast('اكتب مبلغ صحيح','err');return;}
+  const list=_accruals().slice();
+  const i=list.findIndex(a=>a.kind===kind&&a.name===name&&a.ym===ym);
+  const rec={id:(i>=0?list[i].id:'sa_'+Date.now()+'_'+Math.random().toString(36).slice(2,6)),kind,name,ym,amount:amt,at:Date.now(),by:(window._currentUser&&window._currentUser.name)||''};
+  if(i>=0)list[i]=rec;else list.push(rec);
+  DB.set('salary_accruals',list);
+  logActivity('salary.accrue',{client:name,note:'تحويل للراتب '+ym+' بمبلغ '+fmt(amt)+' '+cur()+' (بدون صرف)'});
+  closeOv('ov-accrue');
+  try{if(document.getElementById('sal-out'))renderSalaryReport();}catch(e){}
+  toast('✅ اتحوّل '+fmt(amt)+' '+cur()+' على راتب '+name+' — بيتصرف من تقرير الرواتب');
+}
 function saveTechPay(){
   const name=_tpName;
   const amt=+document.getElementById('tp-amt').value||0;
@@ -16683,10 +16791,12 @@ function _techSalaryRowHTML(r,c){
       <td style="color:var(--text3)">—</td>
       <td colspan="7" style="font-size:12px;line-height:1.8">
         ${b.startYm?`<span style="color:var(--text3)">رصيد سابق (من ${esc(b.startYm)}):</span> <strong>${fmt(b.prev)} ${c}</strong> + `:''}<span style="color:var(--text3)">شغل الفترة:</span> <strong style="color:var(--green)">${fmt(b.earned)} ${c}</strong> − <span style="color:var(--text3)">مصروف:</span> <strong style="color:var(--purple)">${fmt(b.paid)} ${c}</strong>
+        ${(()=>{const a=_accrualFor('tech',r.name,today().slice(0,7));return a?`<br><span style="font-size:11px;color:var(--green)">➕ اتضاف على راتب ${esc(a.ym)}: <strong>${fmt(a.amount)} ${c}</strong> — لسه ما اتصرفش</span>`:'';})()}
       </td>
       <td style="color:${b.remaining>0.005?'var(--gold2)':'var(--green)'};font-weight:800;font-size:15px">${b.remaining<-0.005?'مدفوع زيادة ':''}${fmt(Math.abs(b.remaining))} ${c}</td>
       <td style="white-space:nowrap">
-        <button class="btn btn-green btn-sm" onclick="openTechPay('${esc(r.name)}')" title="صرف للفني">💸</button>
+        ${b.remaining>0.005?`<button class="btn btn-gold btn-sm" onclick="openPayAccrue('tech','${esc(r.name)}')" title="تحويل للراتب — بيسجل صافي مستحقاته من غير صرف">📥</button>
+        <button class="btn btn-green btn-sm" onclick="openTechPay('${esc(r.name)}')" title="صرف للفني">💸</button>`:`<span class="badge bg-green" title="مفيش مستحقات عليه">✅ مسدد</span>`}
         <button class="btn btn-ghost btn-sm" onclick="sendTechStatementWA('${esc(r.name)}')" title="كشف حساب واتساب">📲</button>
         <button class="btn btn-ghost btn-sm" onclick="openPeriods('tech','${r.id||''}')" title="فترات العمل">📅</button>
       </td>
@@ -17037,7 +17147,9 @@ function getSupDebt(supId){
   // (زي سداد الرصيد الافتتاحي) كانت بتتجاهل ومديونية المورد بتطلع أكبر من الحقيقي.
   const a=_supAccount(supId,'','');
   const tp=(DB.get('purchases')||[]).filter(p=>p.supId===supId).reduce((s,p)=>s+Number(p.total||0),0);
-  return{total:tp,paid:a.paid+a.legacyPaid,matSales:a.matSales,debt:Math.max(0,a.total),openingBal:a.ob};
+  // المدفوع المعروض = كل الدفعات المسجلة للمورد (مش دفعات الفترة بس) + المدفوع القديم على الفواتير
+  const allPaid=(DB.get('sup_payments')||[]).filter(p=>p.supId===supId).reduce((s,p)=>s+Number(p.amount||0),0);
+  return{total:tp,paid:allPaid+a.legacyPaid,matSales:a.matSales,debt:Math.max(0,a.total),credit:Math.max(0,-a.total),openingBal:a.ob,obDate:a.obDate||''};
 }
 function updateErpBadges(){
   const purs=DB.get('purchases')||[];
@@ -17069,7 +17181,7 @@ function renderSuppliers(){
     const d=getSupDebt(s.id);
     return`<tr data-id="${s.id}" onclick="this.classList.toggle('selected');const cb=this.querySelector('input[type=checkbox]');if(cb)cb.checked=this.classList.contains('selected')">
       <td><input type="checkbox"></td>
-      <td><strong>${esc(s.name)}</strong></td><td>${esc(s.phone||'—')}</td><td style="font-size:11px;color:var(--text2)">${esc(s.materials||'—')}</td>
+      <td><strong>${esc(s.name)}</strong>${(d.openingBal&&d.obDate)?`<br><small style="color:var(--text3)">افتتاحي ${fmt(d.openingBal)} من ${esc(d.obDate)}</small>`:''}</td><td>${esc(s.phone||'—')}</td><td style="font-size:11px;color:var(--text2)">${esc(s.materials||'—')}</td>
       <td>${fmt(d.total)} ج.م</td><td>${fmt(d.paid)} ج.م</td>
       <td style="color:${d.debt>0?'var(--red)':'var(--green)'};font-weight:700">${fmt(Math.max(0,d.debt))} ج.م</td>
       <td>${d.debt>0?'<span class="badge bg-red">مديونية</span>':'<span class="badge bg-green">سليم</span>'}</td>
@@ -17144,7 +17256,7 @@ function sendSupWA(id){
   const d=getSupDebt(id);
   const lab=DB.get('labinfo')||{};
   const c2=cur();
-  const msg=`🏢 *${lab.name||'Perfect Lab Pro'}*\n━━━━━━━━━━━━━━━\n📋 *كشف حساب — ${s.name}*\n📅 ${today()}\n\n💰 إجمالي المشتريات: ${fmt(d.total)} ${c2}\n✅ المدفوع: ${fmt(d.paid)} ${c2}${d.matSales>0?`\n🔄 خامات مباعة له: ${fmt(d.matSales)} ${c2}`:''}\n${d.debt>0?`⚠️ المتبقي: ${fmt(d.debt)} ${c2}`:'✅ الحساب مسدد'}\n\nشكراً لتعاملكم معنا 🙏`;
+  const msg=`🏢 *${lab.name||'Perfect Lab Pro'}*\n━━━━━━━━━━━━━━━\n📋 *كشف حساب — ${s.name}*\n📅 ${today()}\n\n💰 إجمالي المشتريات: ${fmt(d.total)} ${c2}${d.openingBal?`\n📌 رصيد افتتاحي: ${fmt(d.openingBal)} ${c2}${d.obDate?` (من ${d.obDate})`:''}`:''}\n✅ المدفوع: ${fmt(d.paid)} ${c2}${d.matSales>0?`\n🔄 خامات مباعة له: ${fmt(d.matSales)} ${c2}`:''}\n${d.debt>0?`⚠️ المتبقي: ${fmt(d.debt)} ${c2}`:(d.credit>0?`💚 دفعنا له زيادة: ${fmt(d.credit)} ${c2}`:'✅ الحساب مسدد')}\n\nشكراً لتعاملكم معنا 🙏`;
   wa(_firstValidPhone(s.wa,s.phone),msg);
 }
 
@@ -17603,13 +17715,26 @@ function renderSupDebts(){
     const purs=DB.get('purchases')||[];
     const last=purs.filter(p=>p.supId===s.id).sort((a,b)=>b.date.localeCompare(a.date))[0];
     return{...s,...d,lastDate:last?.date||'—'};
-  }).filter(r=>r.debt>0).sort((a,b)=>b.debt-a.debt);
-  const tD=rows.reduce((a,r)=>a+r.debt,0);
-  document.getElementById('supdebt-stats').innerHTML=`<div class="stat" style="--c:var(--red)"><label>إجمالي المديونية</label><div class="val">${fmt(tD)}</div><div class="sub">ج.م</div></div><div class="stat" style="--c:var(--orange)"><label>موردون بمديونية</label><div class="val">${rows.length}</div></div>`;
+  }).filter(r=>r.debt>0.01||r.credit>0.01);
+  const debtors=rows.filter(r=>r.debt>0.01).sort((a,b)=>b.debt-a.debt);
+  const credits=rows.filter(r=>r.credit>0.01).sort((a,b)=>b.credit-a.credit);
+  const tD=debtors.reduce((a,r)=>a+r.debt,0);
+  const tC=credits.reduce((a,r)=>a+r.credit,0);
+  document.getElementById('supdebt-stats').innerHTML=`<div class="stat" style="--c:var(--red)"><label>إجمالي المديونية</label><div class="val">${fmt(tD)}</div><div class="sub">ج.م</div></div><div class="stat" style="--c:var(--orange)"><label>موردون عليهم مديونية</label><div class="val">${debtors.length}</div></div>`
+    +(credits.length?`<div class="stat" style="--c:var(--green)"><label>دفعنا لهم زيادة</label><div class="val">${fmt(tC)}</div><div class="sub">ج.م — ${credits.length} مورد</div></div>`:'');
   const tb=document.getElementById('supdebt-tb');
-  if(!rows.length){document.getElementById('supdebt-empty').style.display='';tb.innerHTML='';return;}
-  document.getElementById('supdebt-empty').style.display='none';
-  tb.innerHTML=rows.map(r=>`<tr><td><strong>${esc(r.name)}</strong></td><td>${esc(r.phone||'—')}</td><td>${fmt(r.total)} ج.م</td><td>${fmt(r.paid)} ج.م</td><td style="color:var(--red);font-weight:700">${fmt(r.debt)} ج.م</td><td>${r.lastDate}</td><td><button class="btn btn-teal btn-sm" onclick="sendSupWA('${r.id}')">💬</button></td></tr>`).join('');
+  if(!debtors.length){document.getElementById('supdebt-empty').style.display='';tb.innerHTML='';}
+  else{
+    document.getElementById('supdebt-empty').style.display='none';
+    tb.innerHTML=debtors.map(r=>`<tr><td><strong>${esc(r.name)}</strong>${r.obDate?`<br><small style="color:var(--text3)">رصيد افتتاحي ${fmt(r.openingBal)} من ${esc(r.obDate)}</small>`:''}</td><td>${esc(r.phone||'—')}</td><td>${fmt(r.total)} ج.م</td><td>${fmt(r.paid)} ج.م</td><td style="color:var(--red);font-weight:700">${fmt(r.debt)} ج.م</td><td>${r.lastDate}</td><td><button class="btn btn-teal btn-sm" onclick="sendSupWA('${r.id}')">💬</button></td></tr>`).join('');
+  }
+  const cc=document.getElementById('supdebt-credit-card'),ctb=document.getElementById('supdebt-credit-tb');
+  if(cc&&ctb){
+    if(credits.length){
+      cc.style.display='';
+      ctb.innerHTML=credits.map(r=>`<tr><td><strong>${esc(r.name)}</strong></td><td>${esc(r.phone||'—')}</td><td>${fmt(r.total)} ج.م</td><td>${fmt(r.paid)} ج.م</td><td style="color:var(--green);font-weight:700">${fmt(r.credit)} ج.م</td><td>${r.lastDate}</td><td><button class="btn btn-teal btn-sm" onclick="sendSupWA('${r.id}')">💬</button></td></tr>`).join('');
+    }else{cc.style.display='none';ctb.innerHTML='';}
+  }
 }
 
 /* ---- BATCHES (FIFO) ---- */
@@ -17732,8 +17857,72 @@ function openNewInventoryCount(){
   document.getElementById('irc-cost-preview').style.display='none';
   document.getElementById('inv-count-form').style.display='';
   document.getElementById('inv-history-card').style.display='none';
+  // FIX #IRC-AUTOSAVE: لو فيه مسودة من قبل، الأرقام ترجع لوحدها
+  if(_ircDraftRestore())toast('📌 رجّعتلك اللي عدّدته قبل كده — كمّل من حيث ما وقفت','ok');
 }
 
+// ===== FIX #IRC-AUTOSAVE: مسودة الجرد بتتحفظ أول بأول في المتصفح =====
+// المشكلة: الأرقام كانت عايشة في الشاشة بس. أي reload للمتصفح (الموبايل بيرمي الصفحة
+// لما يفتح تطبيق تاني أو الشاشة تقفل) أو قفل مفاجئ كان بيضيّع نص الجرد.
+// الحل: كل خانة بتتحفظ لحظة الكتابة (وأي تعديل بيستبدل القيمة القديمة)، + حفظ كل 20 ثانية،
+// + حفظ قبل ما الصفحة تتقفل/تتخبى. ولما يفتح "جرد جديد" الأرقام ترجع لوحدها ويكمّل.
+const IRC_DRAFT_KEY='plp_irc_draft';
+function _ircDraftRead(){
+  try{const d=JSON.parse(localStorage.getItem(IRC_DRAFT_KEY)||'null');return (d&&d.entries&&typeof d.entries==='object')?d:null;}catch(e){return null;}
+}
+function _ircDraftStamp(){
+  const d=_ircDraftRead();const el=document.getElementById('irc-draft-txt');const box=document.getElementById('irc-draft-note');
+  if(!el||!box)return;
+  if(!d||!Object.keys(d.entries||{}).length){box.style.display='none';return;}
+  const dt=new Date(d.savedAt||Date.now());
+  const hh=String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');
+  const n=Object.keys(d.entries).length;
+  el.innerHTML='📌 مسودة محفوظة تلقائي — '+n+' خامة اتعدّدت · آخر حفظ '+hh+' ('+dt.toLocaleDateString('ar-EG')+'). الأرقام دي رجعت لوحدها؛ كمّل عادي والمسودة بتتحدث مع كل خانة.';
+  box.style.display='';
+}
+function _ircDraftWrite(){
+  if(window._ircNoSave)return; // بعد الحفظ الناجح مبنكتبش مسودة تاني
+  const form=document.getElementById('inv-count-form');
+  if(!form||form.style.display==='none')return;
+  const entries={};
+  document.querySelectorAll('#irc-tb input[data-mat]').forEach(inp=>{if(inp.value!==''&&!isNaN(+inp.value))entries[inp.dataset.mat]=inp.value;});
+  const from=document.getElementById('irc-from')?.value||'';
+  const to=document.getElementById('irc-to')?.value||'';
+  const notes=document.getElementById('irc-notes')?.value||'';
+  if(!Object.keys(entries).length&&!notes)return; // مفيش حاجة تستاهل الحفظ
+  try{localStorage.setItem(IRC_DRAFT_KEY,JSON.stringify({from,to,notes,entries,savedAt:Date.now()}));}catch(e){}
+  _ircDraftStamp();
+}
+function _ircDraftClear(ask){
+  if(ask&&!confirm('تمسح المسودة وتبدأ جرد جديد من الأول؟ اللي عدّدته هيتشال.'))return;
+  try{localStorage.removeItem(IRC_DRAFT_KEY);}catch(e){}
+  document.querySelectorAll('#irc-tb input[data-mat]').forEach(inp=>{inp.value='';});
+  const notes=document.getElementById('irc-notes');if(notes)notes.value='';
+  const pv=document.getElementById('irc-cost-preview');if(pv)pv.style.display='none';
+  const box=document.getElementById('irc-draft-note');if(box)box.style.display='none';
+  try{previewInventoryCount();}catch(e){}
+  toast('تمسحت المسودة — جرد جديد');
+}
+function _ircDraftRestore(){
+  const d=_ircDraftRead();if(!d)return false;
+  let restored=0;
+  document.querySelectorAll('#irc-tb input[data-mat]').forEach(inp=>{
+    const v=d.entries[inp.dataset.mat];
+    if(v!==undefined&&v!==''){inp.value=v;restored++;}
+  });
+  const f=document.getElementById('irc-from'),t=document.getElementById('irc-to'),n=document.getElementById('irc-notes');
+  if(f&&d.from)f.value=d.from;
+  if(t&&d.to)t.value=d.to;
+  if(n&&d.notes)n.value=d.notes;
+  if(restored){try{previewInventoryCount();}catch(e){}}
+  _ircDraftStamp();
+  return restored>0;
+}
+// حفظ دوري + قبل قفل الصفحة أو خبايها (الموبايل بيعمل reload من غير سابق إنذار)
+setInterval(()=>{try{_ircDraftWrite();}catch(e){}},20000);
+window.addEventListener('pagehide',()=>{try{_ircDraftWrite();}catch(e){}});
+window.addEventListener('beforeunload',()=>{try{_ircDraftWrite();}catch(e){}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){try{_ircDraftWrite();}catch(e){}}});
 // بحث في شاشة الجرد: بيخفي الصفوف بس، والكميات المدخلة في الصفوف المخفية بتفضل وبتتحفظ
 function ircFilterRows(){
   const q=(document.getElementById('irc-search')?.value||'').trim().toLowerCase();
@@ -17789,11 +17978,16 @@ function previewInventoryCount(){
   } else {
     previewEl.style.display='none';
   }
+  // FIX #IRC-AUTOSAVE: كل خانة بتتحفظ لحظة الكتابة (والتعديل بيستبدل القيمة القديمة)
+  try{_ircDraftWrite();}catch(e){}
 }
 
 function cancelInventoryCount(){
+  // FIX #IRC-AUTOSAVE: الإلغاء بيقفل الشاشة بس — المسودة بتفضل محفوظة وترجع من "جرد جديد"
+  try{_ircDraftWrite();}catch(e){}
   document.getElementById('inv-count-form').style.display='none';
   document.getElementById('inv-history-card').style.display='';
+  if(_ircDraftRead())toast('مسودتك محفوظة — ارجع لها من "+ جرد جديد"','ok');
 }
 
 function saveInventoryCount(){
@@ -17909,7 +18103,11 @@ function saveInventoryCount(){
   if(_np.length)toast('✅ تم حفظ الجرد، لكن '+_np.length+' صنف (مثل '+_np[0].material+') مفيش له سعر شراء سابق فاتحسب بتكلفة صفر — راجعه','ok');
   else if(shortages.length)toast('✅ تم حفظ الجرد (جزء من استهلاك بعض الأصناف اتحسب بسعر آخر شراء)','ok');
   else toast('✅ تم حفظ الجرد وخصم الاستهلاك من المخزن (FIFO)');
+  // الجرد اتحفظ — المسودة خلصت (بنمنع أي كتابة جديدة أثناء قفل الشاشة)
+  window._ircNoSave=true;
+  try{localStorage.removeItem('plp_irc_draft');}catch(e){}
   cancelInventoryCount();
+  window._ircNoSave=false;
   renderInventoryHistory();
   updateErpBadges();
 }
@@ -18913,11 +19111,25 @@ function renderSalaryReport(){
 
   const techDgRowsHTML=[...techRows.map(r=>({...r,icon:'👨‍🔧',label:'فني',badgeCls:'bg-teal'})),...dgRows.map(r=>({...r,icon:'🤝',label:'مندوب',badgeCls:'bg-orange'}))]
     .map(r=>r.type==='tech'?_techSalaryRowHTML(r,c):_dgSalaryRowHTML(r,c)).join('');
+  // FIX #SAL-MOVE-BLOCK: اللي اتحوّل من الفنيين والمناديب على رواتب الشهر بيظهر هنا ويتصرف من هنا
+  const _mvYm=(from||today()).slice(0,7);
+  const _moves=_accruals().filter(a=>a.ym===_mvYm).map(a=>{
+    const b=(a.kind==='dg')?_dgBalanceNow(a.name):_techBalanceNow(a.name);
+    return{kind:a.kind,name:a.name,ym:a.ym,amount:+a.amount||0,remaining:Math.max(0,(+b.remaining||0))};
+  }).filter(a=>a.remaining>0.005);
+  const _movesHTML=_moves.length?('<div class="card" style="margin-top:14px;padding:14px"><div class="card-head"><h3>📥 محوّل لرواتب '+esc(_mvYm)+'</h3><span style="font-size:11px;color:var(--text3)">اتحوّل من شاشة الفنيين/المناديب — بيتصرف من هنا</span></div>'
+    +'<div class="tbl-wrap"><table><thead><tr><th>الاسم</th><th>النوع</th><th>المبلغ</th><th></th></tr></thead><tbody>'
+    +_moves.map(a=>'<tr><td><strong>'+esc(a.name)+'</strong></td><td>'+(a.kind==='dg'?'مندوب':'فني')+'</td><td style="font-weight:800;color:var(--gold2)">'+fmt(a.amount)+' '+c+'</td>'
+      +'<td><button class="btn btn-green btn-sm" onclick="'+(a.kind==='dg'?'openDgPay':'openTechPay')+'(&#39;'+esc(a.name)+'&#39;)">💸 صرف</button> '
+      +'<button class="btn btn-ghost btn-sm" onclick="cancelAccrue(&#39;'+a.kind+'&#39;,&#39;'+esc(a.name)+'&#39;,&#39;'+esc(a.ym)+'&#39;)" title="إلغاء التحويل">✕</button></td></tr>').join('')
+    +'</tbody></table></div></div>'):'';
 
   if(salOut)salOut.innerHTML=`
     ${_howto([
       '<b>الموظفين:</b> الصافي = راتب + بونص إنتاج + مكافآت وبدلات − غياب وتأخير وجزاءات − سلف. الباقي من أي شهر (مثلاً دفعت 6500 من 7000) <b>بيتنقل للشهر اللي بعده</b> وبيظهر تحت الاسم "متبقي من شهر كذا".',
       '<b>الصرف 💸:</b> جزئي أو كامل وأكتر من مرة في الشهر. الدفعة بتتخصم من <b>أقدم شهر عليه باقي</b> الأول وبتتسجل في الخزنة على شهرها. "تسوية" بتصفّر باقي شهر قديم من غير صرف (وبتتسجل).',
+      '<b>مدفوع زيادة:</b> لو شهر اتصرف فيه أكتر من مستحقه، بيظهر بالأخضر "مدفوع زيادة" مش "باقي"، ومفيش عليه تسوية.',
+      '<b>تحويل للراتب 📥:</b> للفنيين والمناديب — بيسجل صافي مستحقاته (عمولة + راتب ثابت − مصروف) على راتب الشهر من غير صرف، وال💸 بيصرف بعدين. وزرار 💸 بيختفي لما المتبقي صفر.',
       '<b>الفنيين والمناديب:</b> رصيد <b>تلقائي من غير ترحيل</b> = رصيد سابق + مستحقاته (الفني: الحالات، المندوب: عمولة + راتب ثابت) − المصروف.',
       '<b>الراتب بالأيام:</b> سعر اليوم = الراتب ÷ 26 دايماً (حتى لو الشهر 31 يوم). الشهر اللي بيبدأ أو بيوقف أو بيرجع فيه الشخص = أيام العمل الفعلية ÷ 26 × الراتب، ويوم الإجازة الأسبوعية من الخانة فوق.',
       '<b>الإيقاف 📅:</b> مفيش شهور مستحقة بعد التوقف. الموقوف اللي عليه باقي بيفضل ظاهر لحد ما يتصفّى، وبعدين بيختفي (فعّل "عرض الموقوفين" لو عايزه).',
@@ -18936,7 +19148,8 @@ function renderSalaryReport(){
       <tbody>${rows.map(({emp,cases,prodBonus,att,gross,deductions,advances,net,ym,paidRecord,overdue,overdueTotal,baseSalary,led,stopped})=>`<tr>
         <td><strong>${esc(emp.name)}</strong><br><small style="color:var(--text3)">${cases} حالة</small>
           ${stopped?' <span class="badge bg-red">⏹ موقوف</span>':''}
-          ${overdue.map(o=>`<div style="font-size:11px;margin-top:3px;color:var(--red)">↳ متبقي من ${esc(o.ym)}: <strong>${fmt(o.rem)} ${c}</strong> <a href="javascript:void(0)" style="color:var(--text3)" onclick="event.stopPropagation();settleEmpMonth('${emp.id}','${esc(o.ym)}')" title="تصفير باقي الشهر ده من غير صرف">تسوية</a></div>`).join('')}
+          ${overdue.map(o=>`<div style="font-size:11px;margin-top:3px;color:var(--red)">↳ متبقي من ${esc(o.ym)}: <strong>${fmt(o.rem)} ${c}</strong> <a href="javascript:void(0)" style="color:var(--text3)" onclick="event.stopPropagation();openEmpSettle('${emp.id}','${esc(o.ym)}')" title="تصفير باقي الشهر ده من غير صرف">تسوية</a></div>`).join('')}
+          ${((led&&led.prevCredit)||[]).map(o=>`<div style="font-size:11px;margin-top:3px;color:var(--green)">↳ مدفوع زيادة في ${esc(o.ym)}: <strong>${fmt(Math.abs(o.rem))} ${c}</strong> <a href="javascript:void(0)" style="color:var(--text3)" onclick="event.stopPropagation();openEmpSettle('${emp.id}','${esc(o.ym)}')" title="تصفير الزيادة من غير ما يترجع فلوس">تسوية</a></div>`).join('')}
         </td>
         <td><span class="badge bg-blue">موظف</span><br><small style="color:var(--text3)">${emp.role||'—'}</small></td>
         <td style="color:var(--gold2)">${fmt(baseSalary)} ${c}${baseSalary!==(emp.salary||0)?`<br><small style="color:var(--text3)" title="الراتب الحالي تغيّر بعد هذا الشهر">📜 تاريخي</small>`:''}</td>
@@ -18959,6 +19172,7 @@ function renderSalaryReport(){
         </td>
       </tr>`).join('')}${techDgRowsHTML}</tbody>
     </table></div></div>
+    ${_movesHTML}
 `;
 }
 function exportSalaryCSV(){
@@ -19211,9 +19425,14 @@ function _empRowLedger(emp,ym,net){
   const curPaid=pays.filter(t=>_payMonth(t)===ym).reduce((x,t)=>x+ +t.amount,0);
   const curSet=sets.filter(x=>x.ym===ym).reduce((x,y)=>x+ +y.amount,0);
   let curRem=net-curPaid-curSet;if(Math.abs(curRem)<1)curRem=0;
-  const prevRows=_empLedger(emp,_ymAdd(ym,-1)).filter(r=>Math.abs(r.rem)>=1);
-  const prevTotal=prevRows.reduce((x,r)=>x+r.rem,0);
-  return {prevRows,prevTotal,curPaid,curSet,curRem,totalRem:prevTotal+curRem};
+  // FIX #SAL-OVERPAID-SPLIT: الشهور اللي اتصرف فيها أكتر من المستحق (سالب) كانت بتتعرض
+  // كأنها "باقي" مع إن التسوية بترفضها ("مفيش باقي على الشهر ده"). بقت منفصلة في prevCredit
+  // وبتظهر "مدفوع زيادة" — والإجمالي لسه صافي (موجب + سالب) زي ما هو.
+  const _allPrev=_empLedger(emp,_ymAdd(ym,-1)).filter(r=>Math.abs(r.rem)>=1);
+  const prevRows=_allPrev.filter(r=>r.rem>0);
+  const prevCredit=_allPrev.filter(r=>r.rem<0);
+  const prevTotal=_allPrev.reduce((x,r)=>x+r.rem,0);
+  return {prevRows,prevCredit,prevTotal,curPaid,curSet,curRem,totalRem:prevTotal+curRem};
 }
 function getEmpOverdueMonths(emp,ym){
   return _empLedger(emp,_ymAdd(ym,-1)).filter(r=>r.rem>=1).map(r=>({ym:r.ym,net:r.rem}));
@@ -19241,20 +19460,89 @@ function _empPayAlloc(emp,ym,amount,date,box,notes){
   return made;
 }
 // تسوية: تصفير باقي شهر من غير صرف
+// ===== FIX #SETTLE-CUMULATIVE: التسوية بقت تراكمية =====
+// قبل كده زرار "تسوية" على شهر متسدد كان بيقول "مفيش باقي على الشهر ده" ويقفل،
+// حتى لو فيه باقي من شهور قديمة تانية. دلوقتي بيفتح شاشة بتعرض كل شهوره مع الإجمالي.
+function _empSettleRows(emp,uptoYm){
+  return _empLedger(emp,uptoYm).filter(r=>Math.abs(r.rem)>=1);
+}
+function openEmpSettle(empId,ym){
+  const emp=(DB.get('employees')||[]).find(e=>e.id===empId);
+  if(!emp)return;
+  const nowYm=today().slice(0,7);
+  const upto=(ym&&ym>nowYm)?ym:nowYm;
+  const rows=_empSettleRows(emp,upto);
+  const c=cur();
+  const pos=rows.filter(r=>r.rem>0),neg=rows.filter(r=>r.rem<0);
+  const tPos=pos.reduce((s,r)=>s+r.rem,0),tNeg=neg.reduce((s,r)=>s+Math.abs(r.rem),0);
+  window._esEmp=empId;window._esUpto=upto;
+  const body=document.getElementById('es-body');
+  if(!body)return;
+  const head='<div class="ibox" style="margin-bottom:10px;font-size:12px;line-height:1.9">'
+    +'<div style="margin-bottom:6px"><strong>'+esc(emp.name)+'</strong> — الشهور من '+esc(rows.length?rows[0].ym:upto)+' لـ '+esc(upto)+'</div>'
+    +'<div style="display:flex;gap:14px;flex-wrap:wrap">'
+    +'<span>الباقي عليه: <strong style="color:var(--red)">'+fmt(tPos)+' '+c+'</strong></span>'
+    +'<span>مدفوع زيادة: <strong style="color:var(--green)">'+fmt(tNeg)+' '+c+'</strong></span>'
+    +'<span>الصافي: <strong style="color:var(--gold2)">'+fmt(tPos-tNeg)+' '+c+'</strong></span>'
+    +'</div></div>';
+  body.innerHTML=head+(rows.length?'<div class="tbl-wrap"><table><thead><tr><th>الشهر</th><th>المستحق</th><th>المصروف</th><th>التسويات</th><th>الباقي / الزيادة</th><th></th></tr></thead><tbody>'
+    +rows.map(r=>'<tr><td dir="ltr" style="white-space:nowrap"><strong>'+esc(r.ym)+'</strong></td><td>'+fmt(r.due)+'</td><td>'+fmt(r.paid)+'</td><td>'+fmt(r.settled)+'</td>'
+      +'<td style="font-weight:800;color:'+(r.rem>0?'var(--red)':'var(--green)')+'">'+fmt(Math.abs(r.rem))+' '+c+(r.rem<0?' <small>(مدفوع زيادة)</small>':'')+'</td>'
+      +'<td><button class="btn btn-ghost btn-sm" onclick="_settleMonthNow(\''+emp.id+'\',\''+esc(r.ym)+'\')">تسوية</button></td></tr>').join('')
+    +'</tbody></table></div>':'<div class="empty"><div class="ei">✅</div><p>مفيش أي باقي على الموظف ده — كل شهوره مسددة</p></div>');
+  const allBtn=document.getElementById('es-all');
+  if(allBtn){allBtn.style.display=pos.length>1?'':'none';allBtn.textContent='تسوية كل الباقي ('+fmt(tPos)+' '+c+')';}
+  openOv('ov-empsettle');
+}
+function _saveEmpSettlement(emp,ym,amount,note,over){
+  const list=DB.get('salary_settlements')||[];
+  list.push({id:'ss_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),personId:emp.id,name:emp.name,ym,amount,note:note||'',overpaid:!!over,date:today(),createdAt:Date.now()});
+  DB.set('salary_settlements',list);
+  logActivity('salary.settle',{client:emp.name,note:(over?'تسوية دفع زيادة في راتب ':'تسوية باقي راتب ')+ym+' بمبلغ '+fmt(Math.abs(amount))+(note?(' — '+note):'')});
+}
+function _settleMonthNow(empId,ym){
+  const emp=(DB.get('employees')||[]).find(e=>e.id===empId);
+  if(!emp)return;
+  const row=_empLedger(emp,ym).find(r=>r.ym===ym);
+  if(!row||Math.abs(row.rem)<1){toast('الشهر ده مسدد خلاص','err');return;}
+  const over=row.rem<0;
+  const note=window.prompt((over?'تسوية دفع زيادة في راتب ':'تسوية باقي راتب ')+ym+' ('+fmt(Math.abs(row.rem))+' '+cur()+') لـ '+emp.name+' من غير ما فلوس تترجع أو تتصرف.\nاكتب السبب:','');
+  if(note===null)return;
+  _saveEmpSettlement(emp,ym,row.rem,note,over);
+  toast('تمت التسوية');
+  _refreshSalaryViews();
+}
+function settleAllEmpMonths(){
+  const emp=(DB.get('employees')||[]).find(e=>e.id===window._esEmp);
+  if(!emp)return;
+  const upto=window._esUpto||today().slice(0,7);
+  const pos=_empSettleRows(emp,upto).filter(r=>r.rem>0);
+  if(!pos.length){toast('مفيش باقي يتسوّى','err');return;}
+  const tot=pos.reduce((s,r)=>s+r.rem,0);
+  const note=window.prompt('تسوية باقي '+pos.length+' شهر لـ '+emp.name+' بإجمالي '+fmt(tot)+' '+cur()+' من غير صرف.\nاكتب السبب:','');
+  if(note===null)return;
+  pos.forEach(r=>_saveEmpSettlement(emp,r.ym,r.rem,note,false));
+  toast('✅ اتسوّى '+fmt(tot)+' '+cur()+' على '+pos.length+' شهر');
+  _refreshSalaryViews();
+}
+function cancelAccrue(kind,name,ym){
+  if(!confirm('تلغي تحويل '+name+' على راتب '+ym+'؟'))return;
+  DB.set('salary_accruals',_accruals().filter(a=>!(a.kind===kind&&a.name===name&&a.ym===ym)));
+  try{renderSalaryReport();}catch(e){}
+  toast('تم إلغاء التحويل');
+}
+function _refreshSalaryViews(){
+  try{if(document.getElementById('sal-out'))renderSalaryReport();}catch(e){}
+  try{if(document.getElementById('ov-salreview')&&document.getElementById('ov-salreview').classList.contains('open'))openSalaryReview();}catch(e){}
+  try{if(document.getElementById('ov-empsettle')&&document.getElementById('ov-empsettle').classList.contains('open'))openEmpSettle(window._esEmp);}catch(e){}
+}
+// متوافق مع النداءات القديمة: عليه حركة = تسوية على الشهر، مسدد = يفتح الشاشة التراكمية
 function settleEmpMonth(empId,ym){
   const emp=(DB.get('employees')||[]).find(e=>e.id===empId);
   if(!emp)return;
   const row=_empLedger(emp,ym).find(r=>r.ym===ym);
-  if(!row||row.rem<1){toast('مفيش باقي على الشهر ده','err');return;}
-  const note=window.prompt('تسوية باقي راتب '+ym+' ('+fmt(row.rem)+' '+cur()+') لـ '+emp.name+' من غير صرف.\nاكتب السبب:','');
-  if(note===null)return;
-  const list=DB.get('salary_settlements')||[];
-  list.push({id:'ss_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),personId:emp.id,name:emp.name,ym,amount:row.rem,note:note||'',date:today(),createdAt:Date.now()});
-  DB.set('salary_settlements',list);
-  logActivity('salary.settle',{client:emp.name,note:'تسوية باقي راتب '+ym+' بمبلغ '+fmt(row.rem)+(note?(' — '+note):'')});
-  toast('تمت التسوية');
-  try{if(document.getElementById('sal-out'))renderSalaryReport();}catch(e){}
-  try{if(document.getElementById('ov-salreview')?.classList.contains('open'))openSalaryReview();}catch(e){}
+  if(row&&Math.abs(row.rem)>=1)_settleMonthNow(empId,ym);
+  else openEmpSettle(empId,ym);
 }
 function openSalaryPay(kind,id,ym){
   if(kind==='tech'){openTechPay(id);return;}
@@ -19298,7 +19586,8 @@ function saveSalaryPay(){
 function _salaryOldRemainders(){
   const ym=today().slice(0,7),out=[];
   (DB.get('employees')||[]).forEach(emp=>{
-    _empLedger(emp,_ymAdd(ym,-1)).filter(r=>r.rem>=1).forEach(r=>out.push({emp,...r}));
+    // FIX #SETTLE-OVERPAID: النافذة بقت بتعرض كمان الشهور اللي اتصرف فيها زيادة، عشان تقدر تصفّرها
+    _empLedger(emp,_ymAdd(ym,-1)).filter(r=>Math.abs(r.rem)>=1).forEach(r=>out.push({emp,...r}));
   });
   return out;
 }
@@ -19307,8 +19596,8 @@ function openSalaryReview(){
   const b=document.getElementById('srv-body');
   if(!b)return;
   b.innerHTML=rows.length
-    ?'<div class="tbl-wrap"><table><thead><tr><th>الموظف</th><th>الشهر</th><th>المستحق</th><th>المصروف</th><th>المتبقي</th><th></th></tr></thead><tbody>'
-      +rows.map(r=>'<tr><td><strong>'+esc(r.emp.name)+'</strong></td><td>'+esc(r.ym)+'</td><td>'+fmt(r.due)+' '+c+'</td><td>'+fmt(r.paid)+' '+c+'</td><td style="color:var(--red);font-weight:700">'+fmt(r.rem)+' '+c+'</td><td><button class="btn btn-ghost btn-sm" onclick="settleEmpMonth(\''+r.emp.id+'\',\''+r.ym+'\')">تسوية</button></td></tr>').join('')+'</tbody></table></div>'
+    ?'<div class="tbl-wrap"><table><thead><tr><th>الموظف</th><th>الشهر</th><th class="srv-opt">المستحق</th><th class="srv-opt">المصروف</th><th>المتبقي / الزيادة</th></tr></thead><tbody>'
+      +rows.map(r=>'<tr><td><strong>'+esc(r.emp.name)+'</strong></td><td>'+esc(r.ym)+'</td><td class="srv-opt">'+fmt(r.due)+' '+c+'</td><td class="srv-opt">'+fmt(r.paid)+' '+c+'</td><td style="color:'+(r.rem>0?'var(--red)':'var(--green)')+';font-weight:700;white-space:nowrap">'+fmt(Math.abs(r.rem))+' '+c+(r.rem<0?' <small>(دفع زيادة)</small>':'')+' <button class="btn btn-ghost btn-sm" style="margin-right:4px" onclick="settleEmpMonth(\''+r.emp.id+'\',\''+r.ym+'\')">تسوية</button></td></tr>').join('')+'</tbody></table></div>'
     :'<div class="empty"><div class="ei">✅</div><p>مفيش متبقيات قديمة</p></div>';
   openOv('ov-salreview');
 }
@@ -19400,10 +19689,12 @@ function _dgSalaryRowHTML(r,c){
       <td style="color:var(--text3)">—</td>
       <td colspan="7" style="font-size:12px;line-height:1.8">
         ${b.startYm?`<span style="color:var(--text3)">رصيد سابق (من ${esc(b.startYm)}):</span> <strong>${fmt(b.prev)} ${c}</strong> + `:''}<span style="color:var(--text3)">عمولة وراتب الفترة:</span> <strong style="color:var(--green)">${fmt(b.earned)} ${c}</strong> − <span style="color:var(--text3)">مصروف:</span> <strong style="color:var(--purple)">${fmt(b.paid)} ${c}</strong>
+        ${(()=>{const a=_accrualFor('dg',r.name,today().slice(0,7));return a?`<br><span style="font-size:11px;color:var(--green)">➕ اتضاف على راتب ${esc(a.ym)}: <strong>${fmt(a.amount)} ${c}</strong> — لسه ما اتصرفش</span>`:'';})()}
       </td>
       <td style="color:${b.remaining>0.005?'var(--gold2)':'var(--green)'};font-weight:800;font-size:15px">${b.remaining<-0.005?'مدفوع زيادة ':''}${fmt(Math.abs(b.remaining))} ${c}</td>
       <td style="white-space:nowrap">
-        <button class="btn btn-green btn-sm" onclick="openDgPay('${esc(r.name)}')" title="صرف للمندوب">💸</button>
+        ${b.remaining>0.005?`<button class="btn btn-gold btn-sm" onclick="openPayAccrue('dg','${esc(r.name)}')" title="تحويل للراتب — بيسجل صافي مستحقاته من غير صرف">📥</button>
+        <button class="btn btn-green btn-sm" onclick="openDgPay('${esc(r.name)}')" title="صرف للمندوب">💸</button>`:`<span class="badge bg-green" title="مفيش مستحقات عليه">✅ مسدد</span>`}
         <button class="btn btn-ghost btn-sm" onclick="openPeriods('dg','${r.id||''}')" title="فترات العمل">📅</button>
       </td>
     </tr>`;
@@ -20256,19 +20547,50 @@ function _getSupplierOpeningBalance(supId){
 
 // حساب المورد (إشارة موجبة = علينا للمورد). from/to اختياريين.
 // legacyPaid: مدفوع قديم متسجّل على الفواتير بس من غير سجل في sup_payments — بيتحسب مرة واحدة ضمن الرصيد السابق.
+function _dayBefore(d){
+  const a=String(d).split('-');
+  const dt=new Date(+a[0],(+a[1]||1)-1,(+a[2]||1)-1);
+  return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+}
+function _supObDate(supId){
+  const sup=(DB.get('suppliers')||[]).find(x=>x.id===supId);
+  const ob=sup&&sup.openingBalance;
+  const d=ob&&ob.date;
+  if(d)return String(d).slice(0,10);
+  // FIX #SUP-OB-NODATE: رصيد افتتاحي متسجل من غير تاريخ كان بيتعامل كأنه مش موجود،
+  // فكل الدفعات القديمة (sup_payments) كانت بتتخصم منه ويطلع المورد صفر أو دائن غلط.
+  // دلوقتي لو فيه مبلغ افتتاحي من غير تاريخ، بنعتبره رصيد لحد النهاردة.
+  if(ob&&ob.type&&+ob.amount)return today();
+  return '';
+}
+// FIX #SUP-OB-DATE: الرصيد الافتتاحي بيتحسب بتاريخه — أي حركة (فاتورة شراء / دفعة / بيع خامات)
+// قبل تاريخ الرصيد الافتتاحي متحسبش تاني لأنها أصلاً داخلة في الرصيد نفسه. قبل كده كان الافتتاحي
+// بيتضاف فوق كل الحركات، فأي مورد اتسجل رصيده الافتتاحي بعد مدفوعات قديمة كان بيطلع دائن (صفر)
+// وبيختفي من كشف المديونيات.
 function _supAccount(supId,from,to){
   const ob=_getSupplierOpeningBalance(supId);
+  const obDate=_supObDate(supId);
   const purs=(DB.get('purchases')||[]).filter(p=>p.supId===supId);
   const pays=(DB.get('sup_payments')||[]).filter(p=>p.supId===supId);
   const sales=(DB.get('sup_material_sales')||[]).filter(m=>m.supId===supId);
   const sum=(arr,f)=>arr.reduce((t,x)=>t+(+f(x)||0),0);
-  const legacyPaid=Math.max(0,sum(purs,x=>x.paid)-sum(pays,x=>x.amount));
-  const before=d=>!!from&&(d||'')<from;
-  const inR=d=>(!from||(d||'')>=from)&&(!to||(d||'')<=to);
-  const prev=ob-legacyPaid+(from?sum(purs.filter(x=>before(x.date)),x=>x.total)-sum(pays.filter(x=>before(x.date)),x=>x.amount)-sum(sales.filter(x=>before(x.date)),x=>x.total):0);
+  let base,prev=0,startDate=from||'';
+  if(obDate){
+    base=ob; // الرصيد الافتتاحي = رصيد المورد يوم تاريخه
+    startDate=(from&&from>obDate)?from:obDate;
+    if(from&&from>obDate){
+      const inWin=d=>(d||'')>=obDate&&(d||'')<from;
+      prev=sum(purs.filter(x=>inWin(x.date)),x=>x.total)-sum(pays.filter(x=>inWin(x.date)),x=>x.amount)-sum(sales.filter(x=>inWin(x.date)),x=>x.total);
+    }
+  }else{
+    const legacyPaid=Math.max(0,sum(purs,x=>x.paid)-sum(pays,x=>x.amount));
+    base=ob-legacyPaid;
+    if(from)prev=sum(purs.filter(x=>(x.date||'')<from),x=>x.total)-sum(pays.filter(x=>(x.date||'')<from),x=>x.amount)-sum(sales.filter(x=>(x.date||'')<from),x=>x.total);
+  }
+  const inR=d=>(!startDate||(d||'')>=startDate)&&(!to||(d||'')<=to);
   const pursP=purs.filter(x=>inR(x.date)),paysP=pays.filter(x=>inR(x.date)),salesP=sales.filter(x=>inR(x.date));
   const withdrawn=sum(pursP,x=>x.total),paid=sum(paysP,x=>x.amount),matSales=sum(salesP,x=>x.total);
-  return{ob,legacyPaid,prev,withdrawn,paid,matSales,total:prev+withdrawn-paid-matSales,purs:pursP,pays:paysP,sales:salesP};
+  return{ob,obDate,legacyPaid:0,base,prev,withdrawn,paid,matSales,total:base+prev+withdrawn-paid-matSales,purs:pursP,pays:paysP,sales:salesP};
 }
 function renderSupCard(){
   const supId=document.getElementById('sc-sup')?.value||'';
@@ -20286,6 +20608,7 @@ function renderSupCard(){
   const purs=_sa.purs,pays=_sa.pays;
   const withdrawn=_sa.withdrawn,paid=_sa.paid,matSalesP=_sa.matSales;
   const totalDebt=Math.max(0,_sa.total);
+  const _saSigned=_sa.total; // سالب = دفعنا للمورد زيادة
   if(scOut)scOut.innerHTML=`
     <div class="card">
       <div class="card-head"><h3>🏢 كارت مورد — ${sup.name||'—'}</h3><span style="color:var(--text3);font-size:11px">${from||'البداية'} → ${to}</span></div>
@@ -20313,9 +20636,9 @@ function renderSupCard(){
               <div style="font-size:10px;color:var(--text3)">بيع خامات للمورد (تسوية)</div>
               <div style="font-size:16px;font-weight:900;color:var(--green)">${fmt(matSalesP)} ${c}</div>
             </div>`:''}
-            <div style="background:${totalDebt>0?'rgba(220,38,38,.12)':'rgba(22,163,74,.12)'};border:2px solid ${totalDebt>0?'var(--red)':'var(--green)'};border-radius:8px;padding:10px">
-              <div style="font-size:10px;color:var(--text3)">الإجمالي المتبقي</div>
-              <div style="font-size:18px;font-weight:900;color:${totalDebt>0?'var(--red)':'var(--green)'}">${fmt(totalDebt)} ${c}</div>
+            <div style="background:${_saSigned>0.005?'rgba(220,38,38,.12)':'rgba(22,163,74,.12)'};border:2px solid ${_saSigned>0.005?'var(--red)':'var(--green)'};border-radius:8px;padding:10px">
+              <div style="font-size:10px;color:var(--text3)">${_saSigned<-0.005?'دفعنا له زيادة':'الإجمالي المتبقي'}</div>
+              <div style="font-size:18px;font-weight:900;color:${_saSigned>0.005?'var(--red)':'var(--green)'}">${fmt(Math.abs(_saSigned))} ${c}</div>
             </div>
           </div>
         </div>
@@ -22974,12 +23297,19 @@ function printSupCardPaged(){
   const sups=DB.get('suppliers')||[];
   const sup=sups.find(function(x){return x.id===supId;})||{};
   const allPurs=DB.get('purchases')||[];
-  const prevPurs=from?allPurs.filter(function(p){return p.supId===supId&&p.date<from;}):[]; 
-  const prevDebt=Math.max(0,prevPurs.reduce(function(s,p){return s+ +p.total;},0)-prevPurs.reduce(function(s,p){return s+ +p.paid;},0));
-  const purs=allPurs.filter(function(p){return p.supId===supId&&(!from||p.date>=from)&&(!to||p.date<=to);});
+  // FIX #SUP-CARD-SAME-NUMBERS: كارت المورد بقى بياخد أرقامه من نفس دالة حساب المورد (_supAccount)
+  // اللي كشف المديونيات وقائمة الموردين ورسالة الواتساب بيستخدموها. قبل كده كان بيحسب لوحده من
+  // purchases.paid وبيتجاهل الرصيد الافتتاحي والدفعات المسجلة، فكان بيطلع رقم مختلف عن الكشف.
+  const _saObDate=_supObDate(supId);
+  const _effFrom=(_saObDate&&(!from||from<_saObDate))?_saObDate:from;
+  const purs=allPurs.filter(function(p){return p.supId===supId&&(!_effFrom||p.date>=_effFrom)&&(!to||p.date<=to);});
+  const _saAll=_supAccount(supId,'',to);
+  const _saPrev=_effFrom?_supAccount(supId,'',_dayBefore(_effFrom)):{total:0,paid:0,withdrawn:0};
+  const prevDebt=_saPrev.total;
   const withdrawn=purs.reduce(function(s,p){return s+ +p.total;},0);
-  const paid=purs.reduce(function(s,p){return s+ +p.paid;},0);
-  const totalDebt=Math.max(0,prevDebt+withdrawn-paid);
+  const paid=Math.round((_saAll.paid-_saPrev.paid)*100)/100;
+  const totalDebt=_saAll.total;
+  const _preCount=allPurs.filter(function(p){return p.supId===supId&&_saObDate&&(p.date||'')<_saObDate&&(!to||p.date<=to);}).length;
   const pageSize=20;
   const totalPages=Math.max(1,Math.ceil(purs.length/pageSize));
   const logo=li.logo?'<img src="'+li.logo+'" style="height:50px;object-fit:contain;border-radius:6px">':'<div style="font-size:36px">🏢</div>';
@@ -23007,7 +23337,7 @@ function printSupCardPaged(){
       +'<td colspan="4" style="padding:8px 10px;font-size:11px;font-weight:700;color:#e8c96a">📊 '+(isLast?'الإجمالي النهائي':'إجمالي تراكمي حتى الصفحة '+(pg+1))+'</td>'
       +'<td style="padding:8px 10px;font-size:11px;font-weight:900;color:#e8c96a">'+fmt(isLast?withdrawn:cumTotal)+' '+c+'</td>'
       +'<td style="padding:8px 10px;font-size:11px;font-weight:900;color:#86efac">'+fmt(isLast?paid:cumPaid)+' '+c+'</td>'
-      +'<td colspan="2" style="padding:8px 10px;font-size:11px;font-weight:900;color:'+(totalDebt>0?'#fca5a5':'#86efac')+'">'+fmt(isLast?totalDebt:cumRem)+' '+c+'</td>'
+      +'<td colspan="2" style="padding:8px 10px;font-size:11px;font-weight:900;color:'+(isLast?(totalDebt>0.005?'#fca5a5':'#86efac'):(cumRem>0?'#fca5a5':'#86efac'))+'">'+fmt(isLast?Math.abs(totalDebt):cumRem)+' '+c+(isLast&&totalDebt<-0.005?' (دفعنا زيادة)':'')+'</td>'
       +'</tr>';
     pages+='<div class="pp" style="page-break-after:'+(isLast?'auto':'always')+'">'
       +'<div style="background:#fff;border-bottom:3px solid #7c3aed;padding:0">'
@@ -23029,12 +23359,13 @@ function printSupCardPaged(){
       +'</div>'
       +'<div style="background:#fff;border:1px solid #ddd0f0;border-radius:10px;padding:10px 18px;text-align:center">'
       +'<div style="font-size:10px;color:#8a6ab0">الفترة</div>'
-      +'<div style="font-size:12px;font-weight:700;color:#1c1c3a;margin-top:2px">📅 '+(from||'البداية')+' ← '+to+'</div>'
+      +'<div style="font-size:12px;font-weight:700;color:#1c1c3a;margin-top:2px">📅 '+(_effFrom||'البداية')+' ← '+to+'</div>'
+      +(_saObDate?'<div style="font-size:9px;color:#8a6ab0;margin-top:3px">رصيد افتتاحي '+fmt(_saAll.ob)+' '+c+' من '+_saObDate+'</div>':'')
       +'</div></div>'
       +'<div style="display:grid;grid-template-columns:repeat(4,1fr);background:#fff">'
       +'<div style="padding:12px 10px;text-align:center;border-left:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb">'
       +'<div style="font-size:9px;color:#777">مديونية سابقة</div>'
-      +'<div style="font-size:14px;font-weight:900;color:#b91c1c;margin-top:3px">'+fmt(prevDebt)+' '+c+'</div>'
+      +'<div style="font-size:14px;font-weight:900;color:'+(prevDebt>0?'#b91c1c':'#166534')+';margin-top:3px">'+fmt(Math.abs(prevDebt))+' '+c+'</div>'
       +'</div>'
       +'<div style="padding:12px 10px;text-align:center;border-left:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb">'
       +'<div style="font-size:9px;color:#777">إجمالي المشتريات</div>'
@@ -23045,13 +23376,14 @@ function printSupCardPaged(){
       +'<div style="font-size:14px;font-weight:900;color:#166534;margin-top:3px">'+fmt(paid)+' '+c+'</div>'
       +'</div>'
       +'<div style="padding:12px 10px;text-align:center;border-bottom:1px solid #e5e7eb">'
-      +'<div style="font-size:9px;color:#777">الإجمالي المتبقي</div>'
-      +'<div style="font-size:14px;font-weight:900;color:'+(totalDebt>0?'#b91c1c':'#166534')+';margin-top:3px">'+fmt(totalDebt)+' '+c+'</div>'
+      +'<div style="font-size:9px;color:#777">'+(totalDebt<-0.005?'دفعنا زيادة':'الإجمالي المتبقي')+'</div>'
+      +'<div style="font-size:14px;font-weight:900;color:'+(totalDebt>0.005?'#b91c1c':'#166534')+';margin-top:3px">'+fmt(Math.abs(totalDebt))+' '+c+'</div>'
       +'</div></div>'
       +'<div style="height:4px;background:linear-gradient(90deg,#c9a84c,#e8c96a,#7c3aed,#c9a84c)"></div>'
       +'</div>'
       +'<div style="padding:16px 20px">'
       +'<div style="font-size:11px;font-weight:800;color:#1c1c3a;border-right:4px solid #7c3aed;padding-right:10px;margin-bottom:10px">🛒 فواتير الشراء ('+purs.length+' فاتورة) — الصفحة '+(pg+1)+' من '+totalPages+'</div>'
+      +(_preCount?'<div style="font-size:9.5px;color:#8a6ab0;margin:-4px 0 8px;padding-right:10px">ℹ️ فيه '+_preCount+' فاتورة قبل '+_saObDate+' داخلة في الرصيد الافتتاحي (مش بتتحسب تاني هنا)</div>':'')
       +'<table style="width:100%;border-collapse:collapse">'
       +'<thead><tr style="background:linear-gradient(90deg,#1c1c3a,#2d1b69);color:#fff">'
       +'<th style="padding:7px 8px;text-align:right;font-size:10.5px">رقم الفاتورة</th>'
