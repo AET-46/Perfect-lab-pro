@@ -1431,7 +1431,7 @@ body.theme-glass .ph h2{color:var(--blue2)}
     <div class="ph">
       <h2>البروفه <small id="proof-cnt"></small> <span class="tl-review-badge" id="proof-techlogs-badge" style="display:none" onclick="openTechLogsReviewModal('proof')"></span> <span class="tl-review-badge dg-review-badge" id="proof-dgreview-badge" style="display:none" onclick="openDgReviewModal('proofReturns')"></span></h2>
       <div class="btn-row">
-        <button class="btn btn-orange" onclick="sendProofNotif()" data-perm-hide="proof.send_notif">🔬 إشعار بروفه</button>
+        <button class="btn btn-orange" onclick="sendProofNotifChoice()" data-perm-hide="proof.send_notif">🔬 إشعار بروفه</button>
         <button class="btn btn-ghost" onclick="editSelProof()" data-perm-hide="proof.edit">تعديل</button>
         <button class="btn btn-ghost" onclick="openTechAssign('proof')" data-perm-hide="proof.to_archive">نقل للأرشيف</button>
         <button class="btn btn-ghost" onclick="returnToDafter()" data-perm-hide="proof.back">إرجاع للدفتر</button>
@@ -1528,7 +1528,7 @@ body.theme-glass .ph h2{color:var(--blue2)}
     <div class="ph">
       <h2>الأرشيف <span class="tl-review-badge" id="archive-techlogs-badge" style="display:none" onclick="openTechLogsReviewModal('archive')"></span></h2>
       <div class="btn-row">
-        <button class="btn btn-blue" onclick="sendArcNotifOnly()" data-perm-hide="archive.send_inv">💬 إشعار</button>
+        <button class="btn btn-blue" onclick="sendArchiveNotifChoice()" data-perm-hide="archive.send_inv">💬 إشعار</button>
         <button class="btn btn-purple" onclick="sendArcInvOnly()" data-perm-hide="archive.invoice">🖨️ فاتورة</button>
         <button class="btn btn-ghost" onclick="returnToProof()" data-perm-hide="archive.back">إرجاع للبروفه</button>
         <button class="btn btn-purple" onclick="openSettle()" data-perm-hide="archive.settle">تسوية</button>
@@ -15800,7 +15800,6 @@ function openProofNotifModal(clients){
         <div class="ncc-msg" id="pfm-${i}">${safe}</div>
         <div class="ncc-actions">
           <button class="btn btn-green btn-sm" id="pfwa-${i}">💬 واتساب</button>
-          <button class="btn btn-purple btn-sm" id="pfcard-${i}">📤 كارت</button>
           <button class="btn btn-ghost btn-sm" id="pfcp-${i}">📋 نسخ</button>
           <button class="btn btn-ghost btn-sm" id="pfim-${i}">🖼️ صورة</button>
           <button class="btn btn-ghost btn-sm" id="pfhd-${i}">📥 HD</button>
@@ -15814,8 +15813,6 @@ function openProofNotifModal(clients){
     const cpBtn=document.getElementById(`pfcp-${i}`);
     const imBtn=document.getElementById(`pfim-${i}`);
     const hdBtn=document.getElementById(`pfhd-${i}`);
-    const cardBtn=document.getElementById(`pfcard-${i}`);
-    if(cardBtn)cardBtn.onclick=()=>sendNoticeCardWA({type:'proof',clientName:m.client.name,ids:m.client.ids||null,phone:m.client.phone,msg:m.msg});
     if(waBtn)waBtn.onclick=()=>wa(m.client.phone,m.msg,{client:m.client.name,type:'wa-proof',page:'البروفه'});
     if(cpBtn)cpBtn.onclick=()=>copyTxt(m.msg);
     if(imBtn)imBtn.onclick=()=>shareProofNoticeImage(m.client.name,m.client.ids||null);
@@ -15889,7 +15886,6 @@ function openMultiInvNotifModal(clients){
         <div class="ncc-msg" id="ivm-${i}">${safe}</div>
         <div class="ncc-actions">
           <button class="btn btn-green btn-sm" id="ivwa-${i}">💬 واتساب</button>
-          <button class="btn btn-purple btn-sm" id="ivcard-${i}">📤 كارت</button>
           <button class="btn btn-ghost btn-sm" id="ivcp-${i}">📋 نسخ</button>
           <button class="btn btn-ghost btn-sm" id="ivim-${i}">🖼️ صورة</button>
           <button class="btn btn-ghost btn-sm" id="ivhd-${i}">📥 HD</button>
@@ -15904,8 +15900,6 @@ function openMultiInvNotifModal(clients){
     const cpBtn=document.getElementById(`ivcp-${i}`);
     const imBtn=document.getElementById(`ivim-${i}`);
     const hdBtn=document.getElementById(`ivhd-${i}`);
-    const cardBtn=document.getElementById(`ivcard-${i}`);
-    if(cardBtn)cardBtn.onclick=()=>sendNoticeCardWA({type:'invoice',clientName:cl.name,ids:cl.ids||null,phone:cl.phone,msg:msg});
     if(waBtn)waBtn.onclick=()=>wa(cl.phone,msg,{client:cl.name,type:'wa-inv',page:'الأرشيف'});
     if(cpBtn)cpBtn.onclick=()=>copyTxt(msg);
     if(imBtn)imBtn.onclick=()=>shareInvoiceNoticeImage(cl.name,cl.ids||null);
@@ -25446,6 +25440,56 @@ function _cardPayloadFor(opts){
       amount:+t.amount||0,date:t.date||'',receiver:t.receiver||'—',
       method:boxLabel[t.box]||'كاش',num:t.num||(i+1)
     };}),totals:{before:after+paid,paid:paid,after:after}};
+}
+async // من شريط الأدوات: يبني الكارت للحالات المعلّمة (عميل واحد في المرة)
+function _cardSelRows(tableId, storeKey){
+  var ids=getSel(tableId);
+  if(!ids.length){toast('اختر حالة أولاً','err');return null;}
+  var rows=(DB.get(storeKey)||[]).filter(function(r){return ids.indexOf(r.id)>=0;});
+  if(!rows.length){toast('مفيش صفوف محددة','err');return null;}
+  var names={};rows.forEach(function(r){names[r.client]=1;});
+  var list=Object.keys(names);
+  if(list.length!==1){toast('اختر حالات عميل واحد في المرة','err');return null;}
+  var name=list[0];
+  var cl=(DB.get('clients')||[]).find(function(c){return c.name===name;})||{};
+  var phone=(rows[0]&&rows[0].phone)||cl.phone||cl.wa||'';
+  return {ids:ids,clientName:name,phone:phone};
+}
+// نافذة اختيار: رسالة نصية أو كارت
+function _notifChoice(title,onText,onCard){
+  var old=document.getElementById('_notif_choice');if(old)old.remove();
+  var d=document.createElement('div');
+  d.id='_notif_choice';
+  d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px';
+  var b='display:block;width:100%;margin-bottom:8px;padding:13px 14px;border:none;border-radius:10px;font-family:Cairo,sans-serif;font-size:14px;font-weight:800;cursor:pointer;text-align:right';
+  d.innerHTML='<div style="background:var(--bg3,#171a21);border:1px solid var(--border2,#2f343f);border-radius:14px;padding:16px;max-width:330px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.5)">'
+    +'<div style="color:#c9a84c;font-weight:900;font-size:14px;margin-bottom:12px;font-family:Cairo,sans-serif">'+title+'</div>'
+    +'<button id="_nc_text" style="'+b+';background:linear-gradient(135deg,#25D366,#128C7E);color:#fff">💬 رسالة نصية</button>'
+    +'<button id="_nc_card" style="'+b+';background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff">📤 كارت</button>'
+    +'<button id="_nc_cancel" style="'+b+';margin-bottom:0;background:var(--bg4,#232733);color:var(--text,#e7e9ee);border:1px solid var(--border2,#2f343f)">إلغاء</button>'
+    +'</div>';
+  document.body.appendChild(d);
+  var close=function(){d.remove();};
+  d.querySelector('#_nc_text').onclick=function(){close();onText();};
+  d.querySelector('#_nc_card').onclick=function(){close();onCard();};
+  d.querySelector('#_nc_cancel').onclick=close;
+  d.onclick=function(e){if(e.target===d)close();};
+}
+function sendProofNotifChoice(){
+  _notifChoice('إرسال إشعار البروفة',function(){sendProofNotif();},function(){sendProofCardSel();});
+}
+function sendArchiveNotifChoice(){
+  _notifChoice('إرسال إشعار الفاتورة',function(){sendArcNotifOnly();},function(){sendArchiveCardSel();});
+}
+function sendProofCardSel(){
+  var s2=_cardSelRows('proof-tb','proof');
+  if(!s2)return;
+  sendNoticeCardWA({type:'proof',clientName:s2.clientName,ids:s2.ids,phone:s2.phone,msg:buildProofMsg(s2.clientName,{},s2.ids)});
+}
+function sendArchiveCardSel(){
+  var s2=_cardSelRows('archive-tb','archive');
+  if(!s2)return;
+  sendNoticeCardWA({type:'invoice',clientName:s2.clientName,ids:s2.ids,phone:s2.phone,msg:buildInvoiceMsg(s2.clientName,0,{},s2.ids)});
 }
 async function sendNoticeCardWA(opts){
   opts=opts||{};
