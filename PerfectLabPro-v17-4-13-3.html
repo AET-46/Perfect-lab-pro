@@ -1461,7 +1461,7 @@ body.theme-glass .ph h2{color:var(--blue2)}
         <div class="tab" data-cat="unknown" onclick="setCatTab('proof','unknown',this)" style="display:none">غير محدد <span class="cat-cnt">0</span></div>
       </div>
       <div class="selbar"><input type="checkbox" onchange="toggleAll('proof-tb',this.checked)"><a onclick="toggleAll('proof-tb',true)">تحديد الكل</a> | <a onclick="toggleAll('proof-tb',false)">إلغاء</a><span style="margin-right:auto">المحدد: <strong id="proof-tb-sel">0</strong></span></div>
-      <div class="tbl-wrap"><table><thead><tr><th class="chk-col"></th><th>رقم الحالة / المريض</th><th>المنتج</th><th>اللون</th><th>العدد</th><th>الإجمالي</th><th>المندوب</th><th>تاريخ الاستلام</th><th style="width:36px"></th></tr></thead><tbody id="proof-tb"></tbody></table></div>
+      <div class="tbl-wrap"><table><thead><tr><th class="chk-col"></th><th>رقم الحالة / المريض</th><th>المنتج</th><th>اللون</th><th>العدد</th><th>الإجمالي</th><th>المندوب</th><th>تاريخ الاستلام</th><th style="text-align:center;width:96px">حساب الفني</th><th style="width:36px"></th></tr></thead><tbody id="proof-tb"></tbody></table></div>
       <div id="proof-empty" class="empty" style="display:none"><div class="ei">📋</div><p>لا توجد حالات في البروفه</p></div>
     </div>
   </div>
@@ -4449,9 +4449,9 @@ body.theme-glass .ph h2{color:var(--blue2)}
 <!-- TECH ASSIGN -->
 <div class="overlay" id="ov-ta">
   <div class="modal modal-md">
-    <div class="mh"><h3>تعيين الفنيين — نقل للأرشيف</h3><div class="mc-btn" onclick="closeOv('ov-ta')">✕</div></div>
+    <div class="mh"><h3 id="ta-title">تعيين الفنيين — نقل للأرشيف</h3><div class="mc-btn" onclick="closeOv('ov-ta')">✕</div></div>
     <div class="mb"><div class="ibox" id="ta-info"></div><div data-howto="tech_assign" style="margin-top:8px"></div><div class="fgrid" id="ta-fields"></div><div class="fg" style="margin-top:10px"><label>ملاحظات</label><textarea id="ta-notes"></textarea></div></div>
-    <div class="mf"><button class="btn btn-gold" onclick="doArchive()">نقل للأرشيف</button><button class="btn btn-ghost" onclick="closeOv('ov-ta')">إلغاء</button></div>
+    <div class="mf"><button class="btn btn-gold" id="ta-ok" onclick="doArchive()">نقل للأرشيف</button><button class="btn btn-ghost" onclick="closeOv('ov-ta')">إلغاء</button></div>
   </div>
 </div>
 
@@ -6809,6 +6809,29 @@ function logWaNotif(opts){
   if(logs.length>500)logs.length=500;
   DB.set('notif_log',logs);
   updateNotifBadges();
+}
+// #FEAT-NOTIFLOG-IMAGE: تسجيل إرسال الإشعار كصورة (🖼️ صورة / 📥 HD) في سجل إشعارات العملاء
+// بنفس تسجيل إرسال النص — كان الإرسال بالصورة مش بيتسجل خالص، فعدد الإشعارات اليومي يطلع أقل من الواقع.
+// نوع الإشعار (type) وصفحته (page) نفس بتوع إرسال النص، عشان فلاتر السجل والعدّ اليومي تشتغل زي ما هي.
+function _noticeImgPhone(phone){
+  let n=String(phone||'').replace(/[\s\-()]/g,'').replace(/^\+/,'').replace(/^00/,'');
+  if(/^0201[0-9]{9}$/.test(n))n=n.slice(1);
+  if(n.startsWith('0')&&n.length===11&&/^01[0-9]/.test(n))n='20'+n.slice(1);
+  return /^\d{7,15}$/.test(n)?n:String(phone||'').replace(/[^\d]/g,'');
+}
+function _noticeImgClientPhone(clientName){
+  const cl=(DB.get('clients')||[]).find(x=>x.name===clientName)||{};
+  return _noticeImgPhone(cl.whatsapp||cl.wa||cl.phone||'');
+}
+function logNoticeImageSend(clientName,phone,type,page,kind){
+  const label=(kind==='hd')?'HD':'صورة';
+  logWaNotif({
+    phone:_noticeImgPhone(phone),
+    client:clientName||'',
+    type:type||'whatsapp',
+    page:page||getCurrentPageName(),
+    text:'📷 إشعار بال'+label+' — '+(clientName||'')
+  });
 }
 function logSysEvent(msg,type,page){
   const logs=DB.get('notif_log')||[];
@@ -10498,20 +10521,108 @@ function delSelDafter(){
 function moveToProof(){
   if(!can('dafter.to_proof')){toast('ليس لديك صلاحية النقل للبروفه','err');return;}
   const ids=getSel('dafter-tb');if(!ids.length){toast('اختر حالة أولاً','err');return}
+  const d=DB.get('dafter')||[];
+  const moving=d.filter(x=>ids.includes(x.id));
+  if(!moving.length){toast('لم يتم العثور على الحالات المحددة','err');return;}
+  // FIX #PROOF-TECH-ASSIGN: لو الحالة (أو أي حالة من المختار) ليها مراحل فنيين، بنفتح
+  // نفس نافذة تعيين الفنيين بتاعت الأرشيف — بس بحقول فئة الحالة — قبل النقل للبروفه.
+  // المنتجات اللي ملهاش فنيين (متحرك/تقويم) بتتنقل مباشرة زي الأول من غير نافذة.
+  const _hasStages=moving.some(r=>getTechStagesForProduct(r.product||'').length>0);
+  if(!_hasStages){_taIds=ids;_moveRowsToProof(null,'');return;}
+  _taIds=ids;
+  openTechAssign('dafter','proof');
+}
+// النقل الفعلي للبروفه. assigned={مرحلة:فني} (فاضي لو المنتج ملهوش مراحل).
+// التعيين بيتسجل على الحالة وقت البروفه — فلوس الفنيين لسه بتتحسب وقت الأرشفة زي ما هي.
+function _moveRowsToProof(assigned,notes){
   // FIX: invalidate cache before reading to avoid stale data
   delete DB._c['dafter']; delete DB._c['proof'];
   let d=DB.get('dafter')||[];let p=DB.get('proof')||[];
-  const moving=d.filter(x=>ids.includes(x.id));
-  if(!moving.length){toast('لم يتم العثور على الحالات المحددة','err');return;}
+  const moving=d.filter(x=>_taIds.includes(x.id));
+  if(!moving.length){toast('لم يتم العثور على الحالات المحددة','err');closeOv('ov-ta');return;}
   const _ts=Date.now();
   const _todayStr=_localDay(Date.now());
-  moving.forEach((r,i)=>p.push({...r,movedAt:_ts+i,proofDate:_todayStr}));
-  const newD=d.filter(x=>!ids.includes(x.id));
+  const _asg=assigned||{};
+  moving.forEach((r,i)=>{
+    const rec={...r,movedAt:_ts+i,proofDate:_todayStr};
+    // بنحط على الحالة بس المراحل اللي تخص فئتها هي (مش مراحل فئة تانية من حالة مختارة معاها)
+    const _stagesRow=[...new Set([...getTechStagesForProduct(r.product||''),...getProofAssignStages(r.product||'')])];
+    const _old=(r.technicians||{});
+    const _t={};
+    let _touched=false;
+    _stagesRow.forEach(st=>{
+      if(Object.prototype.hasOwnProperty.call(_asg,st)){
+        _touched=true;
+        if(_asg[st])_t[st]=_asg[st];          // اللي اتشال من النافذة بيتشال من الحالة
+      } else if(_old[st]){
+        _t[st]=_old[st];                      // مرحلة مش ظاهرة في النافذة: بتفضل زي ما هي
+      }
+    });
+    if(_touched&&(Object.keys(_t).length||Object.keys(_old).length)){
+      rec.technicians=_t;
+      rec.proofTechAssignedAt=_ts+i;
+      if(notes)rec.proofTechNotes=notes;
+    }
+    p.push(rec);
+  });
+  const newD=d.filter(x=>!_taIds.includes(x.id));
   DB.set('dafter',newD);DB.set('proof',p);
   // FIX: update cache immediately after write
   DB._c['dafter']=newD;DB._c['proof']=p;
-  logActivity('dafter.to_proof',{count:moving.length,client:moving[0]?.client||'-',caseId:moving[0]?.caseId||'-',note:moving.map(r=>r.client+'#'+r.caseId).join(', ')});
-  renderDafter();renderProof();updateBadges();toast(`تم النقل للبروفه (${moving.length} حالة)`);
+  const _asgNote=Object.entries(_asg).filter(([,v])=>v).map(([st,v])=>st+' ← '+v).join(' | ');
+  logActivity('dafter.to_proof',{count:moving.length,client:moving[0]?.client||'-',caseId:moving[0]?.caseId||'-',note:moving.map(r=>r.client+'#'+r.caseId).join(', ')+(_asgNote?' — فنيين: '+_asgNote:'')});
+  closeOv('ov-ta');renderDafter();renderProof();updateBadges();toast(`تم النقل للبروفه (${moving.length} حالة)`);
+}
+// تأكيد/إلغاء اعتماد حساب الفني على حالة بروفه (تسجيل حالة بس — مفيش فلوس بتتحسب هنا)
+function toggleProofPayApproval(id){
+  if(!can('proof.to_archive')&&!can('dafter.to_proof')){toast('ليس لديك صلاحية اعتماد حساب الفني','err');return;}
+  delete DB._c['proof'];
+  const list=DB.get('proof')||[];
+  const r=list.find(x=>x.id===id);
+  if(!r){toast('الحالة مش موجودة','err');return;}
+  if(!r.technicians||!Object.values(r.technicians).filter(Boolean).length){toast('الحالة ملهاش فني متعيّن — عيّن الفني الأول','err');return;}
+  const picks=Object.entries(r.technicians||{}).filter(([,t])=>t).map(([stage,tech])=>({stage,tech}));
+  const next=!r.techPayApproved;
+  const payKey=r.payKey||r.id;
+  const _user=(window._currentUser&&(window._currentUser.name||window._currentUser.uname))||'';
+  if(next){
+    // فئة غير محددة وفيها مصممين اتنين: بنحسب واحد بس — نرفض التأكيد لحد ما يختار واحد
+    if(picks.length>1){toast('الحالة فئتها غير محددة وفيها أكتر من مصمم — سيب مصمم واحد بس قبل التأكيد','err');return;}
+    // التأكيد = احتساب فعلي للفني من تاريخ النهاردة (نفس سجل الاحتساب المبكر بتاع البروفه)
+    _addPrepayEntries(r,picks,'تأكيد حساب الفني من البروفة','proof_assign');
+  }else{
+    // إلغاء التأكيد = شيل احتساب البروفة، فالحالة ترجع تتحسب عند الأرشفة
+    DB.set('tech_prepay',_techPrepayList().filter(e=>!(e.via==='proof_assign'&&e.payKey===payKey)));
+  }
+  const upd=list.map(x=>x.id===id?{...x,payKey,techPayApproved:next,techPayApprovedAt:next?Date.now():null,techPayApprovedBy:next?_user:''}:x);
+  DB.set('proof',upd);DB._c['proof']=upd;
+  try{logActivity('proof.techpay.approve',{client:r.client||'-',caseId:r.caseId||'-',note:(next?'تأكيد واحتساب':'إلغاء تأكيد واحتساب')+' حساب الفني: '+picks.map(p=>p.stage+' ← '+p.tech).join(' | ')});}catch(e){}
+  renderProof();
+  try{if(document.getElementById('tech-rep-out'))renderTechReport();}catch(_){}
+  toast(next?'✔ تم تأكيد حساب الفني — المبلغ اتحسب من النهاردة':'تم إلغاء التأكيد — الحساب هيرجع عند الأرشفة');
+}
+// تأكيد نافذة الفنيين لما تكون مفتوحة من "نقل للبروفه"
+function doProofAssign(){
+  if(!can('dafter.to_proof')){toast('ليس لديك صلاحية النقل للبروفه','err');closeOv('ov-ta');return;}
+  const srcRows=DB.get('dafter')||[];
+  const src0=srcRows.find(x=>x.id===_taIds[0]);
+  const stages=getProofAssignStages(src0?.product||'');
+  const techs0=DB.get('technicians')||[];
+  // نفس شبكة الأمان بتاعت الأرشيف: الفني لازم يكون مُسعَّر للمرحلة
+  for(const s of stages){
+    const selEl=document.getElementById('ta-'+s);
+    const val=selEl?.value||'';
+    if(val){
+      const t=techs0.find(x=>x.name===val);
+      const qualified=t&&t.rates&&(+t.rates[s]>0);
+      if(!qualified){
+        flashFieldError(selEl,'⚠️ '+val+' مش مُسجَّل لمرحلة "'+s+'" — اختار فني مسعَّر لها أو راجع أسعار الفنيين');
+        return;
+      }
+    }
+  }
+  const assigned={};stages.forEach(s=>{assigned[s]=document.getElementById('ta-'+s)?.value||''});
+  _moveRowsToProof(assigned,document.getElementById('ta-notes').value);
 }
 
 // PROOF
@@ -10626,7 +10737,12 @@ function renderProof(){
       const dupBadge=isDup?`<span class="return-badge" style="background:rgba(234,179,8,.18);color:#eab308" title="نفس اسم العميل واسم المريض مكرر في ${_dupCount[_dupKey(r)]} حالات">⚠️ مكرر</span>`:'';
       const pfBadge=(r.payFactor===0.5)?` <span class="return-badge" style="background:rgba(239,68,68,.15);color:var(--red)" title="أجر الفنيين على هذه الحالة نص الثمن">½ نص الثمن</span>`:'';
       const clientRetBadge=isRetFromClient?`<span class="return-badge from-client" title="رجعت من العميل للمعمل بتاريخ ${esc(r.returnedFromClientAt||'')}">↩ استلمت من العميل ${esc(r.returnedFromClientAt||'')}</span>`:'';
+      const _hasTech=!!(r.technicians&&Object.values(r.technicians).filter(Boolean).length);
       const retBadge=(isRetFromArchive?`<span class="return-badge from-archive" title="أُرجع من الأرشيف بتاريخ ${esc(r.returnedAt||'')}">↩ أرشيف ${esc(r.returnedAt||'')}</span>${pfBadge}`:'')+clientRetBadge+dupBadge;
+      const techPayCell=_hasTech?(r.techPayApproved
+        ?`<button class="btn btn-sm" style="padding:2px 8px;font-size:11.5px;font-weight:800;background:rgba(34,197,94,.18);border:1px solid #22c55e;color:#22c55e" onclick="toggleProofPayApproval('${r.id}')" title="حساب الفني اتحسب من ${esc(r.techPayApprovedAt?_localDay(r.techPayApprovedAt):'')} — اضغط لإلغاء الاعتماد">✔ معتمد</button>`
+        :`<button class="btn btn-sm" style="padding:2px 8px;font-size:11.5px;font-weight:800;background:var(--bg3);border:1px solid var(--border2);color:var(--text2)" onclick="toggleProofPayApproval('${r.id}')" title="تأكيد حساب الفني — المبلغ يتحسب من النهاردة ومش هيتحسب تاني عند الأرشفة">✔ تأكيد</button>`)
+        :`<span style="color:var(--text3);font-size:11px">—</span>`;
       const linkBadge=isGrp?`<span class="case-link-badge">🔗 ${idx+1}/${rows.length}</span>`:'';
       const ownChk=`<td class="chk-col"><input type="checkbox" onclick="event.stopPropagation();rowClick(this.closest('tr'))"></td>`;
       const sharedHead=(!isGrp&&idx===0)?`<td class="grp-shared-compact" rowspan="${rows.length}"><span style="font-size:12.5px;color:var(--text2);font-weight:700">#${esc(String(r.caseId))}</span><br><strong style="font-size:14px">${esc(r.client)}</strong>${r.noteName?`<br><span style="font-size:11.5px;color:var(--teal);font-weight:600">${esc(r.noteName)}</span>`:''}${techLogsRowBadge(r,'proof')}</td>`:'';
@@ -10641,12 +10757,13 @@ function renderProof(){
       const dataRow=`<tr data-id="${esc(r.id)}" data-case="${esc(_groupKey(r))}" data-cat="${getProductionCat(r.product)}" class="${rowCls}${isGrp?' case-grp-type-row':''}" onclick="${isGrp?'rowClick(this)':'groupAwareRowClick(this)'}">
     ${ownChk}${sharedHead}
     ${typeCells}
+    <td style="text-align:center;white-space:nowrap" onclick="event.stopPropagation()">${techPayCell}</td>
     <td onclick="event.stopPropagation()"><button class="btn btn-sm" style="padding:2px 7px;font-size:12px;background:var(--bg3);border:1px solid var(--border2);color:var(--text2)" onclick="openRowDetail('${r.id}','proof')" title="عرض التفاصيل">👁️</button> <button class="btn btn-sm" style="padding:2px 7px;font-size:12px;background:var(--bg3);border:1px solid var(--border2);color:var(--gold2)" onclick="editRowProof('${r.id}')" title="تعديل هذا الصف">✏️</button> <button class="btn btn-sm" style="padding:2px 7px;font-size:12px;background:var(--bg3);border:1px solid var(--border2);color:var(--green)" onclick="openPrepay('${r.id}')" title="احتساب للفني من البروفة (قبل الأرشفة)">💰</button></td>
     <td onclick="event.stopPropagation()"><button class="row-note-btn${rowNoteCount?` has-note`:''}" onclick="openRowNote('${r.id}','${esc(String(r.caseId))}','${esc(r.client)}','proof')" title="ملاحظات الحالة">${rowNoteCount?`📝${rowNoteCount}`:'📝'}</button></td>
   </tr>`;
-      return (isGrp&&idx===0)?_grpHeadHtml(rows,10,isDup)+dataRow:dataRow;
+      return (isGrp&&idx===0)?_grpHeadHtml(rows,11,isDup)+dataRow:dataRow;
     }).join('');
-    const summaryRow=(isGrp||discount>0)?`<tr class="case-summary-row" data-grp="${esc(_groupKey(rows[0]))}"><td colspan="10">
+    const summaryRow=(isGrp||discount>0)?`<tr class="case-summary-row" data-grp="${esc(_groupKey(rows[0]))}"><td colspan="11">
       <span class="cs-label">📦 إجمالي الحالة #${esc(String(rows[0].caseId))}:</span> <span class="cs-label">${fmt(_grpSubtotal(rows))} ج</span>${discount>0?`&nbsp;—&nbsp;<span class="cs-label">خصم:</span> <span class="cs-disc">${fmt(discount)} ج</span>`:''}&nbsp;—&nbsp;<span class="cs-label">الصافي:</span> <span class="cs-net">${fmt(_grpNet(rows))} ج</span>
     </td></tr>`:'';
     return rowsHtml+summaryRow;
@@ -11081,12 +11198,19 @@ function returnToDafter(){
   delete DB._c['proof']; delete DB._c['dafter'];
   let pf=DB.get('proof')||[];let d=DB.get('dafter')||[];
   const _retAt=_localDay(Date.now());
-  d.push(...pf.filter(x=>ids.includes(x.id)).map(({movedAt,...r})=>({
+  const _returned=pf.filter(x=>ids.includes(x.id));
+  d.push(..._returned.map(({movedAt,...r})=>({
     ...r,
     returnedFrom:'proof',
     returnedAt:_retAt,
-    payFactor
+    payFactor,
+    // الرجوع للدفتر بيلغي اعتماد حساب الفني (خرجت من الخطوة اللي اتعمله فيها)
+    techPayApproved:false,techPayApprovedAt:null,techPayApprovedBy:''
   })));
+  const _retKeys=new Set(_returned.map(x=>x.payKey||x.id));
+  const _ppB=_techPrepayList();
+  const _ppA=_ppB.filter(e=>!(e.via==='proof_assign'&&_retKeys.has(e.payKey)));
+  if(_ppA.length!==_ppB.length)DB.set('tech_prepay',_ppA);
   const newPf=pf.filter(x=>!ids.includes(x.id));
   DB.set('proof',newPf);DB.set('dafter',d);
   // FIX: update cache immediately after write
@@ -11125,6 +11249,17 @@ function isImplantProduct(productName){
   return !!(m&&m.isImplant);
 }
 function _baseStage(st){return String(st||'').replace(/ زراعة$/,'');}
+// نافذة النقل للبروفه: حقل تصميم واحد بس حسب فئة المنتج —
+// زيركون (وزيركون زراعة) → تصميم زيركون | بورسلين/معدن (ومعدن زراعة) → تصميم معدن.
+// مفيش "تصميم معدن" لحالة زيركون ولا العكس: الحقل التاني مش بيتولد في الصفحة أصلاً.
+function getProofAssignStages(productName){
+  const cat=getProductionCat(productName);
+  if(cat==='removable'||cat==='orthodontic') return []; // بدون فنيين خالص
+  const imp=isImplantProduct(productName);
+  if(cat==='zirconia') return [imp?'تصميم زيركون زراعة':'تصميم زيركون'];
+  if(cat==='porcelain') return [imp?'تصميم معدن زراعة':'تصميم معدن'];
+  return [imp?'تصميم معدن زراعة':'تصميم معدن', imp?'تصميم زيركون زراعة':'تصميم زيركون']; // فئة غير محددة
+}
 function getTechStagesForProduct(productName){
   const cat=getProductionCat(productName);
   const imp=isImplantProduct(productName);
@@ -11159,12 +11294,18 @@ function techProgressBadge(r){
 }
 
 let _taSrc='dafter',_taIds=[];
-function openTechAssign(src){
+function openTechAssign(src,mode){
   _taSrc=src;_taIds=getSel(src+'-tb');
   if(!_taIds.length){toast('اختر حالة أولاً','err');return}
+  // FIX #PROOF-TECH-ASSIGN: نفس النافذة بتخدم النقل للبروفه كمان (mode='proof')
+  const _isProof=(mode==='proof');
+  const _taTtl=document.getElementById('ta-title');
+  if(_taTtl)_taTtl.textContent=_isProof?'تعيين الفنيين — نقل للبروفه':'تعيين الفنيين — نقل للأرشيف';
+  const _taOk=document.getElementById('ta-ok');
+  if(_taOk){_taOk.textContent=_isProof?'نقل للبروفه':'نقل للأرشيف';_taOk.setAttribute('onclick',_isProof?'doProofAssign()':'doArchive()');}
   const r=(DB.get(src)||[]).find(x=>x.id===_taIds[0]);
   const productName=r?.product||'';
-  const stages=getTechStagesForProduct(productName);
+  const stages=_isProof?getProofAssignStages(productName):getTechStagesForProduct(productName);
   const cat=getProductionCat(productName);
   const catLabel={'zirconia':'🔵 زيركون','porcelain':'🟤 معدن / بورسلين','removable':'🟢 متحرك','orthodontic':'🟣 تقويم','unknown':'⚪ غير محدد'}[cat]||'';
   document.getElementById('ta-info').innerHTML=`<div class="irow"><label>العميل</label><span>${esc(r?.client||'-')}</span></div><div class="irow"><label>المنتج</label><span>${esc(productName)}</span></div><div class="irow"><label>رقم الحالة</label><span>#${esc(r?.caseId||'-')}</span></div><div class="irow"><label>فئة الإنتاج</label><span style="font-weight:700">${catLabel}</span></div>${_taIds.length>1?`<div style="color:var(--orange);font-size:11px;margin-top:6px">${_taIds.length} حالات بنفس الفنيين</div>`:''}`;
@@ -11186,16 +11327,24 @@ function openTechAssign(src){
       const uniq=[...new Set(vals)];
       return uniq.length===1 ? uniq[0] : '';
     };
+    // الحالات المختارة نفسها — عشان التعيين المحفوظ على الحالة (من البروفه) يظهر معبّأ
+    const _selRows=_taIds.map(cid=>(DB.get(_taSrc)||[]).find(x=>x.id===cid)).filter(Boolean);
     document.getElementById('ta-fields').innerHTML=stages.map(s=>{
       const _pp=_prepayFor(r,s);
-      if(_pp)return `<div class="fg"><label>${esc(s)}</label><div style="background:rgba(201,168,76,.12);border:1px dashed var(--gold);border-radius:8px;padding:8px 10px;font-size:12px">💰 محاسب مسبقاً من البروفة: <strong>${esc(_pp.tech)}</strong> بتاريخ ${esc(_pp.date||'')} — مش هيتحسب تاني عند الأرشفة</div></div>`;
+      if(_pp&&_pp.via!=='proof_assign')return `<div class="fg"><label>${esc(s)}</label><div style="background:rgba(201,168,76,.12);border:1px dashed var(--gold);border-radius:8px;padding:8px 10px;font-size:12px">💰 محاسب مسبقاً من البروفة: <strong>${esc(_pp.tech)}</strong> بتاريخ ${esc(_pp.date||'')} — مش هيتحسب تاني عند الأرشفة</div></div>`;
       const qualified=techs.filter(t=>(t.rates&&t.rates[s])>0);
       const noneQualified=!qualified.length;
       const opts=noneQualified?techs:qualified; // لو مفيش حد مُسعَّر للمرحلة، نسيب الكل ظاهر مع تحذير بدل قفل الشاشة تمامًا
-      const auto=autoFillTech(s);
+      const _rowValsAll=_selRows.map(x=>(x.technicians||{})[s]).filter(Boolean);
+      const _rowConflict=new Set(_rowValsAll).size>1;
+      const _rowCand=(!_rowConflict&&_rowValsAll.length)?_rowValsAll[0]:'';
+      // لو الفني المحفوظ مش موجود في قائمة المرحلة (اتغير اسمه أو مش مُسعَّر) منعبّيهوش غلط
+      const _rowPick=(_rowCand&&opts.some(t=>t.name===_rowCand))?_rowCand:'';
+      const _ppPick=(_pp&&_pp.via==='proof_assign')?_pp.tech:'';
+      const auto=_ppPick||_rowPick||(_rowConflict?'':autoFillTech(s));
       const loggedVals=_taIds.map(cid=>getApprovedTechForStage(cid,s)).filter(Boolean);
-      const hasConflict=!auto && new Set(loggedVals).size>1;
-      return `<div class="fg"><label>${esc(s)}</label><select id="ta-${esc(s)}" data-stage="${esc(s)}"><option value="">اختياري</option>${opts.map(t=>`<option${t.name===auto?' selected':''}>${esc(t.name)}</option>`).join('')}</select>${noneQualified?'<div style="font-size:10px;color:var(--orange);margin-top:2px">⚠️ لا يوجد فني مُسعَّر لهذه المرحلة — راجع أسعار الفنيين</div>':''}${auto?'<div style="font-size:10px;color:var(--teal);margin-top:2px">✅ معبّأ تلقائيًا من تسجيل الفني المعتمد — قابل للتعديل</div>':''}${hasConflict?'<div style="font-size:10px;color:var(--orange);margin-top:2px">⚠️ الحالات المختارة مسجَّلة لفنيين مختلفين في هذه المرحلة — اختر يدويًا</div>':''}</div>`;
+      const hasConflict=(!auto && new Set(loggedVals).size>1)||_rowConflict;
+      return `<div class="fg"><label>${esc(s)}</label><select id="ta-${esc(s)}" data-stage="${esc(s)}"><option value="">اختياري</option>${opts.map(t=>`<option${t.name===auto?' selected':''}>${esc(t.name)}</option>`).join('')}</select>${noneQualified?'<div style="font-size:10px;color:var(--orange);margin-top:2px">⚠️ لا يوجد فني مُسعَّر لهذه المرحلة — راجع أسعار الفنيين</div>':''}${_ppPick?`<div style="font-size:10px;color:var(--teal);margin-top:2px">✔ اتحسب في البروفة بتاريخ ${esc(_pp.date||'')} — المبلغ ده مستبعد من حساب الأرشيف. لو غيّرت الفني هنا، احتساب القديم هيتشال ويتحسب الجديد عند الأرشفة.</div>`:(auto?`<div style="font-size:10px;color:var(--teal);margin-top:2px">✅ ${_rowPick?'معبّأ من تعيين البروفه':'معبّأ تلقائيًا من تسجيل الفني المعتمد'} — قابل للتعديل</div>`:'')}${hasConflict?'<div style="font-size:10px;color:var(--orange);margin-top:2px">⚠️ الحالات المختارة مسجَّلة لفنيين مختلفين في هذه المرحلة — اختر يدويًا</div>':''}</div>`;
     }).join('');
   }
   document.getElementById('ta-notes').value='';
@@ -11229,6 +11378,7 @@ function doArchive(){
   const moving=src.filter(x=>_taIds.includes(x.id));
   if(!moving.length){toast('لم يتم العثور على الحالات المحددة','err');closeOv('ov-ta');return;}
   const _arcTs=Date.now();
+  const _dropPP=[]; // احتسابات بروفة اتلغت لأن الفني اتغيّر في نافذة الأرشيف
   moving.forEach((r,i)=>{
     // FIX #27: preserve original ID in sourceId for traceability; generate unique archive ID
     const arcId='a_'+r.id+'_'+(_arcTs+i);
@@ -11236,7 +11386,16 @@ function doArchive(){
     const _techsRec={...assigned},_snap={};
     stages.forEach(st=>{
       const pp=_prepayFor(r,st);
-      if(pp){_techsRec[st]=pp.tech;return;}
+      if(pp){
+        const chosen=(_techsRec[st]||'').trim();
+        // اتغيّر الفني في نافذة الأرشيف: احتساب البروفة القديم بيتشال، والمرحلة تتحسب هنا للفني الجديد
+        if(pp.via==='proof_assign'&&chosen&&chosen!==pp.tech){
+          _dropPP.push(pp.id);
+          _snap[st]=getRate(st,chosen);
+          return;
+        }
+        _techsRec[st]=pp.tech;return;
+      }
       if(_techsRec[st])_snap[st]=getRate(st,_techsRec[st]);
     });
     arc.push({
@@ -11254,6 +11413,10 @@ function doArchive(){
       createdAt:r.createdAt||(_arcTs+i)
     });
   });
+  if(_dropPP.length){
+    DB.set('tech_prepay',_techPrepayList().filter(e=>!_dropPP.includes(e.id)));
+    try{logActivity('tech.prepay.undo',{note:'إلغاء احتساب بروفة لأن الفني اتغيّر عند الأرشفة ('+_dropPP.length+' مرحلة)'});}catch(e){}
+  }
   const newSrc=src.filter(x=>!_taIds.includes(x.id));
   // FIX #28: write both collections atomically and update cache
   DB.set(_taSrc,newSrc);DB.set('archive',arc);
@@ -14143,6 +14306,14 @@ function migrateTreasuryClientId(){
 }
 // ===== سجل التحديثات (يتضاف له سطر مع كل تعديل) =====
 const CHANGELOG=[
+  {date:'2026-12-14',ver:'تعيين الفنيين وقت البروفه',title:'نقل الحالة للبروفه بقى بيفتح نافذة تعيين الفنيين — نفس نافذة الأرشيف بحقول فئة الحالة',
+   items:[
+    'زرار "نقل للبروفه" في الدفتر بقى بيفتح نافذة تعيين الفنيين قبل النقل، وبتحفظ التعيين على الحالة وهي في البروفه. الحالات اللي ملهاش فنيين (متحرك/تقويم) بتتنقل مباشرة زي الأول.',
+    'النافذة فيها حقل تصميم واحد بس حسب المنتج: حالة الزيركون بتظهر فيها "مين صمم زيركون" بس، وحالة البورسلين/المعدن بتظهر فيها "مين صمم معدن" بس — الحقل التاني مش بيتولد خالص. ولو المنتج متعلّم "زراعة" بياخد مرحلة تصميم الزراعة (تصميم زيركون زراعة / تصميم معدن زراعة) عشان يطابق نافذة الأرشيف وسعرها.',
+    'التعيين المحفوظ وقت البروفه بيظهر معبّأ لما تنقل الحالة للأرشيف، فتعدّله أو تسيبه زي ما هو. حساب فلوس الفنيين زي ما هو بالظبط: بيتحسب وقت الأرشفة بس، والتعيين وقت البروفه تسجيل مش فلوس.',
+    'تقرير الفنيين: البروفات اللي اتعيّن عليها فني بقت تظهر في تبويب جديد "🧾 بروفات بدون حساب" — بالعميل والمنتج والمرحلة والعدد من غير أي مبلغ، ومش داخلة في إجمالي أي فني. الفرق باين في التقرير بين الشغل المحسوب والبروفات اللي لسه.',
+    'زرار "✔ تأكيد الحساب ونقل للبروفه" في نافذة البروفه، وزرار ✔ على كل حالة بروفه في الجدول، بيثبّتوا اعتماد حساب الفني على الحالة (حساب معتمد / غير معتمد) — من غير أي مبلغ يتصرف أو يتحسب في اللحظة دي؛ الحساب لسه بيتم وقت النقل للأرشيف.'
+   ]},
   {date:'2026-12-06',ver:'التسوية التراكمية + تحويل للراتب + أرصدة الموردين',title:'التسوية بقت تراكمية، والتحويل للراتب رجع، ورصيد المورد الافتتاحي من غير تاريخ مبقاش يصفّر المورد',
    items:[
     'الرواتب: زرار "تسوية" مبقاش يقول "مفيش باقي على الشهر ده" — بقى بيفتح شاشة بتعرض كل شهور الموظف اللي عليها حركة مع إجمالي الباقي وإجمالي المدفوع زيادة، وفيه زرار "تسوية كل الباقي" يصفّرهم مرة واحدة.',
@@ -14292,7 +14463,10 @@ const HOWTOS={
   tech_assign:{title:'نقل للأرشيف: إزاي بيتحدد الفنيين؟',points:[
     'المراحل حسب المنتج: زيركون (تصميم، خراطة، بناء، تفنيش) | بورسلين ومعدن (تصميم معدن، ليزر، تفنيش، بناء) | المتحرك والتقويم بدون فنيين.',
     'منتج الزراعة (متعلّم 🦷 في الأسعار) بيظهر له "تصميم زيركون/معدن زراعة" <b>بدل</b> التصميم العادي، مش الاتنين.',
-    'المرحلة اللي اتحاسبت من البروفة بتظهر مقفولة باسم فنيها ومبتتحسبش تاني. وفني كل مرحلة بيتختار من المُسعَّرين ليها، وسعره بيتثبّت على الحالة.'
+    'المرحلة اللي اتحاسبت من البروفة بتظهر مقفولة باسم فنيها ومبتتحسبش تاني. وفني كل مرحلة بيتختار من المُسعَّرين ليها، وسعره بيتثبّت على الحالة.',
+    'نفس النافذة بتفتح وقت <b>النقل للبروفه</b> كمان، بس بحقل تصميم واحد حسب المنتج: <b>مين صمم زيركون</b> لحالة الزيركون، و<b>مين صمم معدن</b> لحالة البورسلين/المعدن (وتصميم الزراعة لو المنتج زراعة). التعيين بيتسجل على الحالة في البروفه وبيظهر معبّأ وقت الأرشفة — بس الحساب (الفلوس) لسه بيتم وقت الأرشفة.',
+    'البروفات المتعيّن عليها فني بتظهر في تقرير الفنيين تحت تبويب <b>🧾 بروفات بدون حساب</b> — للعلم بس، من غير مبلغ ومش داخلة في إجمالي حسابه.',
+    'في زرار <b>✔ تأكيد الحساب</b> في نافذة البروفه وعلى كل حالة بروفه في الجدول: بيثبّت اعتماد حساب الفني على الحالة (معتمد / غير معتمد) — اعتماد فقط، والحساب بالمبلغ لسه بيتم وقت الأرشفة.'
   ]},
   prepay:{title:'الاحتساب للفني من البروفة',points:[
     'بتحاسب فني على مرحلة <b>قبل الأرشفة</b>، وبتدخل في حسابه بتاريخ النهارده.',
@@ -15088,12 +15262,14 @@ function copyInvMsg(){
 function shareInvDocImage(){
   const nm=document.getElementById('inv-client-name')?.textContent;
   if(!nm||nm==='—'){toast('افتح فاتورة أولاً','err');return;}
+  logNoticeImageSend(nm,_noticeImgClientPhone(nm),'wa-inv',getCurrentPageName(),'image');
   const msg=buildInvoiceMsg(nm,0,{},_invDocCtx&&_invDocCtx.clientName===nm?_invDocCtx.selectedIds:null);
   shareMsgAsImage(msg,'فاتورة-'+nm);
 }
 function shareInvDocImageHD(){
   const nm=document.getElementById('inv-client-name')?.textContent;
   if(!nm||nm==='—'){toast('افتح فاتورة أولاً','err');return;}
+  logNoticeImageSend(nm,_noticeImgClientPhone(nm),'wa-inv',getCurrentPageName(),'hd');
   const msg=buildInvoiceMsg(nm,0,{},_invDocCtx&&_invDocCtx.clientName===nm?_invDocCtx.selectedIds:null);
   downloadMsgAsImageHD(msg,'فاتورة-'+nm);
 }
@@ -16624,7 +16800,7 @@ function _techBalance(name,from,to){
 
 // ===== احتساب مبكر للفني من البروفة =====
 let _ppRecId=null;
-function _addPrepayEntries(rec,picks,note){
+function _addPrepayEntries(rec,picks,note,via){
   const payKey=rec.payKey||rec.id;
   const list=_techPrepayList().slice();
   let added=0;
@@ -16633,7 +16809,7 @@ function _addPrepayEntries(rec,picks,note){
     const qty=(+rec.qty||0)*((rec.payFactor===0.5)?0.5:1);
     list.push({id:'pp'+Date.now().toString(36)+i+Math.random().toString(36).slice(2,6),payKey,sourceId:rec.id,caseNo:String(rec.caseId||''),
       client:rec.client||'',clientId:rec.clientId||'',noteName:rec.noteName||'',product:rec.product||'',qty,
-      tech:pk.tech,stage:pk.stage,rate:getRate(pk.stage,pk.tech),date:today(),note:note||'',createdAt:Date.now()});
+      tech:pk.tech,stage:pk.stage,rate:getRate(pk.stage,pk.tech),date:today(),note:note||'',via:via||'',createdAt:Date.now()});
     added++;
   });
   if(added)DB.set('tech_prepay',list);
@@ -16677,7 +16853,7 @@ function savePrepay(){
   }
   if(!picks.length){toast('اختار فني لمرحلة واحدة على الأقل','err');return;}
   const res=_addPrepayEntries(r,picks,document.getElementById('pp-notes').value);
-  if(res.added&&!r.payKey)DB.set('proof',proofs.map(x=>x.id===r.id?{...x,payKey:res.payKey}:x));
+  if(res.added)DB.set('proof',proofs.map(x=>x.id===r.id?{...x,payKey:res.payKey,techPayApproved:true,techPayApprovedAt:Date.now(),techPayApprovedBy:(window._currentUser&&(window._currentUser.name||window._currentUser.uname))||''}:x));
   if(res.added)logActivity('tech.prepay',{client:r.client||'-',note:'احتساب مبكر: '+picks.map(p=>p.stage+' ← '+p.tech).join(' | ')});
   closeOv('ov-prepay');
   renderProof();
@@ -16688,7 +16864,19 @@ function undoPrepay(id){
   const e=_techPrepayList().find(x=>x.id===id);
   if(!e)return;
   confirm2('✖ إلغاء الاحتساب المبكر','إلغاء احتساب "'+e.stage+'" لـ '+e.tech+' على حالة '+(e.client||'')+'؟ المرحلة هترجع تتحسب عند الأرشفة.',()=>{
-    DB.set('tech_prepay',_techPrepayList().filter(x=>x.id!==id));
+    const _after=_techPrepayList().filter(x=>x.id!==id);
+    DB.set('tech_prepay',_after);
+    // لو مبقاش فيه أي احتساب على الحالة، بنشيل علامة الاعتماد كمان
+    try{
+      if(!_after.some(x=>x.payKey===e.payKey)){
+        delete DB._c['proof'];
+        const _pf=DB.get('proof')||[];
+        if(_pf.some(x=>(x.payKey||x.id)===e.payKey)){
+          const _upd=_pf.map(x=>(x.payKey||x.id)===e.payKey?{...x,techPayApproved:false,techPayApprovedAt:null,techPayApprovedBy:''}:x);
+          DB.set('proof',_upd);DB._c['proof']=_upd;
+        }
+      }
+    }catch(_){}
     logActivity('tech.prepay.undo',{client:e.client||'-',note:'إلغاء احتساب مبكر: '+e.stage+' ← '+e.tech});
     closeOv('ov-prepay');
     try{renderProof();}catch(_){}
@@ -16841,6 +17029,23 @@ function sendTechStatementWA(name){
   waOrCopy(lines.join('\n'),{type:'tech',name:name});
 }
 
+// بروفات عليها تعيين فنيين — للعلم بس: بدون مبلغ وبره إجمالي حساب أي فني
+function _proofAssignRows(fromVal,toVal,filterTech){
+  const out=[];
+  (DB.get('proof')||[]).forEach(r=>{
+    const techs=r.technicians||{};
+    const d=r.proofDate||r.date||'';
+    if(fromVal&&d<fromVal)return;
+    if(toVal&&d>toVal)return;
+    Object.entries(techs).forEach(([st,t])=>{
+      if(!t)return;
+      if(filterTech&&t!==filterTech)return;
+      const _pp=_techPrepayList().find(e=>e.payKey===(r.payKey||r.id)&&e.stage===st);
+      out.push({tech:t,stage:st,client:r.client||'',patient:r.noteName||'',product:r.product||'',qty:+r.qty||0,date:d,caseId:r.caseId||'',approved:!!r.techPayApproved,amt:_pp?((+_pp.qty||0)*(+_pp.rate||0)):null});
+    });
+  });
+  return out;
+}
 function renderTechReport(){
   initTechRepFilters();
   initRepDates('tr-rep-from','tr-rep-to','renderTechReport');
@@ -16859,6 +17064,8 @@ function renderTechReport(){
 
   const techMap=buildTechMap(filtered,filterTech);
   const techNames=Object.keys(techMap).sort();
+  // بروفات متعيّن عليها فنيين: بتتعرض للعلم بس، ومش بتدخل في grandTotal ولا في أي حساب
+  const proofRows=_proofAssignRows(fromVal,toVal,filterTech);
 
   // حساب الإجمالي
   let grandTotal=0;
@@ -16872,9 +17079,10 @@ function renderTechReport(){
   document.getElementById('tech-rep-stats').innerHTML=`
     <div class="stat" style="--c:var(--blue)"><label>الفنيين في التقرير</label><div class="val">${techNames.length}</div><div class="sub">فني</div></div>
     <div class="stat" style="--c:var(--gold)"><label>إجمالي المستحقات</label><div class="val">${fmt(grandTotal)}</div><div class="sub">${c}</div></div>
-    <div class="stat" style="--c:var(--green)"><label>الحالات المصدر</label><div class="val">${filtered.length}</div><div class="sub">حالة مكتملة</div></div>`;
+    <div class="stat" style="--c:var(--green)"><label>الحالات المصدر</label><div class="val">${filtered.length}</div><div class="sub">حالة مكتملة</div></div>
+    <div class="stat" style="--c:var(--orange)"><label>بروفات قبل الأرشفة</label><div class="val">${proofRows.length}</div><div class="sub">سطر — الحالة موضّحة</div></div>`;
 
-  if(!techNames.length){
+  if(!techNames.length&&!proofRows.length){
     document.getElementById('tech-rep-out').innerHTML=`<div class="empty"><div class="ei">👨‍🔧</div><p>لا توجد بيانات للفنيين في هذه الفترة</p></div>`;
     return;
   }
@@ -16978,12 +17186,49 @@ function renderTechReport(){
     </div>`;
   }).join('');
 
+  // --- بروفات بدون حساب (للعرض فقط) ---
+  const proofCards=(()=>{
+    if(!proofRows.length)return `<div class="empty"><div class="ei">🧾</div><p>مفيش بروفات متعيّن عليها فنيين في الفترة دي</p></div>`;
+    const names=[...new Set(proofRows.map(x=>x.tech))].sort();
+    const head=`<div class="card" style="margin-bottom:14px;border:1px dashed var(--orange)">
+      <div class="card-head" style="background:linear-gradient(135deg,rgba(249,115,22,.12),transparent)">
+        <h3>🧾 بروفات قبل الأرشفة</h3>
+        <span style="font-size:11.5px;color:var(--orange);font-weight:700">المتحسب منها داخل في إجمالي الفني فوق — والباقي لسه</span>
+      </div>
+      <div style="padding:10px 14px;font-size:11.5px;color:var(--text2);line-height:1.9">دي الحالات اللي اتعيّن عليها فني وهي لسه في البروفه. «اتحسب في البروفة» = حد ضغط تأكيد الحساب فالمبلغ دخل حساب الفني من تاريخ التأكيد (وهو محسوب فوق في «📊 إجمالي»)، و«بدون حساب» = لسه ما اتأكدش وهيتحسب عند النقل للأرشيف. الحالة اللي اتحسبت في البروفة مش بتتحسب تاني عند الأرشفة.</div>
+    </div>`;
+    return head+names.map(name=>{
+      const rows=proofRows.filter(x=>x.tech===name).sort((a,b)=>a.date.localeCompare(b.date));
+      const body=rows.map((x,i)=>`<tr>
+        <td style="font-size:11px;color:var(--text3);text-align:center">${i+1}</td>
+        <td><strong style="font-size:12px">${esc(x.client)}</strong></td>
+        <td style="font-size:11px;color:var(--teal)">${esc(x.patient||'—')}</td>
+        <td style="font-size:11px">${esc(x.product)}</td>
+        <td style="text-align:center">${x.qty}</td>
+        <td style="text-align:center;font-size:11px;color:var(--text2);white-space:nowrap">${esc(x.date||'—')}</td>
+        <td style="white-space:nowrap">${esc(x.stage)}</td>
+        <td style="text-align:center;font-size:11px;font-weight:700;white-space:nowrap;color:${x.approved?'#22c55e':'var(--orange)'}">${x.approved?('اتحسب في البروفة — '+fmt(x.amt||0)+' '+c):'بدون حساب'}</td>
+      </tr>`).join('');
+      return `<div class="card" style="margin-bottom:14px">
+        <div class="card-head" style="background:linear-gradient(135deg,rgba(249,115,22,.08),transparent)">
+          <h3>👨‍🔧 ${esc(name)}</h3>
+          <span style="font-size:12px;color:var(--orange);font-weight:700">${rows.length} سطر بروفة — ${rows.filter(x=>x.approved).length?rows.filter(x=>x.approved).length+' متحسب':''}${rows.filter(x=>x.approved).length&&rows.filter(x=>!x.approved).length?' / ':''}${rows.filter(x=>!x.approved).length?rows.filter(x=>!x.approved).length+' بدون حساب':''}</span>
+        </div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th style="text-align:center">#</th><th>العميل</th><th>المريض</th><th>المنتج</th><th style="text-align:center">العدد</th><th style="text-align:center">تاريخ البروفه</th><th>المرحلة</th><th style="text-align:center">الحساب</th></tr></thead>
+          <tbody>${body}</tbody>
+        </table></div>
+      </div>`;
+    }).join('');
+  })();
+
   document.getElementById('tech-rep-out').innerHTML=`
-    <!-- تبويبات ثلاثة -->
+    <!-- تبويبات أربعة -->
     <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
       <button id="trv-sum-btn" onclick="switchTechView('summary')" class="btn btn-gold btn-sm">📊 إجمالي</button>
       <button id="trv-det-btn" onclick="switchTechView('detail')" class="btn btn-ghost btn-sm">🔍 تفصيلي بالمراحل</button>
       <button id="trv-cas-btn" onclick="switchTechView('cases')" class="btn btn-ghost btn-sm">📋 كشف الحالات</button>
+      <button id="trv-prf-btn" onclick="switchTechView('proof')" class="btn btn-ghost btn-sm" style="border-color:var(--orange);color:var(--orange)">🧾 بروفات (قبل الأرشفة)</button>
     </div>
 
     <!-- إجمالي -->
@@ -16992,7 +17237,7 @@ function renderTechReport(){
         <div class="card-head"><h3>📊 ملخص إجمالي الفنيين</h3></div>
         <div class="tbl-wrap"><table>
           <thead><tr><th>الفني</th><th style="text-align:center">الحالات</th><th style="text-align:center">الوحدات</th><th style="text-align:center">المستحق</th></tr></thead>
-          <tbody>${summaryRows}</tbody>
+          <tbody>${summaryRows||'<tr><td colspan="4" style="text-align:center;color:var(--text3);padding:14px">لا يوجد شغل محسوب في الفترة دي</td></tr>'}</tbody>
           <tfoot><tr style="background:var(--bg3)">
             <td colspan="3" style="font-weight:800;text-align:right;padding:8px 12px">الإجمالي الكلي</td>
             <td style="text-align:center;font-weight:900;color:var(--gold2);font-size:15px">${fmt(grandTotal)} ${c}</td>
@@ -17005,7 +17250,10 @@ function renderTechReport(){
     <div id="trv-detail" style="display:none">${detailCards}</div>
 
     <!-- كشف الحالات -->
-    <div id="trv-cases" style="display:none">${casesCards}</div>`;
+    <div id="trv-cases" style="display:none">${casesCards}</div>
+
+    <!-- بروفات بدون حساب -->
+    <div id="trv-proof" style="display:none">${proofCards}</div>`;
 }
 
 // ================================================================
@@ -17049,10 +17297,18 @@ function openRowDetail(id,source){
       {label:_balWord(clientDebt),val:'<span style="color:'+(clientDebt>0.005?'var(--red)':'var(--green)')+';font-weight:700">'+fmt(Math.abs(clientDebt))+' '+c+'</span>'}
     );
     if(rec.technicians&&Object.keys(rec.technicians).length){
-      const techList=Object.entries(rec.technicians).filter(([,v])=>v).map(([s,t])=>s+': '+t).join(' | ');
+      const techList=Object.entries(rec.technicians).filter(([,v])=>v).map(([s,t])=>s+': '+t+(_prepayFor(rec,s)?' <span style="color:var(--teal);font-size:11px">(اتحسب في البروفة)</span>':'')).join(' | ');
       fields.push({label:'الفنيين',val:techList});
     }
     if(rec.archNotes)fields.push({label:'ملاحظات الأرشيف',val:rec.archNotes});
+  }
+  if(src!=='archive'&&rec.technicians&&Object.keys(rec.technicians).length){
+    const _techList=Object.entries(rec.technicians).filter(([,v])=>v).map(([st,t])=>st+': '+t).join(' | ');
+    fields.push({label:'الفنيين',val:_techList});
+  }
+  if(src!=='archive'&&rec.proofTechNotes)fields.push({label:'ملاحظات تعيين الفنيين',val:rec.proofTechNotes});
+  if(src==='proof'&&rec.technicians&&Object.values(rec.technicians).filter(Boolean).length){
+    fields.push({label:'حساب الفني',val:rec.techPayApproved?('<span style="color:var(--green);font-weight:700">✔ معتمد</span>'+(rec.techPayApprovedAt?' بتاريخ '+_localDay(rec.techPayApprovedAt):'')):'<span style="color:var(--text3)">غير معتمد</span>'});
   }
   if(rec.returnedFrom){
     fields.push({label:'أُرجع من',val:({proof:'البروفه',archive:'الأرشيف'})[rec.returnedFrom]||rec.returnedFrom});
@@ -17068,9 +17324,12 @@ function switchTechView(view){
   document.getElementById('trv-summary').style.display=view==='summary'?'':'none';
   document.getElementById('trv-detail').style.display=view==='detail'?'':'none';
   document.getElementById('trv-cases').style.display=view==='cases'?'':'none';
+  const _prfEl=document.getElementById('trv-proof');if(_prfEl)_prfEl.style.display=view==='proof'?'':'none';
   document.getElementById('trv-sum-btn').className='btn btn-sm '+(view==='summary'?'btn-gold':'btn-ghost');
   document.getElementById('trv-det-btn').className='btn btn-sm '+(view==='detail'?'btn-gold':'btn-ghost');
   document.getElementById('trv-cas-btn').className='btn btn-sm '+(view==='cases'?'btn-gold':'btn-ghost');
+  const _prfBtn=document.getElementById('trv-prf-btn');
+  if(_prfBtn){_prfBtn.className='btn btn-sm '+(view==='proof'?'btn-gold':'btn-ghost');_prfBtn.style.borderColor='var(--orange)';_prfBtn.style.color=view==='proof'?'':'var(--orange)';}
 }
 
 // OLD sendTechReportWA removed — replaced by summary-only version in new engine
@@ -24338,6 +24597,7 @@ function _shareOrDownloadDocBlob(blob,fileNameBase){
 // زر "🖼️ صورة" لإشعار البروفة — بنفس تصميم كشف الحساب الرسمي بالظبط
 function shareProofNoticeImage(clientName,selectedIds){
   const {id:_cid}=_resolveClientKey(clientName);
+  logNoticeImageSend(clientName,_noticeImgClientPhone(clientName),'wa-proof','البروفه','image');
   const li=DB.get('labinfo')||{};
   const c=cur();
   const cl=(DB.get('clients')||[]).find(x=>x.id===_cid||x.name===clientName)||{};
@@ -24350,6 +24610,7 @@ function shareProofNoticeImage(clientName,selectedIds){
 // زر "📥 HD" لإشعار البروفة — نفس المنطق المطبّق على إشعار الفاتورة وكشف الحساب
 function downloadProofNoticeImageHD(clientName,selectedIds){
   const {id:_cid}=_resolveClientKey(clientName);
+  logNoticeImageSend(clientName,_noticeImgClientPhone(clientName),'wa-proof','البروفه','hd');
   const li=DB.get('labinfo')||{};
   const c=cur();
   const cl=(DB.get('clients')||[]).find(x=>x.id===_cid||x.name===clientName)||{};
@@ -24362,6 +24623,7 @@ function downloadProofNoticeImageHD(clientName,selectedIds){
 // زر "🖼️ صورة" لإشعار الفاتورة — عمودين (البروفات + فاتورة مبيعات) بنفس تصميم كشف الحساب
 function shareInvoiceNoticeImage(clientName,selectedIds){
   const {id:_cid}=_resolveClientKey(clientName);
+  logNoticeImageSend(clientName,_noticeImgClientPhone(clientName),'wa-inv','الأرشيف','image');
   const li=DB.get('labinfo')||{};
   const c=cur();
   const cl=(DB.get('clients')||[]).find(x=>x.id===_cid||x.name===clientName)||{};
@@ -24379,6 +24641,7 @@ function shareInvoiceNoticeImage(clientName,selectedIds){
 // الوضوح أعلى من النسخة العادية. راجع FIX #DOC-IMAGE-HD-DOWNLOAD فوق في _buildDocImageBlob.
 function downloadInvoiceNoticeImageHD(clientName,selectedIds){
   const {id:_cid}=_resolveClientKey(clientName);
+  logNoticeImageSend(clientName,_noticeImgClientPhone(clientName),'wa-inv','الأرشيف','hd');
   const li=DB.get('labinfo')||{};
   const c=cur();
   const cl=(DB.get('clients')||[]).find(x=>x.id===_cid||x.name===clientName)||{};
