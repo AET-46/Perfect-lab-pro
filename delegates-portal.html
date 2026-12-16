@@ -672,6 +672,88 @@ function shiftToday(ts){
 }
 
 // ═══════════════════════════════════════
+// سجل الزيارات — مين حفظ الزيارة فعلاً (١٦ ديسمبر ٢٠٢٦)
+// ═══════════════════════════════════════
+// سجل الزيارة نفسه بيتسجل باسم المندوب اللي الزيارة متسجلة عليه (delegate)، وده
+// مش دليل إن هو اللي حفظها. الجزء ده بيكتب سطر مستقل في مسار منفصل ومعزول
+// data/shared/visit_log (مش بيلمس activityLog بتاع السيستم الكبير ومش بيتكتب عليه)
+// وفيه: المستخدم اللي كان داخل فعلاً + بصمة الجهاز + وقت فتح الجلسة.
+// كل حاجة هنا جوه try/catch — لو السجل فشل، حفظ الزيارة نفسه مايتأثرش.
+function _dpDeviceId(){
+  try{
+    let d=localStorage.getItem('dp_device_id');
+    if(!d){d='dev_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);localStorage.setItem('dp_device_id',d);}
+    return d;
+  }catch(e){return 'dev_unknown';}
+}
+function _dpDeviceInfo(){
+  let os='-',app='-',scr='-';
+  try{
+    const ua=navigator.userAgent||'';
+    if(/Android/i.test(ua))os='Android';
+    else if(/iPhone|iPad|iPod/i.test(ua))os='iOS';
+    else if(/Windows/i.test(ua))os='Windows';
+    else if(/Mac OS X/i.test(ua))os='Mac';
+    if(/FBAN|FBAV/i.test(ua))app='Facebook';
+    else if(/Instagram/i.test(ua))app='Instagram';
+    else if(/WhatsApp/i.test(ua))app='WhatsApp';
+    else if(/SamsungBrowser/i.test(ua))app='Samsung Internet';
+    else if(/Chrome/i.test(ua))app='Chrome';
+    else if(/Safari/i.test(ua))app='Safari';
+    if(typeof screen!=='undefined'&&screen.width)scr=screen.width+'x'+screen.height;
+  }catch(e){}
+  return {deviceId:_dpDeviceId(),os:os,app:app,screen:scr};
+}
+function _dpSessionStart(){
+  try{
+    let v=sessionStorage.getItem('dp_session_start');
+    if(!v){v=String(Date.now());sessionStorage.setItem('dp_session_start',v);}
+    return +v;
+  }catch(e){return null;}
+}
+function _dpLocalDate(ts){
+  try{
+    const d=new Date(ts||Date.now());
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }catch(e){return '-';}
+}
+// action: visit.add / visit.edit / visit.delete / visit.backfill / delegate.login / delegate.login_failed / delegate.logout
+async function _logVisitEvent(action,rec,extra){
+  try{
+    if(typeof fbUpdate!=='function')return;
+    const dev=_dpDeviceInfo();
+    const now=Date.now();
+    const e={
+      id:'vl_'+now+'_'+Math.random().toString(36).slice(2,7),
+      ts:now,
+      date:_dpLocalDate(now),
+      time:new Date(now).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}),
+      user:(_user&&_user.name)||'مجهول',
+      userId:(_user&&_user.id)||'-',
+      role:'مندوب',
+      action:action,
+      visitId:(rec&&rec.id!=null)?String(rec.id):null,
+      prospectId:(rec&&rec.prospectId!=null)?String(rec.prospectId):null,
+      doctor:(rec&&rec.doctor)||null,
+      result:(rec&&rec.result)||null,
+      visitDate:(rec&&rec.date)||null,
+      delegate:(rec&&rec.delegate)||null,
+      deviceId:dev.deviceId,
+      device:dev.os+' / '+dev.app,
+      screen:dev.screen,
+      sessionStart:_dpSessionStart()
+    };
+    if(extra&&typeof extra==='object')Object.keys(extra).forEach(k=>{e[k]=extra[k];});
+    // مقسّم بالشهر (data/shared/visit_log/2026-12) عشان القراءة تفضل خفيفة مع الوقت
+    // ومهلة ٢.٥ ثانية: لو النت بطيء، السجل مايعطّلش الحفظ ولا تسجيل الخروج
+    await Promise.race([
+      fbUpdate('data/shared/visit_log/'+String(e.date).slice(0,7),{[e.id]:e}),
+      new Promise(r=>setTimeout(r,2500))
+    ]);
+  }catch(err){console.warn('visit log failed:',err&&(err.code||err.message));}
+}
+
+// ═══════════════════════════════════════
 // محافظات ومدن مصر (لقوائم العنوان)
 // ═══════════════════════════════════════
 const EGY_CITIES={
@@ -727,7 +809,10 @@ async function doLogin(){
     }
     const users=toArr(await fbGet('data/shared/users'));
     const u=users.find(x=>x.role==='delegate'&&(x.name===uname||x.email===uname)&&x.active!==false);
-    if(!u||!(await verifyPassword(pass,u.passHash||u.pass||''))){showErr();return;}
+    if(!u||!(await verifyPassword(pass,u.passHash||u.pass||''))){
+      _logVisitEvent('delegate.login_failed',null,{note:'محاولة دخول فاشلة',triedUser:uname});
+      showErr();return;
+    }
     // ترقية كلمة سر قديمة (نص عادي) لهاش بعد دخول ناجح — تحديث حقلين فقط في سجل المستخدم نفسه، وأي فشل يُتجاهل ولا يمنع الدخول
     try{
       if(!_isHash(u.passHash||u.pass||'')){
@@ -741,6 +826,8 @@ async function doLogin(){
     const del=delegates.find(d=>d.name===u.name)||{};
     _user={name:u.name,id:del.id||u.uid||u.name,commRate:del.comm||0,salary:del.salary||0};
     localStorage.setItem('dp_user',JSON.stringify(_user));
+    try{sessionStorage.setItem('dp_session_start',String(Date.now()));}catch(e){}
+    _logVisitEvent('delegate.login',null,{note:'تسجيل دخول ناجح'});
     showApp();
   }catch(e){
     console.error(e);
@@ -752,8 +839,9 @@ async function doLogin(){
 function showErr(m='اسم المستخدم أو كلمة المرور غلط'){
   const el=document.getElementById('lg-err');el.textContent=m;el.style.display='block';
 }
-function doLogout(){
+async function doLogout(){
   if(!confirm('تسجيل الخروج؟'))return;
+  await _logVisitEvent('delegate.logout',null,{note:'تسجيل خروج'});
   _user=null;localStorage.removeItem('dp_user');location.reload();
 }
 
@@ -761,6 +849,7 @@ function doLogout(){
 // APP
 // ═══════════════════════════════════════
 function showApp(){
+  try{if(!sessionStorage.getItem('dp_session_start'))sessionStorage.setItem('dp_session_start',String(Date.now()));}catch(e){}
   document.getElementById('login-screen')?.classList.add('hidden');
   ['main-header','main-tabs','main-content'].forEach(id=>document.getElementById(id).style.display=id==='main-content'?'block':'flex');
   document.getElementById('hd-name').textContent=_user.name;
@@ -2310,6 +2399,7 @@ async function backfillOldVisits(){
       updates[key]={id:key,delegate:p.delegate,prospectId:p.id,doctor:p.doctor,date:shiftToday(p.createdAt),result:'new',notes:p.notes||'',createdAt:p.createdAt||Date.now(),backfilled:true};
     });
     await fbUpdate('data/shared/prospect_visits',updates);
+    await _logVisitEvent('visit.backfill',null,{count:missing.length,note:'تعبئة رجعية لأطباء بدون زيارة: '+missing.slice(0,20).map(p=>p.doctor).join('، ')});
     const mineNew=Object.values(updates).filter(v=>_sameDelegateName(v.delegate,_user.name));
     if(mineNew.length)_myVisits=[...mineNew,..._myVisits];
     toast(`✅ تم إنشاء ${missing.length} زيارة أولى لكل المناديب`);
@@ -2348,6 +2438,7 @@ async function cleanupDuplicateVisits(){
     const updates={};
     toDelete.forEach(v=>{updates[v.id]=null;}); // null في fbUpdate بيحذف المفتاح
     await fbUpdate('data/shared/prospect_visits',updates);
+    await _logVisitEvent('visit.delete',null,{count:toDelete.length,note:'حذف زيارات مكررة: '+toDelete.slice(0,20).map(v=>v.doctor+' #'+v.id).join('، '),deletedVisitIds:toDelete.slice(0,50).map(v=>String(v.id))});
     const deletedIds=new Set(toDelete.map(v=>String(v.id)));
     _myVisits=_myVisits.filter(v=>!deletedIds.has(String(v.id)));
     toast(`✅ اتحذفت ${toDelete.length} زيارة مكررة`);
@@ -2706,8 +2797,10 @@ async function submitNewProspect(){
 
     // تسجيل أول زيارة تلقائيًا مع إضافة العميل — عشان تظهر في تاب "متابعة زيارة" وفي التقرير اليومي
     const visitId='nv'+id;
-    const visitRec={id:visitId,delegate:_user.name,prospectId:id,doctor,date:shiftToday(),result:'new',notes:rec.notes,createdAt:Date.now()};
+    const visitRec={id:visitId,delegate:_user.name,prospectId:id,doctor,date:shiftToday(),result:'new',notes:rec.notes,createdAt:Date.now(),
+      savedBy:{name:_user.name,id:_user.id||'-',at:Date.now(),deviceId:_dpDeviceId()}};
     await fbUpdate('data/shared/prospect_visits',{[visitId]:visitRec});
+    await _logVisitEvent('visit.add',visitRec,{note:'أول زيارة تلقائية مع إضافة العميل'});
     _myVisits=[visitRec,..._myVisits];
 
     toast('✅ تم حفظ الزيارة');
@@ -2809,8 +2902,10 @@ async function saveVisit(){
   }
   try{
     const id=Date.now();
-    const rec={id,delegate:_user.name,prospectId,doctor,date,result,notes,createdAt:Date.now()};
+    const rec={id,delegate:_user.name,prospectId,doctor,date,result,notes,createdAt:Date.now(),
+      savedBy:{name:_user.name,id:_user.id||'-',at:Date.now(),deviceId:_dpDeviceId()}};
     await fbUpdate('data/shared/prospect_visits',{[id]:rec});
+    await _logVisitEvent('visit.add',rec);
     // تحديث حالة العميل المحتمل بنتيجة الزيارة (+ البيانات المستكملة لو "تم التعاقد")
     if(idx>=0){
       _myProspects[idx]={...prospectDraft,status:result};
