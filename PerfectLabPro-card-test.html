@@ -25336,7 +25336,12 @@ function _shareOrDownloadDocBlob(blob,fileNameBase){
 // ═══════════════════════════════════════════════════════════════════
 function _cardSafeName(s){return String(s||'').replace(/[\\/:*?"<>|\n\r\t]/g,'_').replace(/\s+/g,' ').trim().slice(0,60);}
 function _cardFileDate(){var d=new Date(),p=function(n){return String(n).padStart(2,'0');};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
-function _cardFileName(typeLabel,clientName){return _cardSafeName(typeLabel+'-'+(clientName||'')+'-'+_cardFileDate())+'.jpg';}
+// اسم إنجليزي بسيط بدون عربي وبدون مسافات — عشان الموبايل ما يعاملهوش كمستند
+function _cardFileName(typeKey){
+  var d=new Date(),p=function(n){return String(n).padStart(2,'0');};
+  var t={invoice:'invoice',proof:'proof',fin:'fin'}[typeKey]||'card';
+  return 'perfectlab-card-'+t+'-'+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+'.jpg';
+}
 function _cardDownload(blob,fileName){
   var url=URL.createObjectURL(blob);
   var a=document.createElement('a');a.href=url;a.download=fileName;a.rel='noopener';
@@ -25504,14 +25509,38 @@ async function sendNoticeCardWA(opts){
   try{ dataUrl=await PLCard.renderNoticeCard(payload); }
   catch(e){ console.error('card render',e); toast('❌ تعذّر إنشاء الكارت','err'); return; }
   var blob=_dataURLtoBlob(dataUrl);
-  _cardDownload(blob,_cardFileName(typeLabel,opts.clientName));
-  var copied=await _cardCopyImage(blob);
-  toast(copied?'✅ الكارت اتنزّل واتنسخ — ارفقه في واتساب':'✅ الكارت اتنزّل — ارفقه في واتساب','ok');
-  if(payload.phone&&opts.msg){
-    setTimeout(function(){ wa(payload.phone,opts.msg,{client:opts.clientName,type:'wa-card',page:getCurrentPageName()},{noLog:true}); },700);
-  } else if(!payload.phone){
-    toast('مفيش رقم للعميل — الصورة اتنزّلت بس','err');
-  }
+  var fileName=_cardFileName(opts.type);
+  _cardDownload(blob,fileName);
+  await _cardCopyImage(blob);
+  _cardPreview(blob,fileName,opts);
+}
+// معاينة الكارت كصورة على الشاشة + زرار الإرسال (ودعم الضغط المطوّل للحفظ في الصور)
+function _cardPreview(blob,fileName,opts){
+  var old=document.getElementById('_card_prev');if(old){try{URL.revokeObjectURL(old.dataset.url);}catch(e){}old.remove();}
+  var url=URL.createObjectURL(blob);
+  var d=document.createElement('div');
+  d.id='_card_prev';d.dataset.url=url;
+  d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:12px;overflow:auto';
+  var b='display:block;width:100%;padding:13px 14px;border:none;border-radius:11px;font-family:Cairo,sans-serif;font-size:14px;font-weight:800;cursor:pointer;text-align:center;margin-top:8px';
+  d.innerHTML='<div style="max-width:520px;width:100%;display:flex;flex-direction:column">'
+    +'<div style="color:#c9a84c;font-family:Cairo,sans-serif;font-weight:900;font-size:13px;text-align:center;margin-bottom:8px">✅ الكارت جاهز — صورة JPEG</div>'
+    +'<img id="_cp_img" src="'+url+'" alt="card" style="width:100%;border-radius:12px;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.5)">'
+    +'<div style="color:#9aa3b2;font-family:Cairo,sans-serif;font-size:10.5px;text-align:center;direction:ltr;margin-top:6px">'+fileName+'</div>'
+    +'<div style="color:#8b93a1;font-family:Cairo,sans-serif;font-size:10.5px;text-align:center;margin-top:4px">اضغط مطوّل على الصورة عشان تحفظها في الصور</div>'
+    +'<button id="_cp_wa" style="'+b+';background:linear-gradient(135deg,#25D366,#128C7E);color:#fff">💬 إرسال واتساب</button>'
+    +'<button id="_cp_dl" style="'+b+';background:var(--bg4,#232733);color:#e7e9ee;border:1px solid #2f343f">⬇️ تنزيل تاني</button>'
+    +'<button id="_cp_close" style="'+b+';background:transparent;color:#9aa3b2">إغلاق</button>'
+    +'</div>';
+  document.body.appendChild(d);
+  var close=function(){try{URL.revokeObjectURL(url);}catch(e){}d.remove();};
+  d.querySelector('#_cp_close').onclick=close;
+  d.querySelector('#_cp_dl').onclick=function(){_cardDownload(blob,fileName);};
+  d.querySelector('#_cp_wa').onclick=function(){
+    var phone=(opts&&opts.phone)||'';
+    if(!phone){toast('مفيش رقم للعميل','err');return;}
+    close();
+    setTimeout(function(){ wa(phone,(opts&&opts.msg)||'',{client:opts&&opts.clientName,type:'wa-card',page:getCurrentPageName()},{noLog:true}); },250);
+  };
 }
 // زر "🖼️ صورة" لإشعار البروفة — بنفس تصميم كشف الحساب الرسمي بالظبط
 function shareProofNoticeImage(clientName,selectedIds){
