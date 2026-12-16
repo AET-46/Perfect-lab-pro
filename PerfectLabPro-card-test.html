@@ -25528,13 +25528,27 @@ function _cardPreview(blob,fileName,opts){
     +'<div style="color:#9aa3b2;font-family:Cairo,sans-serif;font-size:10.5px;text-align:center;direction:ltr;margin-top:6px">'+fileName+'</div>'
     +'<div style="color:#8b93a1;font-family:Cairo,sans-serif;font-size:10.5px;text-align:center;margin-top:4px">اضغط مطوّل على الصورة عشان تحفظها في الصور</div>'
     +'<button id="_cp_wa" style="'+b+';background:linear-gradient(135deg,#25D366,#128C7E);color:#fff">💬 إرسال واتساب</button>'
-    +'<button id="_cp_dl" style="'+b+';background:var(--bg4,#232733);color:#e7e9ee;border:1px solid #2f343f">⬇️ تنزيل تاني</button>'
+    +'<button id="_cp_share" style="'+b+';background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff">📤 إرسال الصورة مع الرسالة</button>'
     +'<button id="_cp_close" style="'+b+';background:transparent;color:#9aa3b2">إغلاق</button>'
     +'</div>';
   document.body.appendChild(d);
   var close=function(){try{URL.revokeObjectURL(url);}catch(e){}d.remove();};
   d.querySelector('#_cp_close').onclick=close;
-  d.querySelector('#_cp_dl').onclick=function(){_cardDownload(blob,fileName);};
+  d.querySelector('#_cp_share').onclick=function(){
+    var file;
+    try{ file=new File([blob],fileName,{type:'image/jpeg'}); }catch(e){ _cardDownload(blob,fileName); toast('متصفحك مش بيدعم المشاركة — الصورة اتنزّلت','err'); return; }
+    var text=(opts&&opts.msg)||'';
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      navigator.share({files:[file],text:text,title:'كارت Perfect Lab'}).catch(function(e){
+        if(e&&e.name==='AbortError')return;
+        _cardDownload(blob,fileName);
+        toast('مشاركة مش متاحة — الصورة اتنزّلت، ارفقها من الصور','err');
+      });
+    } else {
+      _cardDownload(blob,fileName);
+      toast('متصفحك مش بيدعم إرسال الصور مباشرة — الصورة اتنزّلت','err');
+    }
+  };
   d.querySelector('#_cp_wa').onclick=function(){
     var phone=(opts&&opts.phone)||'';
     if(!phone){toast('مفيش رقم للعميل','err');return;}
