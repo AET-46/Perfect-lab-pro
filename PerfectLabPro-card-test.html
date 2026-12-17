@@ -24575,21 +24575,40 @@ function _cardPreview(blob,fileName,opts){
     +'<button id="_cp_close" style="'+b+';background:transparent;color:#9aa3b2">إغلاق</button>'
     +'</div>';
   document.body.appendChild(d);
+  // الملف بيتجهّز هنا مرة واحدة (مش جوه الضغطة) — عشان الـhandler يفضل متزامن ١٠٠٪
+  var shareFile=null;
+  try{ shareFile=new File([blob],fileName,{type:'image/jpeg'}); }catch(e){ shareFile=null; }
+  var shareOk=false;
+  try{ shareOk=!!(shareFile&&navigator.canShare&&navigator.canShare({files:[shareFile]})); }catch(e){ shareOk=false; }
+  var text=(opts&&opts.msg)||'';
   var close=function(){try{URL.revokeObjectURL(url);}catch(e){}d.remove();};
+  // مسار احتياطي دايماً بيوصل واتساب: يفتح المحادثة بالرسالة + الصورة في الـclipboard
+  var waFallback=function(reason){
+    var phone=(opts&&opts.phone)||'';
+    _cardCopyImage(blob).then(function(ok){
+      toast(ok?'اتفتح واتساب — الصورة في الـclipboard، الصقها في المحادثة':'اتفتح واتساب بالرسالة — ارفق الصورة من الصور','ok');
+    });
+    close();
+    if(phone){ setTimeout(function(){ wa(phone,text,{client:opts&&opts.clientName,type:'wa-card',page:getCurrentPageName()},{noLog:true}); },250); }
+    else { _cardDownload(blob,fileName); toast('مفيش رقم للعميل — الصورة اتنزّلت','err'); }
+    if(reason) console.warn('card share fallback:',reason);
+  };
   d.querySelector('#_cp_close').onclick=close;
+  // متزامن بالكامل: مفيش await قبل navigator.share
   d.querySelector('#_cp_share').onclick=function(){
-    var file;
-    try{ file=new File([blob],fileName,{type:'image/jpeg'}); }catch(e){ _cardDownload(blob,fileName); toast('متصفحك مش بيدعم المشاركة — الصورة اتنزّلت','err'); return; }
-    var text=(opts&&opts.msg)||'';
-    if(navigator.canShare&&navigator.canShare({files:[file]})){
-      navigator.share({files:[file],text:text,title:'كارت Perfect Lab'}).catch(function(e){
+    if(!shareOk){
+      // المتصفح مش بيدعم مشاركة ملفات — نروح واتساب بالرسالة والصورة في الـclipboard
+      waFallback('canShare=false');
+      return;
+    }
+    try{
+      var pr=navigator.share({files:[shareFile],text:text,title:'كارت Perfect Lab'});
+      if(pr&&pr.catch) pr.catch(function(e){
         if(e&&e.name==='AbortError')return;
-        _cardDownload(blob,fileName);
-        toast('مشاركة مش متاحة — الصورة اتنزّلت، ارفقها من الصور','err');
+        waFallback('share rejected: '+((e&&e.name)||e));
       });
-    } else {
-      _cardDownload(blob,fileName);
-      toast('متصفحك مش بيدعم إرسال الصور مباشرة — الصورة اتنزّلت','err');
+    }catch(e){
+      waFallback('share threw: '+((e&&e.name)||e));
     }
   };
   d.querySelector('#_cp_wa').onclick=function(){
