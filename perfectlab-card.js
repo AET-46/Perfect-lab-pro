@@ -386,6 +386,13 @@
     var tx = x0 + xw / 2 - gw_ / 2;
     var ly2 = y + Math.round(HEAD * 0.55);
 
+    /* الاسم بحجمه الكامل دايمًا — ولو محتاج مساحة، لافتة الإشعار بتزحف ناحية اللوجو بمقدار الحاجة بس */
+    var nw_ = mxw(ctx, client, csz, true);
+    var need_ = Math.round(24 * s);
+    var logoEdge = lx + lw + Math.round(28 * s);
+    var shift_ = Math.min(Math.max(0, (tx + gw_ + need_) - (right - nw_)), Math.max(0, tx - logoEdge));
+    tx = tx - shift_;
+
     emboss(ctx, right, y + Math.round(HEAD * 0.42) - csz * 0.36, client, csz, hInk, true);
     var tw3 = mxw(ctx, date, dsz, false);
     mxt(ctx, right - tw3, y + Math.round(HEAD * 0.70), date, dsz, rgb(hMut), false);
