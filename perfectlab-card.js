@@ -379,16 +379,19 @@
     var hInk = [255, 255, 255], hMut = T.head_mut || [168, 202, 196];
     var csz = Math.round(46 * s), dsz = Math.round(27 * s), lsz = Math.round(44 * s);
 
-    emboss(ctx, right, y + Math.round(HEAD * 0.42) - csz * 0.36, client, csz, hInk, true);
-    var tw3 = mxw(ctx, date, dsz, false);
-    mxt(ctx, right - tw3, y + Math.round(HEAD * 0.70), date, dsz, rgb(hMut), false);
-
     /* نوع الإشعار في النص */
     var lblW = mxw(ctx, chipTxt, lsz, true);
     var iw = Math.round(40 * s), gapc = Math.round(14 * s);
     var gw_ = lblW + gapc + iw;
     var tx = x0 + xw / 2 - gw_ / 2;
     var ly2 = y + Math.round(HEAD * 0.55);
+
+    /* اسم العميل: بيتصغّر لوحده لو طويل عشان مايتداخلش مع اسم الإشعار */
+    var availName = right - (tx + gw_) - Math.round(24 * s);
+    while (csz > Math.round(26 * s) && mxw(ctx, client, csz, true) > availName) csz -= 2;
+    emboss(ctx, right, y + Math.round(HEAD * 0.42) - csz * 0.36, client, csz, hInk, true);
+    var tw3 = mxw(ctx, date, dsz, false);
+    mxt(ctx, right - tw3, y + Math.round(HEAD * 0.70), date, dsz, rgb(hMut), false);
     mxt(ctx, tx, ly2, chipTxt, lsz, rgb(hInk), true);
     icon(ctx, chipIcon, tx + lblW + gapc + iw / 2, ly2 - lsz * 0.36, iw, rgb(METAL));
 
@@ -697,6 +700,11 @@
     var SK = 1;
     if (tot > XW - 80) { SK = (XW - 80) / tot; widths = KINDS.map(function (k) { return spec(k, SK); }); }
 
+    // الفراغ بين الأعمدة بيتوزّع بالتساوي بدل ما يتراكم في النص
+    var USABLE = (box[2] - 4 - 40) - (box[0] + 4 + 40);
+    var totW = widths.reduce(function (a, b) { return a + b; }, 0) + COLGAP * (widths.length - 1);
+    var COLGAP_EFF = totW < USABLE ? COLGAP + (USABLE - totW) / (widths.length - 1) : COLGAP;
+
     sales.forEach(function (row, i) {
       var ry = box[1] + i * RH_S, ycen = ry + RH_S / 2;
       if (i) {
@@ -714,8 +722,11 @@
       var hs = Math.round(SALES_S[0] * SK), ns = Math.round(SALES_S[1] * SK),
           ts = Math.round(SALES_S[2] * SK), ms = Math.round(SALES_S[3] * SK),
           gs = Math.round(SALES_S[4] * SK), ico = Math.round(46 * SK), xs = Math.round(ms * 0.85);
+      // توزيع الأعمدة بالتساوي على عرض الصف — مفيش فراغ ميت في النص
       var pos = [], r = box[2] - 4 - 40;
-      widths.forEach(function (w) { pos.push([r - w, r]); r = r - w - COLGAP; });
+      pos = [];
+      r = box[2] - 4 - 40;
+      widths.forEach(function (w) { pos.push([r - w, r]); r = r - w - COLGAP_EFF; });
       var idx = 0;
       var l = pos[0][0], rr = pos[0][1];
       mxt(ctx, l, ycen + Math.round(hs * 0.35), row.caseNo || '—', hs, rgb(T.ink), true);
