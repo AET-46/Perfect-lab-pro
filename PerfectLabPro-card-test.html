@@ -24559,8 +24559,7 @@ function _cardPreview(blob,fileName,opts){
   }catch(e){ shareFile=null; }
   var shareOk=false;
   try{ shareOk=!!(shareFile&&navigator.canShare&&navigator.canShare({files:[shareFile]})); }catch(e){ shareOk=false; }
-  // كابشن قصير جدًا: اسم الإشعار بس
-  var cap=_CARD_CAP[opts.type||'']||'';
+  // مفيش أي كابشن: الصورة لوحدها
   var close=function(){try{URL.revokeObjectURL(url);}catch(e){}d.remove();};
   // مسار احتياطي: الصورة تتنسخ + يفتح واتساب على رقم العميل — بدون أي تنزيل
   var waFallback=function(reason){
@@ -24569,7 +24568,7 @@ function _cardPreview(blob,fileName,opts){
       toast(ok?'الصورة اتنسخت — الصقها في المحادثة':'افتح واتساب وارفق الصورة','ok');
     });
     close();
-    if(phone){ setTimeout(function(){ wa(phone,cap,{client:opts.clientName,type:'wa-card',page:getCurrentPageName()},{noLog:true}); },250); }
+    if(phone){ setTimeout(function(){ wa(phone,'',{client:opts.clientName,type:'wa-card',page:getCurrentPageName()},{noLog:true}); },250); }
     if(reason) console.warn('card share fallback:',reason);
   };
   d.querySelector('#_cp_close').onclick=close;
@@ -24577,7 +24576,9 @@ function _cardPreview(blob,fileName,opts){
   d.querySelector('#_cp_share').onclick=function(){
     if(!shareOk){ waFallback('canShare=false'); return; }
     try{
-      var pr=navigator.share({files:[shareFile],text:cap});
+      var pr=navigator.share({files:[shareFile]});
+      // بعد ما المشاركة تخلص: نقفل ونلغي الـblob فورًا — مفيش أي ملف بيفضل على الجهاز
+      if(pr&&pr.then) pr.then(function(){ close(); });
       if(pr&&pr.catch) pr.catch(function(e){
         if(e&&e.name==='AbortError')return;
         waFallback('share rejected: '+((e&&e.name)||e));
