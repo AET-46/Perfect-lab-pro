@@ -351,10 +351,10 @@
       ctx.save();
       roundPath(ctx, hb, 34); ctx.clip();
       ctx.fillStyle = vgrad(ctx, hb, T.head[0], T.head[1]); ctx.fillRect(hb[0], hb[1], xw, HEAD);
-      glow(ctx, hb[0] + 90, hb[1] + 10, 330, 330 * 0.75, [255, 255, 255], 34);
+      /* اتشال الجلو الأبيض جوه الهيدر */
       glow(ctx, hb[2] - 80, hb[3], 300, 300 * 0.75, [255, 190, 120], 26);
       ctx.restore();
-      headGloss(ctx, hb, 34);
+      /* اتشالت لمعة الهيدر القطرية */
       strokeRound(ctx, hb, 34, rgb(METAL, 120 / 255), 2);
     }
 
@@ -398,7 +398,7 @@
     for (var x = 0; x < gw; x++) {
       var t = x / Math.max(1, gw - 1);
       var a = Math.min(1, Math.min(t, 1 - t) * 5);
-      var c = (t > 0.30 && t < 0.70) ? [255, 244, 206] : [212, 176, 106];
+      var c = [212, 176, 106]; /* الخط الذهبي بلون واحد — من غير أي جزء فاتح/أبيض */
       ctx.fillStyle = rgb(c, a);
       ctx.fillRect(x0 + 50 + x, gy, 1.2, 5);
     }
@@ -428,7 +428,7 @@
     ctx.save();
     roundPath(ctx, box, radius); ctx.clip();
     ctx.fillStyle = rgb(T.block); ctx.fillRect(box[0], box[1], box[2] - box[0], box[3] - box[1]);
-    if (glowTop) glow(ctx, (box[0] + box[2]) / 2, box[1], (box[2] - box[0]) * 0.6, (box[2] - box[0]) * 0.45, [255, 255, 255], 60);
+    /* اتشال الجلو الأبيض فوق البلوك */
     ctx.restore();
     strokeRound(ctx, box, radius, rgb(T.border), 2);
   }
@@ -490,10 +490,7 @@
     var g = c.createLinearGradient(0, 0, 0, ph);
     g.addColorStop(0, rgb(top)); g.addColorStop(1, rgb(bot));
     c.fillStyle = g; c.fillRect(0, 0, pw, ph);
-    /* هالة بيضا فوق */
-    var rg = c.createRadialGradient(pw * 0.5, -ph * 0.1, 0, pw * 0.5, -ph * 0.1, pw * 0.9);
-    rg.addColorStop(0, 'rgba(255,250,240,0.10)'); rg.addColorStop(1, 'rgba(255,250,240,0)');
-    c.fillStyle = rg; c.fillRect(0, 0, pw, ph);
+    /* اتشالت الهالة البيضا اللي كانت فوق حافة الصفحة */
     /* ظل الكارت */
     c.save();
     c.shadowColor = 'rgba(88,76,54,0.38)';
@@ -786,16 +783,7 @@
 
     y = mb[3] + GAP;
     footerBlock(ctx, T, y, X0, XW);
-    /* لمعة قطرية على الكارت كله */
-    ctx.save();
-    ctx.lineWidth = 3;
-    for (var k = 0; k < 520; k++) {
-      var a2 = Math.round(30 * Math.sin(Math.PI * k / 520));
-      if (a2 <= 0) continue;
-      ctx.strokeStyle = 'rgba(255,255,255,' + (a2 / 255) + ')';
-      ctx.beginPath(); ctx.moveTo(k - 200, 0); ctx.lineTo(k - 200 + H, H); ctx.stroke();
-    }
-    ctx.restore();
+    /* اتشالت اللمعة القطرية البيضا اللي كانت بتعدي على الكارت كله */
     return pageFloat(mk.cv, S);
   }
 
