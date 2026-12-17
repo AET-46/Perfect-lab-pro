@@ -1431,7 +1431,7 @@ body.theme-glass .ph h2{color:var(--blue2)}
     <div class="ph">
       <h2>البروفه <small id="proof-cnt"></small> <span class="tl-review-badge" id="proof-techlogs-badge" style="display:none" onclick="openTechLogsReviewModal('proof')"></span> <span class="tl-review-badge dg-review-badge" id="proof-dgreview-badge" style="display:none" onclick="openDgReviewModal('proofReturns')"></span></h2>
       <div class="btn-row">
-        <button class="btn btn-orange" onclick="sendProofNotif()" data-perm-hide="proof.send_notif">🔬 إشعار بروفه</button>
+        <button class="btn btn-orange" onclick="sendProofNotifChoice()" data-perm-hide="proof.send_notif">🔬 إشعار بروفه</button>
         <button class="btn btn-ghost" onclick="editSelProof()" data-perm-hide="proof.edit">تعديل</button>
         <button class="btn btn-ghost" onclick="openTechAssign('proof')" data-perm-hide="proof.to_archive">نقل للأرشيف</button>
         <button class="btn btn-ghost" onclick="returnToDafter()" data-perm-hide="proof.back">إرجاع للدفتر</button>
@@ -1528,7 +1528,7 @@ body.theme-glass .ph h2{color:var(--blue2)}
     <div class="ph">
       <h2>الأرشيف <span class="tl-review-badge" id="archive-techlogs-badge" style="display:none" onclick="openTechLogsReviewModal('archive')"></span></h2>
       <div class="btn-row">
-        <button class="btn btn-blue" onclick="sendArcNotifOnly()" data-perm-hide="archive.send_inv">💬 إشعار</button>
+        <button class="btn btn-blue" onclick="sendArchiveNotifChoice()" data-perm-hide="archive.send_inv">💬 إشعار</button>
         <button class="btn btn-purple" onclick="sendArcInvOnly()" data-perm-hide="archive.invoice">🖨️ فاتورة</button>
         <button class="btn btn-ghost" onclick="returnToProof()" data-perm-hide="archive.back">إرجاع للبروفه</button>
         <button class="btn btn-purple" onclick="openSettle()" data-perm-hide="archive.settle">تسوية</button>
@@ -6761,7 +6761,7 @@ function _firstValidPhone(...candidates){
   for(const c of candidates){ if(c&&_normalizePhone(c))return c; }
   return '';
 }
-function wa(phone,text,meta){
+function wa(phone,text,meta,opts){
   let n=(phone||'').replace(/[\s\-()]/g,'');
   if(!n){toast('لا يوجد رقم هاتف','err');return}
   n=n.replace(/^\+/,'');
@@ -6787,7 +6787,8 @@ function wa(phone,text,meta){
   },{once:true});
   // FIX #NOTIFLOG-ORDER: تسجيل الإشعار أولاً قبل التنقل — على بعض متصفحات أندرويد
   // window.location.href لـ deep link يوقف تنفيذ JS بعده إذا تسببت في page navigation
-  logWaNotif({phone:n,text,...(meta||{})});
+  // opts.noLog: الكارت بيتنزّل ويتنسخ ويفتح واتساب من غير ما يكتب أي سطر في الداتابيز
+  if(!(opts&&opts.noLog)) logWaNotif({phone:n,text,...(meta||{})});
   window.location.href=waUrl;
 }
 function logWaNotif(opts){
@@ -7275,6 +7276,8 @@ function goPage(pg, fromHistory){
   }
   // ✅ معالجة تلقائية صامتة لأي فواتير أرشيف مكررة (نفس العميل + نفس الرقم) — بدون حظر أو مراجعة يدوية
   if(pg==='dafter') _autoFixDuplicateArchiveInvoices();
+  // تسخين موديول الكارت بدري (أول ما صفحة الأرشيف/البروفة تتفتح) — عشان أول ضغطة تبقى سريعة
+  if(pg==='archive'||pg==='proof'||pg==='dafter'){ try{ _cardWarm(); }catch(e){} }
   // ── Hash Navigation: تحديث الـ URL للرجوع للخلف ──
   if(!fromHistory){ try{ history.pushState({page:pg},'','#'+pg); }catch(e){} }
   // FIX #LASTPAGE: حفظ الصفحة الحالية
@@ -11866,7 +11869,7 @@ function shareTrReceiptImage(id){
   const clients=DB.get('clients')||[];
   const cl=clients.find(x=>x.id===tr.clientId)||clients.find(x=>x.name===tr.accName)||{};
   const html=_finNoticeDocHTML(tr,cl,li,c);
-  _buildDocImageBlob(html,blob=>_shareOrDownloadDocBlob(blob,'حركة-مالية-'+(tr.accName||'')));
+  _buildDocImageBlob(html,blob=>_shareOrDownloadDocBlob(blob,'حركة-مالية-'+(tr.accName||''),{type:'fin',clientName:tr.accName||'',phone:cl.phone||cl.wa||''}));
 }
 
 function printTrReceipt(id){
@@ -15231,9 +15234,11 @@ function openInvDoc(clientName,selectedIds=null){
   }
 
   // WA button
-  const waBtn=document.getElementById('inv-wa-btn');
+  const waBtn=document.getElementById('inv-doc-wa-btn');
+  const cardBtn=document.getElementById('inv-doc-card-btn');
   const msg=buildInvoiceMsg(clientName,0,{},selectedIds);
   if(waBtn)waBtn.onclick=()=>wa(phone,msg,{client:clientName,type:'wa-inv',page:'الأرشيف'});
+  if(cardBtn)cardBtn.onclick=()=>sendNoticeCardWA({type:'invoice',clientName:clientName,ids:selectedIds,phone:phone,msg:msg});
   // حفظ السياق الحالي (الصفوف المحددة) لاستخدامه في نسخ الرسالة لاحقاً
   _invDocCtx={clientName,selectedIds};
 
@@ -15449,7 +15454,7 @@ function shareTrWAImage(){
   const clients=DB.get('clients')||[];
   const cl=clients.find(x=>x.id===tr.clientId)||clients.find(x=>x.name===(tr.accName||accName))||{};
   const html=_finNoticeDocHTML(tr,cl,li,c);
-  _buildDocImageBlob(html,blob=>_shareOrDownloadDocBlob(blob,'اشعار-حركة-مالية-'+(accName||tr.accName||'')));
+  _buildDocImageBlob(html,blob=>_shareOrDownloadDocBlob(blob,'اشعار-حركة-مالية-'+(accName||tr.accName||''),{type:'fin',clientName:accName||tr.accName||'',phone:''}));
 }
 
 function openFinQuickNotif(clientName,amount){
@@ -15477,8 +15482,10 @@ function openFinQuickNotif(clientName,amount){
 
   const waBtn=document.getElementById('fin-quick-wa-btn');
   const cpBtn=document.getElementById('fin-quick-copy-btn');
+  const cardBtn=document.getElementById('fin-quick-card-btn');
   if(waBtn)waBtn.onclick=()=>wa(phone,msg,{client:clientName,type:'wa-fin',page:'الخزنة'});
   if(cpBtn)cpBtn.onclick=()=>copyTxt(msg);
+  if(cardBtn)cardBtn.onclick=()=>sendNoticeCardWA({type:'fin',clientName:clientName,tr:(_trWAData&&_trWAData.tr)||null,phone:phone,msg:msg});
 
   openOv('ov-fin-quick');
 }
@@ -20962,7 +20969,8 @@ setTimeout(()=>{renderEmployees();},1000);
       <button class="ibtn ibtn-ghost" onclick="shareInvDocImage()">🖼️ صورة الرسالة</button>
       <button class="ibtn ibtn-ghost" onclick="shareInvDocImageHD()">📥 HD</button>
       <button class="ibtn ibtn-blue" onclick="doPrintInv()">🖨️ طباعة</button>
-      <button class="ibtn ibtn-green" id="inv-wa-btn">💬 إرسال واتساب</button>
+      <button class="ibtn ibtn-green" id="inv-doc-wa-btn">💬 إرسال واتساب</button>
+      <button class="ibtn ibtn-blue" id="inv-doc-card-btn">📤 كارت</button>
     </div>
     <!-- BODY -->
     <div class="inv-body-wrap">
@@ -21131,6 +21139,7 @@ setTimeout(()=>{renderEmployees();},1000);
     </div>
     <div class="mf">
       <button class="btn btn-green" id="fin-quick-wa-btn">💬 إرسال واتساب</button>
+      <button class="btn btn-purple" id="fin-quick-card-btn">📤 كارت</button>
       <button class="btn btn-ghost" id="fin-quick-copy-btn">📋 نسخ</button>
       <button class="btn btn-ghost" onclick="closeFinQuickAndOpenTrWA()">تخطي ›</button>
     </div>
@@ -23081,6 +23090,8 @@ function renderBackup(){
     try{ document.activeElement?.blur(); }catch(e){}
     initPermsIfEmpty();
     applySession(window._currentUser);
+    // بعد الدخول مباشرة: حمّل موديول الكارت في الخلفية قبل ما يحتاجه
+    try{ setTimeout(function(){ try{ _cardWarm(); }catch(e){} },600); }catch(e){}
     setTimeout(()=>{
       if(typeof init==='function')try{init();}catch(e){console.warn('init error',e);}
       // ── فتح الصفحة من الـ Hash أولاً، ثم آخر صفحة محفوظة ──
@@ -24518,7 +24529,7 @@ function shareStatementImage(clientKey,from,to){
   const cl=(DB.get('clients')||[]).find(x=>x.id===_cid||x.name===clientName)||{};
   const summary=_clientAccountSummary(clientKey,from,to);
   const html=_statementDocHTML(clientName,cl,summary,li,c,from||'',to||today());
-  _buildDocImageBlob(html,blob=>_shareOrDownloadDocBlob(blob,'كشف-حساب-'+clientName));
+  _buildDocImageBlob(html,blob=>_shareOrDownloadDocBlob(blob,'كشف-حساب-'+clientName,{clientName:clientName,phone:''}));
 }
 // زر "📥 HD" لكشف الحساب — نفس المنطق المطبّق على إشعار الفاتورة (راجع FIX #DOC-IMAGE-HD-DOWNLOAD)
 function downloadStatementImageHD(clientKey,from,to){
@@ -24573,26 +24584,355 @@ function _buildDocImageBlob(html,cb,pixelRatio){
 // عشان الملف يتحفظ بجودته الكاملة، والمستخدم يقدر يرفقه في واتساب كـ"مستند" يدويًا
 // (المستندات مالهاش ضغط في واتساب، عكس الصور اللي بتتضغط تلقائيًا).
 function _forceDownloadDocBlob(blob,fileNameBase){
-  const fileName=(fileNameBase||'مستند')+'-HD-'+today()+'.png';
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');a.href=url;a.download=fileName;a.rel='noopener';
-  document.body.appendChild(a);a.click();a.remove();
-  setTimeout(function(){URL.revokeObjectURL(url);},5000);
-  toast('✅ اتحفظت نسخة HD في التنزيلات — لأفضل جودة أرفقها في واتساب كـ"مستند" مش "صورة"','ok');
+  // مفيش تنزيل خالص — نفس شاشة المعاينة والإرسال
+  _cardPreview(blob,_cardFileName(''),{});
 }
-function _shareOrDownloadDocBlob(blob,fileNameBase){
-  const fileName=(fileNameBase||'مستند').replace(/[^ء-ي0-9a-zA-Z_-]/g,'_')+'-'+today()+'.png';
-  const file=new File([blob],fileName,{type:'image/png'});
-  const fallback=function(){
-    const url=URL.createObjectURL(blob);
-    const a=document.createElement('a');a.href=url;a.download=fileName;a.rel='noopener';
-    document.body.appendChild(a);a.click();a.remove();
-    setTimeout(function(){URL.revokeObjectURL(url);},5000);
-    toast('✅ اتحفظت الصورة في التنزيلات — ارفقها يدويًا في أي تطبيق','ok');
+function _shareOrDownloadDocBlob(blob,fileNameBase,opts){
+  // مفيش تنزيل خالص — معاينة على الشاشة وزرار إرسال واحد
+  _cardPreview(blob,_cardFileName((opts&&opts.type)||''),opts||{});
+}
+// ═══════════════════════════════════════════════════════════════════
+// 📤 كارت الإشعار — التصميم المعتمد (PLCard) + معاينة + إرسال PDF بجودة HD
+// قراءة فقط: مفيش أي كتابة في الداتابيز ولا تعديل على أي سجل، ومفيش أي تنزيل.
+// ═══════════════════════════════════════════════════════════════════
+var _CARD_CAP={invoice:'إشعار فاتورة',proof:'إشعار بروفا',fin:'إشعار حركة مالية'};
+var _CARD_SCALE=3;   // دقة رسم الكارت (3× = صورة 3324 بكسل عرض — HD وسريعة)
+function _cardFileName(typeKey,ext){
+  var d=new Date(),p=function(n){return String(n).padStart(2,'0');};
+  var t={invoice:'invoice',proof:'proof',fin:'fin'}[typeKey]||'card';
+  return 'perfectlab-card-'+t+'-'+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+(ext||'.jpg');
+}
+function _cardToPng(blob){
+  return new Promise(function(res){
+    try{
+      if(blob&&blob.type==='image/png'){res(blob);return;}
+      var img=new Image(),u=URL.createObjectURL(blob);
+      img.onload=function(){
+        var cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height;
+        cv.getContext('2d').drawImage(img,0,0);
+        URL.revokeObjectURL(u);
+        cv.toBlob(function(b){res(b||blob);},'image/png');
+      };
+      img.onerror=function(){URL.revokeObjectURL(u);res(blob);};
+      img.src=u;
+    }catch(e){res(blob);}
+  });
+}
+function _cardCopyImage(blob){
+  try{
+    if(!navigator.clipboard||typeof window.ClipboardItem==='undefined')return Promise.resolve(false);
+    return _cardToPng(blob).then(function(png){
+      return navigator.clipboard.write([new ClipboardItem({'image/png':png})]).then(function(){return true;}).catch(function(){return false;});
+    });
+  }catch(e){return Promise.resolve(false);}
+}
+function _cardKey(o){return (o.type||'')+'|'+(o.clientName||'')+'|'+((o.ids||[]).join(','))+'|'+((o.tr&&o.tr.id)||o.trId||'');}
+var _cardCache=null;
+// اسم المريض: noteName شكله "رقم/شهر + اسم" أو "اسم + رقم/شهر" — بنشيل الرقم من أي مكان
+function _cardPatientOf(r){
+  var raw=String((r&&r.noteName)||'').trim();
+  if(!raw)return '—';
+  var t=raw.replace(/[\d\u0660-\u0669]+\s*\/\s*[\d\u0660-\u0669]+/g,' ').replace(/\s+/g,' ').trim();
+  t=t.replace(/^[\s*\-_\/\\]+|[\s*\-_\/\\]+$/g,'');
+  return t||raw;
+}
+// الأسنان في السيستم ["UR1","LL3"] — الموديول عايز {UR:'1 2',UL:'',LR:'',LL:''}
+function _cardTeethQuads(t){
+  var out={UR:'',UL:'',LR:'',LL:''};
+  try{
+    var m={UR:[],UL:[],LR:[],LL:[]};
+    _teethNorm(t).forEach(function(k){m[k.slice(0,2)].push(+k.slice(2));});
+    ['UR','UL','LR','LL'].forEach(function(q){out[q]=m[q].join(' ');});
+  }catch(e){}
+  return out;
+}
+function _cardPayloadFor(opts){
+  var rr=_resolveClientKey(opts.clientName),cid=rr.id;
+  var clients=DB.get('clients')||[];
+  var cl=clients.find(function(x){return x.id===cid;})||clients.find(function(x){return x.name===opts.clientName;})||{};
+  var hasSel=Array.isArray(opts.ids)&&opts.ids.length>0;
+  var date=(typeof dateAr==='function')?dateAr():new Date().toLocaleDateString('ar-EG');
+  var phone=cl.phone||cl.wa||opts.phone||'';
+  if(opts.type==='proof'){
+    var pf=(DB.get('proof')||[]).filter(function(x){return _matchClientRecord(x,cid,opts.clientName);});
+    var ready=hasSel?pf.filter(function(x){return opts.ids.indexOf(x.id)>=0;}):pf;
+    return {type:'proof',clientName:opts.clientName,phone:phone,date:date,
+      rows:ready.map(function(x){return {
+        caseNo:_extractCaseNo(x.noteName)||String(x.caseId||'—'),
+        patient:_cardPatientOf(x),
+        product:x.product||'',
+        qty:+x.qty||1,
+        teeth:_cardTeethQuads(x.teeth)
+      };})};
+  }
+  if(opts.type==='invoice'){
+    var arc=(DB.get('archive')||[]).filter(function(x){return _matchClientRecord(x,cid,opts.clientName);});
+    var rowsIn=hasSel?arc.filter(function(x){return opts.ids.indexOf(x.id)>=0;}):arc;
+    // إجمالي الفاتورة = مجموع الحالات المعروضة
+    var inv=rowsIn.reduce(function(s2,x){return s2+(+x.total||0);},0);
+    // إجمالي المستحق = رصيد العميل الكلي دلوقتي (شامل الحالات دي)
+    var due=0;try{due=_clientAccountSummary(opts.clientName).totalDebt;}catch(e){}
+    // ما قبل الفاتورة = الرصيد الكلي − قيمة الحالات دي (رصيده قبل ما تتضاف)
+    var before=due-inv;
+    return {type:'invoice',clientName:opts.clientName,phone:phone,date:date,
+      rows:rowsIn.map(function(x){return {
+        caseNo:_extractCaseNo(x.noteName)||String(x.caseId||'—'),
+        patient:_cardPatientOf(x),
+        product:x.product||'',
+        qty:+x.qty||1,
+        price:+x.price||0,
+        total:+x.total||0
+      };}),totals:{before:before,invoice:inv,due:due}};
+  }
+  // financial
+  var trs=(DB.get('treasury')||[]).filter(function(t){return _matchClientTreasury(t,cid,opts.clientName)&&!t.isReversal;})
+    .sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0);});
+  var last=trs.slice(0,5);
+  var paid=(opts.amount!=null)?+opts.amount:((opts.tr&&+opts.tr.amount)||(last[0]?+last[0].amount:0)||0);
+  var after=0;try{after=_clientAccountSummary(opts.clientName).totalDebt;}catch(e){}
+  var boxLabel={cash:'كاش',net:'محفظة',bank:'بنكي'};
+  return {type:'financial',clientName:opts.clientName,phone:phone,date:date,
+    rows:last.map(function(t,i){return {
+      amount:+t.amount||0,date:t.date||'',receiver:t.receiver||'—',
+      method:boxLabel[t.box]||'كاش',num:t.num||(i+1)
+    };}),totals:{before:after+paid,paid:paid,after:after}};
+}
+function _dataURLtoBlob(u){
+  var p=String(u).split(','),m=p[0].match(/:(.*?);/),b=atob(p[1]),n=b.length,a=new Uint8Array(n);
+  while(n--)a[n]=b.charCodeAt(n);
+  return new Blob([a],{type:m?m[1]:'image/jpeg'});
+}
+// موديول التصميم المعتمد بيتحمّل عند أول استخدام فقط
+function _loadPLCard(cb){
+  if(window.PLCard&&typeof PLCard.renderNoticeCard==='function'){cb(null);return;}
+  if(window._plCardCbs){window._plCardCbs.push(cb);return;}
+  window._plCardCbs=[cb];
+  var s=document.createElement('script');
+  s.src='perfectlab-card.js';
+  s.async=true;
+  s.onload=function(){var c=window._plCardCbs||[];window._plCardCbs=null;c.forEach(function(f){f(null);});};
+  s.onerror=function(){var c=window._plCardCbs||[];window._plCardCbs=null;c.forEach(function(f){f('fail');});};
+  document.head.appendChild(s);
+}
+// PDF صفحة واحدة فيها صورة الكارت بالدقة الكاملة — المستندات واتساب مش بيضغطها زي الصور
+function _cardPdfBytes(jpegU8,w,h){
+  var enc=new TextEncoder(),chunks=[],off=0,xref=[];
+  var push=function(u8){chunks.push(u8);off+=u8.length;};
+  var pushS=function(t){push(enc.encode(t));};
+  var obj=function(n,body){xref[n]=off;pushS(n+' 0 obj\n'+body);};
+  var pw=(w*0.75).toFixed(2),ph=(h*0.75).toFixed(2);
+  pushS('%PDF-1.4\n');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+  obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+pw+' '+ph+'] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n');
+  xref[4]=off;
+  pushS('4 0 obj\n<< /Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpegU8.length+' >>\nstream\n');
+  push(jpegU8);
+  pushS('\nendstream\nendobj\n');
+  var content='q '+pw+' 0 0 '+ph+' 0 0 cm /Im0 Do Q\n';
+  obj(5,'<< /Length '+content.length+' >>\nstream\n'+content+'endstream\nendobj\n');
+  var start=off;
+  var x='xref\n0 6\n0000000000 65535 f \n';
+  for(var i=1;i<=5;i++){x+=String(xref[i]).padStart(10,'0')+' 00000 n \n';}
+  pushS(x);
+  pushS('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n');
+  var total=0;chunks.forEach(function(c){total+=c.length;});
+  var out=new Uint8Array(total),q=0;
+  chunks.forEach(function(c){out.set(c,q);q+=c.length;});
+  return out;
+}
+function _cardMakePdf(jpegBlob,cb){
+  var img=new Image(),u=URL.createObjectURL(jpegBlob);
+  img.onload=function(){
+    var w=img.width,h=img.height;URL.revokeObjectURL(u);
+    jpegBlob.arrayBuffer().then(function(buf){
+      cb(null,new Blob([_cardPdfBytes(new Uint8Array(buf),w,h)],{type:'application/pdf'}),w,h);
+    }).catch(function(e){cb(e);});
   };
-  if(navigator.canShare&&navigator.canShare({files:[file]})){
-    navigator.share({files:[file],title:fileNameBase||'مستند'}).catch(function(e){if(e&&e.name==='AbortError')return;fallback();});
-  } else fallback();
+  img.onerror=function(){URL.revokeObjectURL(u);cb(new Error('img-fail'));};
+  img.src=u;
+}
+// بيجهّز الكارت (تصميم PLCard المعتمد + PDF) ويحفظه في الكاش — بدون أي تنزيل
+
+// تسخين الموديول والخطوط قبل أي ضغطة — أول كارت يطلع بسرعة على الموبايل
+var _cardWarmDone=false;
+function _cardWarm(){
+  if(_cardWarmDone)return; _cardWarmDone=true;
+  _loadPLCard(function(err){
+    if(err||!window.PLCard)return;
+    try{ if(PLCard.ready) PLCard.ready().catch(function(){}); }catch(e){}
+  });
+}
+function _cardPrepare(opts,cb){
+  var key=_cardKey(opts);
+  if(_cardCache&&_cardCache.key===key){cb(null,_cardCache);return;}
+  _loadPLCard(function(err){
+    if(err||!window.PLCard){cb(err||new Error('no-module'));return;}
+    var payload=null;
+    try{ payload=_cardPayloadFor(opts); }catch(e){ cb(e); return; }
+    if(!payload){cb(new Error('no-payload'));return;}
+    PLCard.renderNoticeCard({type:payload.type,clientName:payload.clientName,date:payload.date,
+      rows:payload.rows,totals:payload.totals,phone:payload.phone,scale:_CARD_SCALE}).then(function(u){
+      var blob=_dataURLtoBlob(u);
+      // الـPDF بيتجهّز قبل ما نعرض — عشان زرار الإرسال يبعت المستند HD مضمون
+      _cardMakePdf(blob,function(perr,pdf,pw,ph){
+        _cardCache={key:key,blob:blob,pdf:pdf||null,pw:pw||0,ph:ph||0,
+          fileName:_cardFileName(opts.type),pdfName:_cardFileName(opts.type,'.pdf'),phone:payload.phone||opts.phone||''};
+        cb(null,_cardCache);
+      });
+    }).catch(function(e){cb(e);});
+  });
+}
+function _cardLoading(on){
+  var el=document.getElementById('_card_loading');
+  if(!on){if(el)el.remove();return;}
+  if(el)return;
+  el=document.createElement('div');
+  el.id='_card_loading';
+  el.style.cssText='position:fixed;inset:0;background:rgba(10,12,16,.88);z-index:100001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;font-family:Cairo,sans-serif';
+  el.innerHTML='<div style="width:44px;height:44px;border:4px solid rgba(255,255,255,.15);border-top-color:#c9a84c;border-radius:50%;animation:_cspin 1s linear infinite"></div>'
+    +'<div style="font-size:13px;font-weight:700">جارِ تجهيز الكارت…</div>'
+    +'<style>@keyframes _cspin{to{transform:rotate(360deg)}}</style>';
+  document.body.appendChild(el);
+}
+function sendNoticeCardWA(opts){
+  opts=opts||{};
+  var key=_cardKey(opts);
+  if(_cardCache&&_cardCache.key===key){
+    _cardPreview(_cardCache.blob,_cardCache.fileName,{phone:_cardCache.phone,clientName:opts.clientName,type:opts.type,pdf:_cardCache.pdf,pdfName:_cardCache.pdfName,pw:_cardCache.pw,ph:_cardCache.ph});
+    return;
+  }
+  _cardLoading(true);
+  _cardPrepare(opts,function(err,c){
+    _cardLoading(false);
+    if(err||!c){ toast('❌ تعذّر تجهيز الكارت — تأكد من الإنترنت وحاول تاني','err'); return; }
+    _cardPreview(c.blob,c.fileName,{phone:c.phone,clientName:opts.clientName,type:opts.type,pdf:c.pdf,pdfName:c.pdfName,pw:c.pw,ph:c.ph});
+  });
+}
+// معاينة الكارت كصورة على الشاشة + زرار إرسال واحد — مفيش أي تنزيل
+function _cardPreview(blob,fileName,opts){
+  opts=opts||{};
+  var old=document.getElementById('_card_prev');if(old){try{URL.revokeObjectURL(old.dataset.url);}catch(e){}old.remove();}
+  var url=URL.createObjectURL(blob);
+  var d=document.createElement('div');
+  d.id='_card_prev';d.dataset.url=url;
+  d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:12px;overflow:auto';
+  var b='display:block;width:100%;padding:13px 14px;border:none;border-radius:11px;font-family:Cairo,sans-serif;font-size:14px;font-weight:800;cursor:pointer;text-align:center;margin-top:8px';
+  d.innerHTML='<div style="max-width:520px;width:100%;display:flex;flex-direction:column">'
+    +'<div style="color:#c9a84c;font-family:Cairo,sans-serif;font-weight:900;font-size:13px;text-align:center;margin-bottom:8px">✅ الكارت جاهز'+(opts.pw?' — HD '+opts.pw+'×'+opts.ph:'')+'</div>'
+    +'<img id="_cp_img" src="'+url+'" alt="card" style="width:100%;border-radius:12px;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.5)">'
+    +'<button id="_cp_share" style="'+b+';background:linear-gradient(135deg,#25D366,#128C7E);color:#fff;font-size:15px">📤 إرسال</button>'
+    +'<button id="_cp_close" style="'+b+';background:transparent;color:#9aa3b2">إغلاق</button>'
+    +'</div>';
+  document.body.appendChild(d);
+  // الملف بيتجهّز هنا مرة واحدة (مش جوه الضغطة) — عشان الـhandler يفضل متزامن ١٠٠٪
+  var pdfBlob=opts.pdf||(_cardCache&&_cardCache.pdf)||null;
+  var pdfName=opts.pdfName||_cardFileName(opts.type,'.pdf');
+  var shareFile=null;
+  try{
+    if(pdfBlob){ shareFile=new File([pdfBlob],pdfName,{type:'application/pdf'}); }
+    else { shareFile=new File([blob],fileName||_cardFileName(opts.type),{type:'image/jpeg'}); }
+  }catch(e){ shareFile=null; }
+  var shareOk=false;
+  try{ shareOk=!!(shareFile&&navigator.canShare&&navigator.canShare({files:[shareFile]})); }catch(e){ shareOk=false; }
+  // مفيش أي كابشن: الصورة لوحدها
+  var close=function(){try{URL.revokeObjectURL(url);}catch(e){}d.remove();};
+  // مسار احتياطي: الصورة تتنسخ + يفتح واتساب على رقم العميل — بدون أي تنزيل
+  var waFallback=function(reason){
+    var phone=opts.phone||'';
+    _cardCopyImage(blob).then(function(ok){
+      toast(ok?'الصورة اتنسخت — الصقها في المحادثة':'افتح واتساب وارفق الصورة','ok');
+    });
+    close();
+    if(phone){ setTimeout(function(){ wa(phone,'',{client:opts.clientName,type:'wa-card',page:getCurrentPageName()},{noLog:true}); },250); }
+    if(reason) console.warn('card share fallback:',reason);
+  };
+  d.querySelector('#_cp_close').onclick=close;
+  // متزامن بالكامل: مفيش await قبل navigator.share — صورة + كابشن قصير
+  d.querySelector('#_cp_share').onclick=function(){
+    if(!shareOk){ waFallback('canShare=false'); return; }
+    try{
+      var pr=navigator.share({files:[shareFile]});
+      // بعد ما المشاركة تخلص: نقفل ونلغي الـblob فورًا — مفيش أي ملف بيفضل على الجهاز
+      if(pr&&pr.then) pr.then(function(){ close(); });
+      if(pr&&pr.catch) pr.catch(function(e){
+        if(e&&e.name==='AbortError')return;
+        waFallback('share rejected: '+((e&&e.name)||e));
+      });
+    }catch(e){
+      waFallback('share threw: '+((e&&e.name)||e));
+    }
+  };
+}
+// من شريط الأدوات: يبني الكارت للحالات المعلّمة (عميل واحد في المرة)
+function _cardSelRows(tableId, storeKey){
+  var ids=getSel(tableId);
+  if(!ids.length){toast('اختر حالة أولاً','err');return null;}
+  var rows=(DB.get(storeKey)||[]).filter(function(r){return ids.indexOf(r.id)>=0;});
+  if(!rows.length){toast('مفيش صفوف محددة','err');return null;}
+  var names={};rows.forEach(function(r){names[r.client]=1;});
+  var list=Object.keys(names);
+  if(list.length!==1){toast('اختر حالات عميل واحد في المرة','err');return null;}
+  var name=list[0];
+  var cl=(DB.get('clients')||[]).find(function(c){return c.name===name;})||{};
+  var phone=(rows[0]&&rows[0].phone)||cl.phone||cl.wa||'';
+  return {ids:ids,clientName:name,phone:phone};
+}
+function _cardSelQuiet(tableId,storeKey){
+  try{
+    var ids=getSel(tableId);
+    if(!ids.length)return null;
+    var rows=(DB.get(storeKey)||[]).filter(function(r){return ids.indexOf(r.id)>=0;});
+    if(!rows.length)return null;
+    var names={};rows.forEach(function(r){names[r.client]=1;});
+    var list=Object.keys(names);
+    if(list.length!==1)return null;
+    return {ids:ids,clientName:list[0]};
+  }catch(e){return null;}
+}
+// نافذة اختيار: رسالة نصية أو كارت
+function _notifChoice(title,onText,onCard){
+  var old=document.getElementById('_notif_choice');if(old)old.remove();
+  var d=document.createElement('div');
+  d.id='_notif_choice';
+  d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px';
+  var b='display:block;width:100%;margin-bottom:8px;padding:13px 14px;border:none;border-radius:10px;font-family:Cairo,sans-serif;font-size:14px;font-weight:800;cursor:pointer;text-align:right';
+  d.innerHTML='<div style="background:var(--bg3,#171a21);border:1px solid var(--border2,#2f343f);border-radius:14px;padding:16px;max-width:330px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.5)">'
+    +'<div style="color:#c9a84c;font-weight:900;font-size:14px;margin-bottom:12px;font-family:Cairo,sans-serif">'+title+'</div>'
+    +'<button id="_nc_text" style="'+b+';background:linear-gradient(135deg,#25D366,#128C7E);color:#fff">💬 رسالة نصية</button>'
+    +'<button id="_nc_card" style="'+b+';background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff">📤 كارت</button>'
+    +'<button id="_nc_cancel" style="'+b+';margin-bottom:0;background:var(--bg4,#232733);color:var(--text,#e7e9ee);border:1px solid var(--border2,#2f343f)">إلغاء</button>'
+    +'</div>';
+  document.body.appendChild(d);
+  var close=function(){d.remove();};
+  d.querySelector('#_nc_text').onclick=function(){close();onText();};
+  d.querySelector('#_nc_card').onclick=function(){close();onCard();};
+  d.querySelector('#_nc_cancel').onclick=close;
+  d.onclick=function(e){if(e.target===d)close();};
+}
+// يبدأ تجهيز الكارت أول ما نافذة الاختيار تفتح — عشان يبقى جاهز قبل الضغط
+function _cardPrewarm(tableId,storeKey,type){
+  var s2=_cardSelQuiet(tableId,storeKey);
+  if(!s2)return;
+  _cardPrepare({type:type,clientName:s2.clientName,ids:s2.ids},function(){});
+}
+function sendProofNotifChoice(){
+  _notifChoice('إرسال إشعار البروفة',function(){sendProofNotif();},function(){sendProofCardSel();});
+  _cardPrewarm('proof-tb','proof','proof');
+}
+function sendArchiveNotifChoice(){
+  _notifChoice('إرسال إشعار الفاتورة',function(){sendArcNotifOnly();},function(){sendArchiveCardSel();});
+  _cardPrewarm('archive-tb','archive','invoice');
+}
+function sendProofCardSel(){
+  var s2=_cardSelRows('proof-tb','proof');
+  if(!s2)return;
+  sendNoticeCardWA({type:'proof',clientName:s2.clientName,ids:s2.ids,phone:s2.phone});
+}
+function sendArchiveCardSel(){
+  var s2=_cardSelRows('archive-tb','archive');
+  if(!s2)return;
+  sendNoticeCardWA({type:'invoice',clientName:s2.clientName,ids:s2.ids,phone:s2.phone});
 }
 // زر "🖼️ صورة" لإشعار البروفة — بنفس تصميم كشف الحساب الرسمي بالظبط
 function shareProofNoticeImage(clientName,selectedIds){
@@ -24605,7 +24945,7 @@ function shareProofNoticeImage(clientName,selectedIds){
   const hasSel=Array.isArray(selectedIds)&&selectedIds.length>0;
   const readyRows=hasSel?pf.filter(r=>selectedIds.includes(r.id)):pf;
   const html=_proofNoticeDocHTML(clientName,cl,readyRows,li,c);
-  _buildDocImageBlob(html,blob=>_shareOrDownloadDocBlob(blob,'بروفة-'+clientName));
+  _buildDocImageBlob(html,blob=>_shareOrDownloadDocBlob(blob,'بروفة-'+clientName,{type:'proof',clientName:clientName,phone:cl.phone||cl.wa||''}));
 }
 // زر "📥 HD" لإشعار البروفة — نفس المنطق المطبّق على إشعار الفاتورة وكشف الحساب
 function downloadProofNoticeImageHD(clientName,selectedIds){
@@ -24634,7 +24974,7 @@ function shareInvoiceNoticeImage(clientName,selectedIds){
   const grandDebt=_clientAccountSummary(clientName).totalDebt; // موجب = مدين | سالب = دائن
   const clientPf=(DB.get('proof')||[]).filter(r=>_matchClientRecord(r,_cid,clientName));
   const html=_invoiceNoticeDocHTML(clientName,cl,unpaid,clientPf,invoiceTotal,grandDebt,li,c);
-  _buildDocImageBlob(html,blob=>_shareOrDownloadDocBlob(blob,'فاتورة-'+clientName));
+  _buildDocImageBlob(html,blob=>_shareOrDownloadDocBlob(blob,'فاتورة-'+clientName,{type:'invoice',clientName:clientName,phone:cl.phone||cl.wa||''}));
 }
 // زر "📥 HD" لإشعار الفاتورة — نفس التصميم بالظبط لكن بدقة أعلى (pixelRatio:5) وتحميل
 // مباشر مضمون (بدون شاشة مشاركة)، عشان لما واتساب يضغط الصورة وقت الإرسال يفضل
