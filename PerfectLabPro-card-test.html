@@ -7253,6 +7253,8 @@ function goPage(pg, fromHistory){
   }
   // ✅ معالجة تلقائية صامتة لأي فواتير أرشيف مكررة (نفس العميل + نفس الرقم) — بدون حظر أو مراجعة يدوية
   if(pg==='dafter') _autoFixDuplicateArchiveInvoices();
+  // تسخين موديول الكارت بدري (أول ما صفحة الأرشيف/البروفة تتفتح) — عشان أول ضغطة تبقى سريعة
+  if(pg==='archive'||pg==='proof'||pg==='dafter'){ try{ _cardWarm(); }catch(e){} }
   // ── Hash Navigation: تحديث الـ URL للرجوع للخلف ──
   if(!fromHistory){ try{ history.pushState({page:pg},'','#'+pg); }catch(e){} }
   // FIX #LASTPAGE: حفظ الصفحة الحالية
@@ -22829,6 +22831,8 @@ function renderBackup(){
     try{ document.activeElement?.blur(); }catch(e){}
     initPermsIfEmpty();
     applySession(window._currentUser);
+    // بعد الدخول مباشرة: حمّل موديول الكارت في الخلفية قبل ما يحتاجه
+    try{ setTimeout(function(){ try{ _cardWarm(); }catch(e){} },600); }catch(e){}
     setTimeout(()=>{
       if(typeof init==='function')try{init();}catch(e){console.warn('init error',e);}
       // ── فتح الصفحة من الـ Hash أولاً، ثم آخر صفحة محفوظة ──
@@ -24333,7 +24337,7 @@ function _shareOrDownloadDocBlob(blob,fileNameBase,opts){
 // قراءة فقط: مفيش أي كتابة في الداتابيز ولا تعديل على أي سجل، ومفيش أي تنزيل.
 // ═══════════════════════════════════════════════════════════════════
 var _CARD_CAP={invoice:'إشعار فاتورة',proof:'إشعار بروفا',fin:'إشعار حركة مالية'};
-var _CARD_SCALE=5;   // دقة رسم الكارت (5× = HD)
+var _CARD_SCALE=3;   // دقة رسم الكارت (3× = صورة 3324 بكسل عرض — HD وسريعة)
 function _cardFileName(typeKey,ext){
   var d=new Date(),p=function(n){return String(n).padStart(2,'0');};
   var t={invoice:'invoice',proof:'proof',fin:'fin'}[typeKey]||'card';
@@ -24490,6 +24494,16 @@ function _cardMakePdf(jpegBlob,cb){
   img.src=u;
 }
 // بيجهّز الكارت (تصميم PLCard المعتمد + PDF) ويحفظه في الكاش — بدون أي تنزيل
+
+// تسخين الموديول والخطوط قبل أي ضغطة — أول كارت يطلع بسرعة على الموبايل
+var _cardWarmDone=false;
+function _cardWarm(){
+  if(_cardWarmDone)return; _cardWarmDone=true;
+  _loadPLCard(function(err){
+    if(err||!window.PLCard)return;
+    try{ if(PLCard.ready) PLCard.ready().catch(function(){}); }catch(e){}
+  });
+}
 function _cardPrepare(opts,cb){
   var key=_cardKey(opts);
   if(_cardCache&&_cardCache.key===key){cb(null,_cardCache);return;}
@@ -24501,6 +24515,7 @@ function _cardPrepare(opts,cb){
     PLCard.renderNoticeCard({type:payload.type,clientName:payload.clientName,date:payload.date,
       rows:payload.rows,totals:payload.totals,phone:payload.phone,scale:_CARD_SCALE}).then(function(u){
       var blob=_dataURLtoBlob(u);
+      // الـPDF بيتجهّز قبل ما نعرض — عشان زرار الإرسال يبعت المستند HD مضمون
       _cardMakePdf(blob,function(perr,pdf,pw,ph){
         _cardCache={key:key,blob:blob,pdf:pdf||null,pw:pw||0,ph:ph||0,
           fileName:_cardFileName(opts.type),pdfName:_cardFileName(opts.type,'.pdf'),phone:payload.phone||opts.phone||''};
@@ -24552,10 +24567,12 @@ function _cardPreview(blob,fileName,opts){
     +'</div>';
   document.body.appendChild(d);
   // الملف بيتجهّز هنا مرة واحدة (مش جوه الضغطة) — عشان الـhandler يفضل متزامن ١٠٠٪
-  var shareFile=null,shareKind='image';
+  var pdfBlob=opts.pdf||(_cardCache&&_cardCache.pdf)||null;
+  var pdfName=opts.pdfName||_cardFileName(opts.type,'.pdf');
+  var shareFile=null;
   try{
-    if(opts.pdf){ shareFile=new File([opts.pdf],opts.pdfName||_cardFileName(opts.type,'.pdf'),{type:'application/pdf'}); shareKind='pdf'; }
-    else { shareFile=new File([blob],fileName||_cardFileName(opts.type),{type:'image/png'}); }
+    if(pdfBlob){ shareFile=new File([pdfBlob],pdfName,{type:'application/pdf'}); }
+    else { shareFile=new File([blob],fileName||_cardFileName(opts.type),{type:'image/jpeg'}); }
   }catch(e){ shareFile=null; }
   var shareOk=false;
   try{ shareOk=!!(shareFile&&navigator.canShare&&navigator.canShare({files:[shareFile]})); }catch(e){ shareOk=false; }
