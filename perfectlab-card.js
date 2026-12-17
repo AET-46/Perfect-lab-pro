@@ -386,9 +386,6 @@
     var tx = x0 + xw / 2 - gw_ / 2;
     var ly2 = y + Math.round(HEAD * 0.55);
 
-    /* اسم العميل: بيتصغّر لوحده لو طويل عشان مايتداخلش مع اسم الإشعار */
-    var availName = right - (tx + gw_) - Math.round(24 * s);
-    while (csz > Math.round(26 * s) && mxw(ctx, client, csz, true) > availName) csz -= 2;
     emboss(ctx, right, y + Math.round(HEAD * 0.42) - csz * 0.36, client, csz, hInk, true);
     var tw3 = mxw(ctx, date, dsz, false);
     mxt(ctx, right - tw3, y + Math.round(HEAD * 0.70), date, dsz, rgb(hMut), false);
