@@ -24329,18 +24329,16 @@ function _shareOrDownloadDocBlob(blob,fileNameBase,opts){
   _cardPreview(blob,_cardFileName((opts&&opts.type)||''),opts||{});
 }
 // ═══════════════════════════════════════════════════════════════════
-// 📤 كارت الإشعار — نفس تصميم السيستم بالظبط (نفس دوال HTML بتاعته)
+// 📤 كارت الإشعار — التصميم المعتمد (PLCard) + معاينة + إرسال PDF بجودة HD
 // قراءة فقط: مفيش أي كتابة في الداتابيز ولا تعديل على أي سجل، ومفيش أي تنزيل.
 // ═══════════════════════════════════════════════════════════════════
 var _CARD_CAP={invoice:'إشعار فاتورة',proof:'إشعار بروفا',fin:'إشعار حركة مالية'};
-var _CARD_PR=5; // دقة الرسم: 5× عشان الكارت يوصل HD
-// اسم إنجليزي بسيط (مش عربي) عشان الموبايل ما يعاملهوش كمستند
+var _CARD_SCALE=5;   // دقة رسم الكارت (5× = HD)
 function _cardFileName(typeKey,ext){
   var d=new Date(),p=function(n){return String(n).padStart(2,'0');};
   var t={invoice:'invoice',proof:'proof',fin:'fin'}[typeKey]||'card';
-  return 'perfectlab-card-'+t+'-'+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+(ext||'.png');
+  return 'perfectlab-card-'+t+'-'+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+(ext||'.jpg');
 }
-// نسخ الصورة للـclipboard (المتصفحات بتقبل image/png بس)
 function _cardToPng(blob){
   return new Promise(function(res){
     try{
@@ -24367,74 +24365,93 @@ function _cardCopyImage(blob){
 }
 function _cardKey(o){return (o.type||'')+'|'+(o.clientName||'')+'|'+((o.ids||[]).join(','))+'|'+((o.tr&&o.tr.id)||o.trId||'');}
 var _cardCache=null;
-// الكارت بيتولّد من دوال التصميم اللي جوه السيستم نفسه — مفيش نسخة تانية من التصميم
-function _cardHTMLFor(opts){
+// اسم المريض: noteName شكله "رقم/شهر + اسم" أو "اسم + رقم/شهر" — بنشيل الرقم من أي مكان
+function _cardPatientOf(r){
+  var raw=String((r&&r.noteName)||'').trim();
+  if(!raw)return '—';
+  var t=raw.replace(/[\d\u0660-\u0669]+\s*\/\s*[\d\u0660-\u0669]+/g,' ').replace(/\s+/g,' ').trim();
+  t=t.replace(/^[\s*\-_\/\\]+|[\s*\-_\/\\]+$/g,'');
+  return t||raw;
+}
+// الأسنان في السيستم ["UR1","LL3"] — الموديول عايز {UR:'1 2',UL:'',LR:'',LL:''}
+function _cardTeethQuads(t){
+  var out={UR:'',UL:'',LR:'',LL:''};
+  try{
+    var m={UR:[],UL:[],LR:[],LL:[]};
+    _teethNorm(t).forEach(function(k){m[k.slice(0,2)].push(+k.slice(2));});
+    ['UR','UL','LR','LL'].forEach(function(q){out[q]=m[q].join(' ');});
+  }catch(e){}
+  return out;
+}
+function _cardPayloadFor(opts){
   var rr=_resolveClientKey(opts.clientName),cid=rr.id;
-  var li=DB.get('labinfo')||{},c=cur(),clients=DB.get('clients')||[];
+  var clients=DB.get('clients')||[];
   var cl=clients.find(function(x){return x.id===cid;})||clients.find(function(x){return x.name===opts.clientName;})||{};
   var hasSel=Array.isArray(opts.ids)&&opts.ids.length>0;
+  var date=(typeof dateAr==='function')?dateAr():new Date().toLocaleDateString('ar-EG');
   var phone=cl.phone||cl.wa||opts.phone||'';
   if(opts.type==='proof'){
     var pf=(DB.get('proof')||[]).filter(function(x){return _matchClientRecord(x,cid,opts.clientName);});
     var ready=hasSel?pf.filter(function(x){return opts.ids.indexOf(x.id)>=0;}):pf;
-    return {html:_proofNoticeDocHTML(opts.clientName,cl,ready,li,c),phone:phone};
+    return {type:'proof',clientName:opts.clientName,phone:phone,date:date,
+      rows:ready.map(function(x){return {
+        caseNo:_extractCaseNo(x.noteName)||String(x.caseId||'—'),
+        patient:_cardPatientOf(x),
+        product:x.product||'',
+        qty:+x.qty||1,
+        teeth:_cardTeethQuads(x.teeth)
+      };})};
   }
   if(opts.type==='invoice'){
     var arc=(DB.get('archive')||[]).filter(function(x){return _matchClientRecord(x,cid,opts.clientName);});
-    var unpaid=hasSel?arc.filter(function(x){return opts.ids.indexOf(x.id)>=0;}):arc;
-    var invoiceTotal=unpaid.reduce(function(s,r){return s+(+r.total||0);},0);
-    var grandDebt=0;try{grandDebt=_clientAccountSummary(opts.clientName).totalDebt;}catch(e){}
-    var clientPf=(DB.get('proof')||[]).filter(function(x){return _matchClientRecord(x,cid,opts.clientName);});
-    return {html:_invoiceNoticeDocHTML(opts.clientName,cl,unpaid,clientPf,invoiceTotal,grandDebt,li,c),phone:phone};
+    var rowsIn=hasSel?arc.filter(function(x){return opts.ids.indexOf(x.id)>=0;}):arc;
+    // إجمالي الفاتورة = مجموع الحالات المعروضة
+    var inv=rowsIn.reduce(function(s2,x){return s2+(+x.total||0);},0);
+    // إجمالي المستحق = رصيد العميل الكلي دلوقتي (شامل الحالات دي)
+    var due=0;try{due=_clientAccountSummary(opts.clientName).totalDebt;}catch(e){}
+    // ما قبل الفاتورة = الرصيد الكلي − قيمة الحالات دي (رصيده قبل ما تتضاف)
+    var before=due-inv;
+    return {type:'invoice',clientName:opts.clientName,phone:phone,date:date,
+      rows:rowsIn.map(function(x){return {
+        caseNo:_extractCaseNo(x.noteName)||String(x.caseId||'—'),
+        patient:_cardPatientOf(x),
+        product:x.product||'',
+        qty:+x.qty||1,
+        price:+x.price||0,
+        total:+x.total||0
+      };}),totals:{before:before,invoice:inv,due:due}};
   }
-  var tr=opts.tr||(DB.get('treasury')||[]).find(function(t){return t.id===opts.trId;});
-  if(!tr)return null;
-  var cl2=clients.find(function(x){return x.id===tr.clientId;})||clients.find(function(x){return x.name===tr.accName;})||{};
-  return {html:_finNoticeDocHTML(tr,cl2,li,c),phone:phone||cl2.phone||cl2.wa||''};
+  // financial
+  var trs=(DB.get('treasury')||[]).filter(function(t){return _matchClientTreasury(t,cid,opts.clientName)&&!t.isReversal;})
+    .sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0);});
+  var last=trs.slice(0,5);
+  var paid=(opts.amount!=null)?+opts.amount:((opts.tr&&+opts.tr.amount)||(last[0]?+last[0].amount:0)||0);
+  var after=0;try{after=_clientAccountSummary(opts.clientName).totalDebt;}catch(e){}
+  var boxLabel={cash:'كاش',net:'محفظة',bank:'بنكي'};
+  return {type:'financial',clientName:opts.clientName,phone:phone,date:date,
+    rows:last.map(function(t,i){return {
+      amount:+t.amount||0,date:t.date||'',receiver:t.receiver||'—',
+      method:boxLabel[t.box]||'كاش',num:t.num||(i+1)
+    };}),totals:{before:after+paid,paid:paid,after:after}};
 }
-// نفس طريقة _buildDocImageBlob بالظبط (نفس الدقة pixelRatio:3 ونفس الخلفية) لكن من غير رسائل
-function _cardRender(html,cb){
-  _loadHtml2Canvas(function(){
-    var holder=document.createElement('div');
-    holder.style.cssText='position:fixed;top:0;left:0;z-index:99997;background:#f0f2f7;padding:14px';
-    holder.innerHTML=html;
-    document.body.appendChild(holder);
-    Promise.race([
-      (document.fonts&&document.fonts.ready)?document.fonts.ready:Promise.resolve(),
-      new Promise(function(res){setTimeout(res,400);})
-    ]).then(function(){
-      setTimeout(function(){
-        window.htmlToImage.toBlob(holder,{pixelRatio:_CARD_PR,backgroundColor:'#f0f2f7'}).then(function(blob){
-          if(holder.parentNode)holder.remove();
-          if(!blob){cb(new Error('no-blob'));return;}
-          cb(null,blob);
-        }).catch(function(e){if(holder.parentNode)holder.remove();cb(e||new Error('render-failed'));});
-      },60);
-    });
-  });
+function _dataURLtoBlob(u){
+  var p=String(u).split(','),m=p[0].match(/:(.*?);/),b=atob(p[1]),n=b.length,a=new Uint8Array(n);
+  while(n--)a[n]=b.charCodeAt(n);
+  return new Blob([a],{type:m?m[1]:'image/jpeg'});
 }
-
-// ── HD: الكارت بيتصوّر بدقة عالية ويتحوّل PDF صفحة واحدة ──
-// واتساب بيضغط أي صورة بتبعتها كـ"صورة"، لكن المستندات مالهاش أي ضغط —
-// فالإرسال بيبقى PDF بالمقاس الكامل، زي ما الصور بتوصل كمستند.
-function _cardJpegFromPng(pngBlob,quality){
-  return new Promise(function(res,rej){
-    try{
-      var img=new Image(),u=URL.createObjectURL(pngBlob);
-      img.onload=function(){
-        var cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height;
-        var ctx=cv.getContext('2d');
-        ctx.fillStyle='#ffffff';ctx.fillRect(0,0,cv.width,cv.height);
-        ctx.drawImage(img,0,0);
-        URL.revokeObjectURL(u);
-        cv.toBlob(function(b){ b?res({blob:b,w:cv.width,h:cv.height}):rej(new Error('jpeg-fail')); },'image/jpeg',quality||0.95);
-      };
-      img.onerror=function(){URL.revokeObjectURL(u);rej(new Error('img-fail'));};
-      img.src=u;
-    }catch(e){rej(e);}
-  });
+// موديول التصميم المعتمد بيتحمّل عند أول استخدام فقط
+function _loadPLCard(cb){
+  if(window.PLCard&&typeof PLCard.renderNoticeCard==='function'){cb(null);return;}
+  if(window._plCardCbs){window._plCardCbs.push(cb);return;}
+  window._plCardCbs=[cb];
+  var s=document.createElement('script');
+  s.src='perfectlab-card.js';
+  s.async=true;
+  s.onload=function(){var c=window._plCardCbs||[];window._plCardCbs=null;c.forEach(function(f){f(null);});};
+  s.onerror=function(){var c=window._plCardCbs||[];window._plCardCbs=null;c.forEach(function(f){f('fail');});};
+  document.head.appendChild(s);
 }
-// PDF بسيط صفحة واحدة، الصورة جواه JPEG بالدقة الأصلية من غير أي إعادة ضغط
+// PDF صفحة واحدة فيها صورة الكارت بالدقة الكاملة — المستندات واتساب مش بيضغطها زي الصور
 function _cardPdfBytes(jpegU8,w,h){
   var enc=new TextEncoder(),chunks=[],off=0,xref=[];
   var push=function(u8){chunks.push(u8);off+=u8.length;};
@@ -24461,27 +24478,35 @@ function _cardPdfBytes(jpegU8,w,h){
   chunks.forEach(function(c){out.set(c,q);q+=c.length;});
   return out;
 }
-function _cardBuildPdf(pngBlob,cb){
-  _cardJpegFromPng(pngBlob,0.95).then(function(j){
-    return j.blob.arrayBuffer().then(function(buf){
-      var pdf=_cardPdfBytes(new Uint8Array(buf),j.w,j.h);
-      cb(null,new Blob([pdf],{type:'application/pdf'}),j.w,j.h);
-    });
-  }).catch(function(e){cb(e);});
+function _cardMakePdf(jpegBlob,cb){
+  var img=new Image(),u=URL.createObjectURL(jpegBlob);
+  img.onload=function(){
+    var w=img.width,h=img.height;URL.revokeObjectURL(u);
+    jpegBlob.arrayBuffer().then(function(buf){
+      cb(null,new Blob([_cardPdfBytes(new Uint8Array(buf),w,h)],{type:'application/pdf'}),w,h);
+    }).catch(function(e){cb(e);});
+  };
+  img.onerror=function(){URL.revokeObjectURL(u);cb(new Error('img-fail'));};
+  img.src=u;
 }
+// بيجهّز الكارت (تصميم PLCard المعتمد + PDF) ويحفظه في الكاش — بدون أي تنزيل
 function _cardPrepare(opts,cb){
   var key=_cardKey(opts);
   if(_cardCache&&_cardCache.key===key){cb(null,_cardCache);return;}
-  var made=null;
-  try{ made=_cardHTMLFor(opts); }catch(e){ cb(e); return; }
-  if(!made){cb(new Error('no-card'));return;}
-  _cardRender(made.html,function(err,blob){
-    if(err){cb(err);return;}
-    _cardBuildPdf(blob,function(perr,pdf,pw,ph){
-      _cardCache={key:key,blob:blob,pdf:pdf||null,pw:pw||0,ph:ph||0,
-        fileName:_cardFileName(opts.type),pdfName:_cardFileName(opts.type,'.pdf'),phone:made.phone||''};
-      cb(null,_cardCache);
-    });
+  _loadPLCard(function(err){
+    if(err||!window.PLCard){cb(err||new Error('no-module'));return;}
+    var payload=null;
+    try{ payload=_cardPayloadFor(opts); }catch(e){ cb(e); return; }
+    if(!payload){cb(new Error('no-payload'));return;}
+    PLCard.renderNoticeCard({type:payload.type,clientName:payload.clientName,date:payload.date,
+      rows:payload.rows,totals:payload.totals,phone:payload.phone,scale:_CARD_SCALE}).then(function(u){
+      var blob=_dataURLtoBlob(u);
+      _cardMakePdf(blob,function(perr,pdf,pw,ph){
+        _cardCache={key:key,blob:blob,pdf:pdf||null,pw:pw||0,ph:ph||0,
+          fileName:_cardFileName(opts.type),pdfName:_cardFileName(opts.type,'.pdf'),phone:payload.phone||opts.phone||''};
+        cb(null,_cardCache);
+      });
+    }).catch(function(e){cb(e);});
   });
 }
 function _cardLoading(on){
