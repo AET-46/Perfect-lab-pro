@@ -9800,7 +9800,7 @@ function _autoFillClientDelegate(clientId,delSelId){
     flashFieldError(dgSel,'⚠️ العميل ده مالوش مندوب مسجل — اختار مندوب يدويًا أو "بدون مندوب"');
   }
 }
-function onDfClient(){const sel=document.getElementById('df-client');const opt=sel.options[sel.selectedIndex];document.getElementById('df-phone').value=opt?.dataset?.phone||'';_autoFillClientDelegate(sel.value,'df-delegate');}
+function onDfClient(){const sel=document.getElementById('df-client');const opt=sel.options[sel.selectedIndex];const _dc=(DB.get('clients')||[]).find(c=>c.id===sel.value);document.getElementById('df-phone').value=(opt&&opt.dataset&&opt.dataset.phone)||(_dc&&_dc.phone)||'';_autoFillClientDelegate(sel.value,'df-delegate');}
 function onDfProduct(){const sel=document.getElementById('df-product');document.getElementById('df-price').value=sel.options[sel.selectedIndex]?.dataset?.price||0;calcDfTotal()}
 // ===== دعم أنواع منتج متعددة داخل نفس الحالة (بورسلين عادي + بورسلين زراعة مثلاً) =====
 // كل عنصر: {product, price, qty}. البند الأول (النوع ١) بياناته في df-product/df-qty/df-price نفسها
@@ -10355,7 +10355,7 @@ function saveDafter(){
   const discountAmount=Math.max(0,+document.getElementById('df-discount').value||0);
   const grossTotal=qty*price;
   const netPrimary=Math.max(0,grossTotal-discountAmount); // الخصم يُطرح من النوع الأول فقط، الأنواع الباقية تُحسب كاملة — يشتغل في الإضافة والتعديل معًا
-  const data={id:_dfId||('d_'+Date.now()),caseId:ex?.caseId||nid('case'),client,clientId,phone:document.getElementById('df-phone').value,product,productId:productId||ex?.productId||'',color:document.getElementById('df-color').value,qty,price,grossTotal,discount:discountAmount,total:netPrimary,date:document.getElementById('df-date').value,notes:document.getElementById('df-notes').value,noteName:noteNameVal,delegate:document.getElementById('df-delegate').value,delegateId:_dgIdByName(document.getElementById('df-delegate').value),createdAt:ex?.createdAt||Date.now(),createdBy:ex?.createdBy||window._currentUser?.name||'مجهول',teeth:_teethNorm(_dfTeeth)};
+  const data={id:_dfId||('d_'+Date.now()),caseId:ex?.caseId||nid('case'),client,clientId,phone:document.getElementById('df-phone').value||((DB.get('clients')||[]).find(c=>c.id===clientId)||{}).phone||'',product,productId:productId||ex?.productId||'',color:document.getElementById('df-color').value,qty,price,grossTotal,discount:discountAmount,total:netPrimary,date:document.getElementById('df-date').value,notes:document.getElementById('df-notes').value,noteName:noteNameVal,delegate:document.getElementById('df-delegate').value,delegateId:_dgIdByName(document.getElementById('df-delegate').value),createdAt:ex?.createdAt||Date.now(),createdBy:ex?.createdBy||window._currentUser?.name||'مجهول',teeth:_teethNorm(_dfTeeth)};
   let list=DB.get('dafter')||[];
   if(_dfId)list=list.map(x=>x.id===_dfId?data:x);else{
     list.push(data);
