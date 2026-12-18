@@ -20510,19 +20510,64 @@ function _snapClientBalances(){
     DB.set('clientBalHist',hist);
   }catch(e){console.warn('balance snapshot',e);}
 }
+// FIX #BALHIST-DERIVED: سجل رصيد العميل بقى بيتحسب من الحركات نفسها وقت العرض،
+// مش من لقطة محفوظة مرة واحدة في اليوم (كانت بتسجّل سطر بس لو الرصيد اتغيّر وقت اللقطة،
+// فأي حركة بعد اللقطة ماكانش ليها سطر، والكارت يطلع فيه رقم قديم تحت الإجمالي الحي).
+// الحساب هنا بيعيد استخدام _clientAccountSummary نفسها — نفس أرقام الكارت بالحرف —
+// فآخر سطر بيساوي الإجمالي بالتعريف. قراءة فقط: مفيش أي كتابة ولا تعديل على أي رصيد.
+function _clientBalDaySet(clientKey){
+  const {id,name}=_resolveClientKey(clientKey);
+  const ok=d=>/^\d{4}-\d{2}-\d{2}$/.test(String(d||''));
+  const days={};
+  (DB.get('archive')||[]).forEach(r=>{
+    if(!_matchClientRecord(r,id,name))return;
+    const d=r.archivedAt?_localDay(r.archivedAt):(r.date||'');
+    if(ok(d))days[d]=1;
+  });
+  (DB.get('treasury')||[]).forEach(t=>{
+    if(!_matchClientTreasury(t,id,name))return;
+    if(ok(t.date))days[t.date]=1;
+  });
+  (DB.get('settlements')||[]).forEach(s2=>{
+    if(!_matchClientTreasury(s2,id,name))return;
+    if(ok(s2.date))days[s2.date]=1;
+  });
+  return Object.keys(days).sort();
+}
+function _clientBalDerivedLines(clientKey){
+  const t=today();
+  const r2=v=>Math.round((+v||0)*100)/100;
+  const now=r2((_clientAccountSummary(clientKey)||{}).totalDebt);
+  const days=_clientBalDaySet(clientKey).filter(d=>d<=t);
+  const lines=days.map(d=>[d,r2((_clientAccountSummary(clientKey,'',d)||{}).totalDebt)]);
+  if(!lines.length){
+    // مفيش أي حركة: عميل رصيده صفر → سجل فاضي. رصيد افتتاحي بس → سطر واحد بالرصيد الحالي.
+    return Math.abs(now)>0.005?[[t,now]]:[];
+  }
+  const last=lines[lines.length-1];
+  if(last[0]===t){ last[1]=now; }
+  else if(Math.abs(now-last[1])>0.005){ lines.push([t,now]); }
+  return lines;
+}
 function _clientBalHistoryHTML(clientKey){
   const {id}=_resolveClientKey(clientKey);
   if(!id)return '';
-  const hist=(DB.get('clientBalHist')||{})[id]||[];
-  if(!hist.length)return '<div style="font-size:11px;color:var(--text3);margin-bottom:12px">📈 سجل رصيد العميل: بيتسجل تلقائي (لقطة يومية) من أول تشغيل بعد التحديث، وبيظهر هنا لما الرصيد يتغيّر.</div>';
+  let hist=[], now=0, mismatch=false;
+  try{
+    hist=_clientBalDerivedLines(clientKey)||[];
+    now=Math.round((+((_clientAccountSummary(clientKey)||{}).totalDebt)||0)*100)/100;
+    mismatch=hist.length?Math.abs(hist[hist.length-1][1]-now)>0.005:Math.abs(now)>0.005;
+  }catch(e){ console.warn('bal history',e); }
+  if(!hist.length)return '<div style="font-size:11px;color:var(--text3);margin-bottom:12px">📈 سجل رصيد العميل: مفيش حركات على الحساب لحد دلوقتي.</div>';
   const c=cur();
   const items=hist.slice(-16);
   const rows=[];
-  for(let i=items.length-1;i>=0;i--){
+  for(let i=items.length-1;i>0-1;i--){
     const b=items[i][1],diff=i>0?b-items[i-1][1]:null;
     rows.push('<tr><td>'+esc(items[i][0])+'</td><td style="font-weight:700;color:'+(b>0.005?'var(--red)':b<-0.005?'var(--green)':'var(--text3)')+'">'+_balShort(b,c)+'</td><td style="color:var(--text3)">'+(diff===null?'—':((diff>0?'+':'−')+fmt(Math.abs(diff))+' '+c))+'</td></tr>');
   }
-  return '<details style="margin-bottom:12px"><summary style="cursor:pointer;font-size:12px;color:var(--gold2)">📈 سجل رصيد العميل (آخر التغييرات)</summary><div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>الرصيد</th><th>التغيير</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div><div style="font-size:10px;color:var(--text3);margin-top:4px">بيسجل لقطة يومية وبيحفظ بس اللي اتغيّر فيها الرصيد. لو لقيت تغيير مش مفهوم، قارنه بسجل النشاط والخزنة في نفس اليوم.</div></details>';
+  const warn=mismatch?'<div style="font-size:11px;color:var(--red);font-weight:700;margin:6px 0">⚠️ الرصيد مش متطابق — السجل مش موصل بنفس إجمالي الحساب، راجع سجل النشاط قبل ما تطبع.</div>':'';
+  return '<details open style="margin-bottom:12px"><summary style="cursor:pointer;font-size:12px;color:var(--gold2)">📈 سجل رصيد العميل (كل يوم فيه حركة)</summary>'+warn+'<div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>الرصيد بعد حركات اليوم</th><th>التغيير</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div><div style="font-size:10px;color:var(--text3);margin-top:4px">السطور دي بتتحسب من فواتير الأرشيف وحركات الخزنة والتسويات — آخر سطر دايمًا بيساوي إجمالي الحساب اللي فوق.</div></details>';
 }
 // سجلات مش مربوطة بعميل (مش داخلة في أي رصيد عميل لأنها من غير clientId)
 function _scanUnlinkedClientRecords(){
