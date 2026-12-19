@@ -5384,6 +5384,7 @@ const DB = {
       if (typeof KEYED_LIST_KEYS !== 'undefined' && KEYED_LIST_KEYS.includes(k) && cached && !Array.isArray(cached)) {
         this._c[k] = _treasuryValToArray(cached);
       }
+      if (k === 'notif_log' && cached && !Array.isArray(cached)) { this._c[k] = _notifLogArr(cached); }
       return this._c[k];
     }
     try {
@@ -5392,6 +5393,7 @@ const DB = {
       if (typeof KEYED_LIST_KEYS !== 'undefined' && KEYED_LIST_KEYS.includes(k) && p && !Array.isArray(p)) {
         p = _treasuryValToArray(p);
       }
+      if (k === 'notif_log' && p && !Array.isArray(p)) { p = _notifLogArr(p); }
       this._c[k] = p;
       return p;
     } catch(e) { return null; }
@@ -5408,6 +5410,7 @@ const DB = {
     try { toast('⚠️ تم الحفظ محلياً، لكن فشلت المزامنة مع السيرفر — تحقق من الإنترنت', 'err'); } catch(e) {}
   },
   set(k, v) {
+    if(k === 'notif_log'){ _saveNotifLog(v, {wholeArray:true}); return; }
     this._c[k] = v;
     if(k==='treasury'||k==='archive'||k==='delegates'||k==='settlements'||k==='payrollTransfers'){if(typeof _pubDgStmtSoon==='function')_pubDgStmtSoon();}
     try { localStorage.setItem('plp_' + k, JSON.stringify(v)); } catch(e) {}
@@ -5484,8 +5487,10 @@ const DB = {
           }
           // FIX #NOTIFLOG-SYNC: نفس دمج activityLog عند التحميل الأولي
           if(k === 'notif_log'){
-            const remoteLog = data[k];
-            if(!Array.isArray(remoteLog)) return;
+            const remoteLog = _notifLogArr(data[k]);
+            _notifLogServerCount = remoteLog.length;
+            _notifLogServerIds = new Set(remoteLog.map(r=>r&&r.id).filter(Boolean));
+            if(!remoteLog.length) return;
             const localRaw = localStorage.getItem('plp_notif_log');
             let localLog = null;
             try { localLog = localRaw ? JSON.parse(localRaw) : null; } catch(e){}
@@ -5499,6 +5504,7 @@ const DB = {
               this._c[k] = remoteLog;
               try { localStorage.setItem('plp_' + k, JSON.stringify(remoteLog)); } catch(e) {}
             }
+            try { _keyedPrevSnapshot['notif_log'] = this._c[k].map(r=>({...r})); } catch(e) {}
             return;
           }
           // FIX #TREASURY-SYNC: دمج الخزنة عند التزامن الأولي بدل الاستبدال —
@@ -5610,8 +5616,10 @@ const DB = {
       // سجل إشعارات الجهاز الأول لأن notif_log لم يكن له merge مثل activityLog.
       // النتيجة: إشعارات مرسلة فعلاً تختفي من السجل بعد كتابة جهاز آخر للـ Firebase.
       if(k === 'notif_log'){
-        const remoteLog = v;
-        if(!Array.isArray(remoteLog)) return;
+        const remoteLog = _notifLogArr(v);
+        _notifLogServerCount = remoteLog.length;
+        _notifLogServerIds = new Set(remoteLog.map(r=>r&&r.id).filter(Boolean));
+        if(!remoteLog.length) return;
         const localLog = this._c['notif_log'];
         if(Array.isArray(localLog) && localLog.length > 0){
           const merged = [...localLog, ...remoteLog.filter(r=>!localLog.some(l=>l.id===r.id))];
@@ -5623,6 +5631,7 @@ const DB = {
           this._c[k] = remoteLog;
           try { localStorage.setItem('plp_' + k, JSON.stringify(remoteLog)); } catch(e) {}
         }
+        try { _keyedPrevSnapshot['notif_log'] = this._c[k].map(r=>({...r})); } catch(e) {}
         this._scheduleRealtimeRender();
         return;
       }
@@ -6512,6 +6521,84 @@ function _saveKeyedList(key, list){
   }catch(e){ console.warn('⚠️ '+key+' FB write ex:', e); }
 }
 
+// ═══════════════════════════════════════════════════════════════════
+// FIX #NOTIFLOG-PERLINE: سجل الإشعارات بقى بيتكتب سطر سطر (مفتاح = id الإشعار)
+// بدل ما كل جهاز يكتب المصفوفة كلها بـ .set() — ده كان بيخلي جهازين يكتبوا في نفس
+// اللحظة يمسحوا سطور بعض. وكمان أي كتابة كاملة أقصر من نسخة السيرفر بترفض.
+// الشكل الجديد object مفتاحه id (زي treasury) — والتطبيع تحت بيرجّعه array دايمًا.
+var _notifLogServerCount = -1;
+var _notifLogServerIds = null;
+var _notifLogLegacyDone = false;
+function _notifLogArr(v){
+  if(Array.isArray(v)) return v.filter(Boolean);
+  if(v && typeof v==='object'){
+    const seen={}, out=[];
+    Object.keys(v).forEach(k=>{
+      const r=v[k];
+      if(r && typeof r==='object' && r.id && !seen[r.id]){ seen[r.id]=1; out.push(r); }
+    });
+    out.sort((a,b)=>(b.ts||0)-(a.ts||0));
+    return out;
+  }
+  return [];
+}
+function _notifLogDropLegacyKeys(){
+  if(_notifLogLegacyDone || !_fbRTDB) return;
+  _notifLogLegacyDone = true;
+  try{
+    _fbRTDB.ref('data/shared/notif_log').once('value').then(s=>{
+      const cur=s.val(); if(!cur || typeof cur!=='object') return;
+      const upd={};
+      Object.keys(cur).forEach(k=>{
+        if(!/^\d+$/.test(k)) return;
+        const r=cur[k];
+        if(r && typeof r==='object' && r.id && !cur[r.id]) upd[r.id]=_sanitizeForFB(r);
+        upd[k]=null;
+      });
+      if(Object.keys(upd).length) _fbRTDB.ref('data/shared/notif_log').update(upd).catch(()=>{});
+    }).catch(()=>{});
+  }catch(e){}
+}
+// opts.allowShrink: بس لمسح السجل يدويًا من الشاشة
+function _saveNotifLog(list, opts){
+  opts = opts || {};
+  list = _notifLogArr(list);
+  const nowIds0 = new Set(list.map(r=>r&&r.id).filter(Boolean));
+  if(opts.wholeArray && !opts.allowShrink && _notifLogServerIds){
+    const missing = [..._notifLogServerIds].filter(id=>!nowIds0.has(id));
+    if(missing.length){
+      console.warn('⛔ notif_log: رفض كتابة كاملة هتمسح '+missing.length+' سطر موجود على السيرفر');
+      return false;
+    }
+  }
+  if(opts.wholeArray && !opts.allowShrink && _notifLogServerCount >= 0 && list.length < _notifLogServerCount){
+    console.warn('⛔ notif_log: رفض كتابة أقصر من نسخة السيرفر ('+list.length+' < '+_notifLogServerCount+')');
+    return false;
+  }
+  DB._c['notif_log'] = list;
+  try{ localStorage.setItem('plp_notif_log', JSON.stringify(list)); }catch(e){}
+  if(DB._wt && DB._wt['notif_log']){ clearTimeout(DB._wt['notif_log']); delete DB._wt['notif_log']; }
+  window._lastLocalWrite = Date.now();
+  if(!_fbRTDB) return true;
+  const prev = _keyedPrevSnapshot['notif_log'] || [];
+  const prevIds = new Set(prev.map(r=>r&&r.id));
+  const nowIds = new Set(list.map(r=>r&&r.id));
+  const updates = {};
+  let hasChanges = false;
+  list.forEach(r=>{ if(r && r.id && !prevIds.has(r.id)){ updates[r.id]=_sanitizeForFB(r); hasChanges=true; } });
+  if(opts.allowShrink){
+    prevIds.forEach(id=>{ if(id && !nowIds.has(id)){ updates[id]=null; hasChanges=true; } });
+  }
+  _keyedPrevSnapshot['notif_log'] = list.map(r=>({...r}));
+  if(!hasChanges) return true;
+  try{
+    _fbRTDB.ref('data/shared/notif_log').update(updates)
+      .then(()=>_notifLogDropLegacyKeys())
+      .catch(e=>{ console.warn('⚠️ notif_log FB write:', e.code||e); DB._notifySyncFail(); });
+  }catch(e){ console.warn('⚠️ notif_log FB write ex:', e); }
+  return true;
+}
+
 // ══════════════════════════════════════════════════════════════
 // FIX #TREASURY-FORCE-RESYNC: إعادة مزامنة يدوية — تُعيد إرسال كل سجلات treasury،
 // sup_payments، وpurchases الموجودة حالياً في الكاش المحلي إلى فايربيز، بدون أي
@@ -6808,7 +6895,7 @@ function logWaNotif(opts){
   };
   logs.unshift(entry);
   if(logs.length>500)logs.length=500;
-  DB.set('notif_log',logs);
+  _saveNotifLog(logs);
   updateNotifBadges();
 }
 // #FEAT-NOTIFLOG-IMAGE: تسجيل إرسال الإشعار كصورة (🖼️ صورة / 📥 HD) في سجل إشعارات العملاء
@@ -6845,7 +6932,7 @@ function logSysEvent(msg,type,page){
     user:window._currentUser?.name||'النظام',status:'info'
   });
   if(logs.length>500)logs.length=500;
-  DB.set('notif_log',logs);
+  _saveNotifLog(logs);
 }
 function getCurrentPageName(){
   const m={dafter:'الدفتر',proof:'البروفه',archive:'الأرشيف',treasury:'الخزنة',notifications:'الإشعارات'};
@@ -16323,14 +16410,14 @@ function renderSysLog(){
 function clearNotifLog(){
   confirm2('مسح السجل','سيتم حذف سجل الإشعارات المرسلة نهائياً.',()=>{
     const all=DB.get('notif_log')||[];
-    DB.set('notif_log',all.filter(l=>l.type==='system'||l.type==='alert'));
+    _saveNotifLog(all.filter(l=>l.type==='system'||l.type==='alert'), {allowShrink:true});
     renderNotifLog();toast('تم مسح سجل الإشعارات');
   });
 }
 function clearSysLog(){
   confirm2('مسح سجل النظام','سيتم حذف سجل الأحداث نهائياً.',()=>{
     const all=DB.get('notif_log')||[];
-    DB.set('notif_log',all.filter(l=>l.type!=='system'&&l.type!=='alert'&&l.phone));
+    _saveNotifLog(all.filter(l=>l.type!=='system'&&l.type!=='alert'&&l.phone), {allowShrink:true});
     renderSysLog();toast('تم مسح سجل النظام');
   });
 }
