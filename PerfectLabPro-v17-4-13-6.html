@@ -11680,7 +11680,8 @@ function doArchive(){
     // FIX #27: preserve original ID in sourceId for traceability; generate unique archive ID
     const arcId='a_'+r.id+'_'+(_arcTs+i);
     const _gk=_groupKey(r);
-    if(!_caseInvMap[_gk])_caseInvMap[_gk]='ARC-'+nid('arcInv');
+    const _rowInv='ARC-'+nid('arcInv');
+    if(!_caseInvMap[_gk])_caseInvMap[_gk]=_rowInv;
     // المراحل المحاسبة مسبقاً (سجل الاحتساب) بتتثبّت باسم فنيها ومبتتحسبش تاني، وباقي المراحل بيتثبّت سعرها وقت الأرشفة
     const _rCat=getProductionCat(r.product||'');
     const _rStages=_mixed?_stagesForCatM(_rCat):stages;
@@ -11704,9 +11705,9 @@ function doArchive(){
       ...r,
       id:arcId,
       sourceId:r.id,          // preserve original dafter/proof ID for traceability
-      invId:'ARC-'+nid('arcInv'),
+      invId:_rowInv,
       caseKey:_gk,
-      caseInvNo:_caseInvMap[_gk]||'',
+      caseInvNo:_caseInvMap[_gk]||_rowInv,
       ...(r.delegate?{commRateSnap:getDelegateCommRate(r.delegate,r.client,r.clientId)}:{}),
       technicians:_techsRec,
       techRateSnap:_snap,
