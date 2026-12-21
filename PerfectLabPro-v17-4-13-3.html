@@ -6727,6 +6727,15 @@ function _noteMatchesRow(n,r){
 function _grpDiscount(rows){const r=rows.find(x=>+x.discount>0);return r?+r.discount:0;}
 function _grpSubtotal(rows){return rows.reduce((s,r)=>s+(+(r.grossTotal!=null?r.grossTotal:r.total)||0),0);}
 function _grpNet(rows){return rows.reduce((s,r)=>s+(+r.total||0),0);}
+// FIX #CASE-MERGE-ONE-ROW: الحالة اللي فيها أكتر من صنف تتعرض صف واحد في الجداول،
+// والأصناف تفضل متخزنة سطور مستقلة زي ما هي (العرض بس).
+function _uniqCaseCount(list){const s=new Set();(list||[]).forEach(r=>{if(!r)return;const k=(r.caseId!=null&&r.caseId!=='')?('c'+r.caseId):('r'+r.id);s.add(k);});return s.size;}
+function _grpProducts(rows){const out=[];rows.forEach(r=>{const p=String(r.product||'').trim();if(p&&out.indexOf(p)<0)out.push(p);});return out.join(' + ');}
+function _grpColors(rows){const out=[];rows.forEach(r=>{const c=String(r.color||'').trim();if(c&&c!=='-'&&out.indexOf(c)<0)out.push(c);});return out.join(' / ')||'-';}
+function _grpQty(rows){return rows.reduce((s,r)=>s+(+r.qty||0),0);}
+function _grpGrossSum(rows){return rows.reduce((s,r)=>s+(+(r.grossTotal!=null?r.grossTotal:r.total)||0),0);}
+function _grpIds(rows){return rows.map(r=>r.id).join(',');}
+function _grpCats(rows){const out=[];rows.forEach(r=>{const c=getProductionCat(r.product);if(c&&out.indexOf(c)<0)out.push(c);});return out.join(' ');}
 // FIX #CASE-GROUP-BOX-HEADER: صندوق علوي مضغوط لبيانات الحالة المرتبطة/المكررة (تحل محل
 // الخلية الممتدة rowspan) — بيُستخدم في الدفتر/البروفه/الأرشيف بس لما تكون الحالة فعلاً
 // مقسّمة (isGrp)، من غير ما يمس شكل الصفوف العادية إطلاقاً.
@@ -7206,7 +7215,14 @@ function toggleAll(id,c){
   });
   updateSelCount(id);
 }
-function getSel(id){return[...document.querySelectorAll('#'+id+' tr.selected')].map(tr=>tr.dataset.id).filter(Boolean)}
+function getSel(id){
+  const out=[];
+  [...document.querySelectorAll('#'+id+' tr.selected')].forEach(tr=>{
+    if(tr.dataset.ids){String(tr.dataset.ids).split(',').filter(Boolean).forEach(x=>out.push(x));}
+    else if(tr.dataset.id)out.push(tr.dataset.id);
+  });
+  return [...new Set(out)];
+}
 function rowClick(tr){tr.classList.toggle('selected');const cb=tr.querySelector('input[type=checkbox]');if(cb)cb.checked=tr.classList.contains('selected');const tb=tr.closest('tbody');if(tb?.id)updateSelCount(tb.id);}
 // FIX #CASE-GROUP-SELECT: لما الحالة مقسّمة لأكتر من نوع (data-case مشترك)، أي كليك على أي
 // صف منها بيحدد/يلغي كل صفوف نفس الحالة مع بعض تلقائيًا — يمنع نقل/حذف نص الحالة بالغلط.
@@ -7557,8 +7573,8 @@ function _doUpdateBadges(){
   const dafter=(DB.get('dafter')||[]).filter(r=>!r.status||r.status==='pending'||!['done','archive'].includes(r.status));
   const proof=(DB.get('proof')||[]).filter(r=>!r.status||r.status==='pending'||!['done','archive'].includes(r.status));
   const _set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
-  _set('nb-dafter',dafter.length||'0');
-  _set('nb-proof',proof.length||'0');
+  _set('nb-dafter',_uniqCaseCount(dafter)||'0');
+  _set('nb-proof',_uniqCaseCount(proof)||'0');
   const purs=DB.get('purchases')||[];
   const unpaidPur=purs.filter(p=>(+p.remain||0)>0).length;
   _set('nb-pur',unpaidPur||'0');
@@ -10282,9 +10298,18 @@ function _findDuplicateCaseNo(caseNo,excludeId){
     {key:'proof',label:'البروفه'},
     {key:'archive',label:'الأرشيف'}
   ];
+  // FIX #DUP-CHECK-BY-CASE: الحالة اللي فيها أكتر من صنف = سطور بنفس caseId،
+  // فسطور نفس الحالة مالهاش بعضها تكرار. بنستثني كل سطور الحالة اللي بنعدّلها.
+  let exCase='';
+  if(excludeId){
+    for(const src of sources){
+      const r=(DB.get(src.key)||[]).find(x=>x.id===excludeId);
+      if(r){exCase=String(r.caseId||'');break;}
+    }
+  }
   for(const src of sources){
     const list=DB.get(src.key)||[];
-    const found=list.find(r=>r.id!==excludeId&&_extractCaseNo(r.noteName)===caseNo);
+    const found=list.find(r=>r.id!==excludeId&&(!exCase||String(r.caseId||'')!==exCase)&&_extractCaseNo(r.noteName)===caseNo);
     if(found)return {...found,_srcLabel:src.label};
   }
   return null;
@@ -10347,15 +10372,25 @@ function _findDuplicatePatientCases(){
       if(r.client&&caseNo) all.push({...r,_src:src.key,_srcLabel:src.label,_caseNo:caseNo});
     });
   });
-  const groups={};
+  // FIX #DUP-CHECK-BY-CASE: التجميع بقى على الحالة (caseId) الأول، وبعدين على
+  // العميل + رقم الحالة. فحالة فيها ٣ أصناف = حالة واحدة مش ٣ تكرارات.
+  const byCase=new Map();
   all.forEach(r=>{
-    const key=(r.client||'').trim().toLowerCase()+'|'+r._caseNo;
-    (groups[key]=groups[key]||[]).push(r);
+    const ck=(r.caseId!=null&&r.caseId!=='')?('c'+r.caseId):('r'+r.id);
+    if(!byCase.has(ck))byCase.set(ck,[]);
+    byCase.get(ck).push(r);
+  });
+  const groups={};
+  byCase.forEach(rowsOfCase=>{
+    const r0=rowsOfCase[0];
+    const key=(r0.client||'').trim().toLowerCase()+'|'+r0._caseNo;
+    (groups[key]=groups[key]||[]).push(rowsOfCase);
   });
   // FIX #DUP-SETTLE: أي مجموعة مكررة فيها صف مربوط بتسوية فعلية (isArchRowSettled)
   // تعتبر محلولة حسابيًا بالفعل، فبتتستبعد من كشف التكرار والحظر.
   return Object.values(groups)
-    .filter(list=>list.length>1)
+    .filter(cases=>cases.length>1)
+    .map(cases=>cases.reduce((a,b)=>a.concat(b),[]))
     .filter(list=>!list.some(r=>typeof isArchRowSettled==='function'&&isArchRowSettled(r.id)));
 }
 function _showDuplicatePatientsModal(){
@@ -10570,7 +10605,9 @@ function renderDafter(){
   // الحالات اللي مالهاش اسم مريض مسجَّل.
   const _dupKey=r=>(r.client||'').trim().toLowerCase()+'|'+(r.noteName||'').trim().toLowerCase();
   const _dupCount={};
-  list.forEach(r=>{ if(!r.client||!r.noteName)return; const k=_dupKey(r); _dupCount[k]=(_dupCount[k]||0)+1; });
+  // FIX #DUP-COUNT-BY-CASE: التكرار بيتحسب على الحالة مش على السطر — سطور نفس الحالة (أصناف متعددة) مش تكرار
+  const _dupSeen={};
+  list.forEach(r=>{ if(!r.client||!r.noteName)return; const k=_dupKey(r); const ck=String((r.caseId!=null&&r.caseId!=='')?r.caseId:r.id); const sk=k+'#'+ck; if(_dupSeen[sk])return; _dupSeen[sk]=1; _dupCount[k]=(_dupCount[k]||0)+1; });
   // تنبيه فعلي من السيستم (مش بس تلوين الصف) — مرة واحدة لكل مجموعة تكرار مختلفة
   const _dupKeysNow=Object.entries(_dupCount).filter(([,n])=>n>1).map(([k])=>k).sort().join(',');
   if(_dupKeysNow && _dupKeysNow!==window._lastDupAlertSig){
@@ -10585,7 +10622,7 @@ function renderDafter(){
   tb.innerHTML=groups.map(rows=>{
     const isGrp=rows.length>1;
     const discount=_grpDiscount(rows);
-    const rowsHtml=rows.map((r,idx)=>{
+    const rowsHtml=(isGrp?[rows[0]]:rows).map((r,idx)=>{
       const rowNoteCount=allNotes.filter(n=>_noteMatchesRow(n,r)).length;
       const isRetFromProof=r.returnedFrom==='proof';
       const isRetFromArchive=r.returnedFrom==='archive';
@@ -10602,14 +10639,14 @@ function renderDafter(){
       // العادية (مش مقسّمة) تفضل بنفس الشكل القديم تمامًا من غير أي تغيير.
       const sharedHead=(!isGrp&&idx===0)?`<td class="grp-shared-compact" rowspan="${rows.length}"><span style="font-size:12.5px;color:var(--text2);font-weight:700">#${esc(String(r.caseId))}</span><br><strong style="font-size:14px">${esc(r.client)}</strong>${r.noteName?`<br><span style="font-size:11.5px;color:var(--teal);font-weight:600">${esc(r.noteName)}</span>`:''}${techLogsRowBadge(r,'dafter')}</td><td rowspan="${rows.length}">${esc(r.phone||'-')}</td>`:'';
       const delegateCell=(!isGrp&&idx===0)?`<td rowspan="${rows.length}">${r.delegate?badge(esc(r.delegate),'bg-teal'):'—'}</td>`:'';
-      const typeCells=isGrp?`<td class="type-pill-cell"><span class="type-pill">${idx+1}/${rows.length}</span> ${esc(r.product)}</td><td>${esc(r.color||'-')}</td><td>${esc(String(r.qty))}</td>
-    <td><strong style="color:var(--gold2)">${fmt(r.grossTotal!=null?r.grossTotal:r.total)}</strong></td>
+      const typeCells=isGrp?`<td class="type-pill-cell"><span class="type-pill">${rows.length} أصناف</span> ${esc(_grpProducts(rows))}</td><td>${esc(_grpColors(rows))}</td><td>${esc(String(_grpQty(rows)))}</td>
+    <td><strong style="color:var(--gold2)">${fmt(_grpGrossSum(rows))}</strong></td>
     <td>${retBadge}${esc(r.date||'-')}</td><td>${esc(r.notes||'-')}</td>`
       :`<td>${linkBadge}${esc(r.product)}</td><td>${esc(r.color||'-')}</td><td>${esc(String(r.qty))}</td>
     <td><strong style="color:var(--gold2)">${fmt(r.grossTotal!=null?r.grossTotal:r.total)}</strong></td>
     ${delegateCell}
     <td>${retBadge}${esc(r.date||'-')}</td><td>${esc(r.notes||'-')}</td>`;
-      const dataRow=`<tr data-id="${esc(r.id)}" data-case="${esc(_groupKey(r))}" data-cat="${getProductionCat(r.product)}" class="${rowCls}${isGrp?' case-grp-type-row':''}" onclick="${isGrp?'rowClick(this)':'groupAwareRowClick(this)'}">
+      const dataRow=`<tr data-id="${esc(r.id)}"${isGrp?` data-ids="${esc(_grpIds(rows))}"`:''} data-case="${esc(_groupKey(r))}" data-cat="${isGrp?_grpCats(rows):getProductionCat(r.product)}" class="${rowCls}${isGrp?' case-grp-type-row':''}" onclick="${isGrp?'rowClick(this)':'groupAwareRowClick(this)'}">
     ${ownChk}${sharedHead}
     ${typeCells}
     <td onclick="event.stopPropagation()"><button class="btn btn-sm" style="padding:2px 7px;font-size:12px;background:var(--bg3);border:1px solid var(--border2);color:var(--text2)" onclick="openRowDetail('${r.id}','dafter')" title="عرض التفاصيل">👁️</button> <button class="btn btn-sm" style="padding:2px 7px;font-size:12px;background:var(--bg3);border:1px solid var(--border2);color:var(--gold2)" onclick="editRowDafter('${r.id}')" title="تعديل هذا الصف">✏️</button></td>
@@ -10864,7 +10901,9 @@ function renderProof(){
   // جديدة، بدل ما كان التلوين/الشارة بس من غير أي تنبيه فعلي من السيستم.
   const _dupKey=r=>(r.client||'').trim().toLowerCase()+'|'+(r.noteName||'').trim().toLowerCase();
   const _dupCount={};
-  list.forEach(r=>{ if(!r.client||!r.noteName)return; const k=_dupKey(r); _dupCount[k]=(_dupCount[k]||0)+1; });
+  // FIX #DUP-COUNT-BY-CASE: التكرار بيتحسب على الحالة مش على السطر — سطور نفس الحالة (أصناف متعددة) مش تكرار
+  const _dupSeen={};
+  list.forEach(r=>{ if(!r.client||!r.noteName)return; const k=_dupKey(r); const ck=String((r.caseId!=null&&r.caseId!=='')?r.caseId:r.id); const sk=k+'#'+ck; if(_dupSeen[sk])return; _dupSeen[sk]=1; _dupCount[k]=(_dupCount[k]||0)+1; });
   const _dupKeysNow=Object.entries(_dupCount).filter(([,n])=>n>1).map(([k])=>k).sort().join(',');
   if(_dupKeysNow && _dupKeysNow!==window._lastDupAlertSigProof){
     window._lastDupAlertSigProof=_dupKeysNow;
@@ -10876,7 +10915,7 @@ function renderProof(){
   tb.innerHTML=groups.map(rows=>{
     const isGrp=rows.length>1;
     const discount=_grpDiscount(rows);
-    const rowsHtml=rows.map((r,idx)=>{
+    const rowsHtml=(isGrp?[rows[0]]:rows).map((r,idx)=>{
       const rowNoteCount=allNotes.filter(n=>_noteMatchesRow(n,r)).length;
       const isRetFromArchive=r.returnedFrom==='archive';
       const isRetFromClient=!!r.returnedFromClient;
@@ -10895,14 +10934,14 @@ function renderProof(){
       const ownChk=`<td class="chk-col"><input type="checkbox" onclick="event.stopPropagation();rowClick(this.closest('tr'))"></td>`;
       const sharedHead=(!isGrp&&idx===0)?`<td class="grp-shared-compact" rowspan="${rows.length}"><span style="font-size:12.5px;color:var(--text2);font-weight:700">#${esc(String(r.caseId))}</span><br><strong style="font-size:14px">${esc(r.client)}</strong>${r.noteName?`<br><span style="font-size:11.5px;color:var(--teal);font-weight:600">${esc(r.noteName)}</span>`:''}${techLogsRowBadge(r,'proof')}</td>`:'';
       const delegateCell=(!isGrp&&idx===0)?`<td rowspan="${rows.length}">${r.delegate?badge(esc(r.delegate),'bg-teal'):'—'}</td>`:'';
-      const typeCells=isGrp?`<td class="type-pill-cell"><span class="type-pill">${idx+1}/${rows.length}</span> ${esc(r.product)}</td><td>${esc(r.color||'-')}</td><td>${esc(String(r.qty))}</td>
-    <td><strong style="color:var(--gold2)">${fmt(r.grossTotal!=null?r.grossTotal:r.total)}</strong></td>
+      const typeCells=isGrp?`<td class="type-pill-cell"><span class="type-pill">${rows.length} أصناف</span> ${esc(_grpProducts(rows))}</td><td>${esc(_grpColors(rows))}</td><td>${esc(String(_grpQty(rows)))}</td>
+    <td><strong style="color:var(--gold2)">${fmt(_grpGrossSum(rows))}</strong></td>
     <td>${retBadge}<span title="تاريخ الدفتر: ${esc(r.date||'-')}">${esc(r.proofDate||r.date||'-')}</span></td>`
       :`<td>${linkBadge}${esc(r.product)}</td><td>${esc(r.color||'-')}</td><td>${esc(String(r.qty))}</td>
     <td><strong style="color:var(--gold2)">${fmt(r.grossTotal!=null?r.grossTotal:r.total)}</strong></td>
     ${delegateCell}
     <td>${retBadge}<span title="تاريخ الدفتر: ${esc(r.date||'-')}">${esc(r.proofDate||r.date||'-')}</span></td>`;
-      const dataRow=`<tr data-id="${esc(r.id)}" data-case="${esc(_groupKey(r))}" data-cat="${getProductionCat(r.product)}" class="${rowCls}${isGrp?' case-grp-type-row':''}" onclick="${isGrp?'rowClick(this)':'groupAwareRowClick(this)'}">
+      const dataRow=`<tr data-id="${esc(r.id)}"${isGrp?` data-ids="${esc(_grpIds(rows))}"`:''} data-case="${esc(_groupKey(r))}" data-cat="${isGrp?_grpCats(rows):getProductionCat(r.product)}" class="${rowCls}${isGrp?' case-grp-type-row':''}" onclick="${isGrp?'rowClick(this)':'groupAwareRowClick(this)'}">
     ${ownChk}${sharedHead}
     ${typeCells}
     <td style="text-align:center;white-space:nowrap" onclick="event.stopPropagation()">${techPayCell}</td>
@@ -11611,7 +11650,9 @@ function renderArchive(bypassLimit){
   // واحدة لكل مجموعة تكرار جديدة. مهم بالذات هنا لأن الأرشيف هو آخر محطة قبل الفوترة.
   const _dupKey=r=>(r.client||'').trim().toLowerCase()+'|'+(r.noteName||'').trim().toLowerCase();
   const _dupCount={};
-  list.forEach(r=>{ if(!r.client||!r.noteName)return; const k=_dupKey(r); _dupCount[k]=(_dupCount[k]||0)+1; });
+  // FIX #DUP-COUNT-BY-CASE: التكرار بيتحسب على الحالة مش على السطر — سطور نفس الحالة (أصناف متعددة) مش تكرار
+  const _dupSeen={};
+  list.forEach(r=>{ if(!r.client||!r.noteName)return; const k=_dupKey(r); const ck=String((r.caseId!=null&&r.caseId!=='')?r.caseId:r.id); const sk=k+'#'+ck; if(_dupSeen[sk])return; _dupSeen[sk]=1; _dupCount[k]=(_dupCount[k]||0)+1; });
   const _dupKeysNow=Object.entries(_dupCount).filter(([,n])=>n>1).map(([k])=>k).sort().join(',');
   if(_dupKeysNow && _dupKeysNow!==window._lastDupAlertSigArchive){
     window._lastDupAlertSigArchive=_dupKeysNow;
@@ -11624,7 +11665,7 @@ function renderArchive(bypassLimit){
   tb.innerHTML=groups.map(rows=>{
     const isGrp=rows.length>1;
     const discount=_grpDiscount(rows);
-    const rowsHtml=rows.map((r,idx)=>{
+    const rowsHtml=(isGrp?[rows[0]]:rows).map((r,idx)=>{
       const isDup=r.client&&r.noteName&&_dupCount[_dupKey(r)]>1;
       const dupBadge=isDup?`<span class="return-badge" style="background:rgba(234,179,8,.18);color:#eab308" title="نفس اسم العميل واسم المريض مكرر في ${_dupCount[_dupKey(r)]} حالات">⚠️ مكرر</span>`:'';
       const _settledInfo=getArchRowSettlement(r.id);
@@ -11634,9 +11675,9 @@ function renderArchive(bypassLimit){
       const ownChk=`<td class="chk-col"><input type="checkbox" onclick="event.stopPropagation();rowClick(this.closest('tr'))"></td>`;
       const sharedHead=(!isGrp&&idx===0)?`<td class="grp-shared-compact" rowspan="${rows.length}"><span style="font-size:12.5px;color:var(--text2);font-weight:700">#${esc(String(r.caseId||'-'))}</span><br><strong style="font-size:14px">${esc(r.client)}</strong>${r.noteName?`<br><span style="font-size:11.5px;color:var(--teal);font-weight:600">${esc(r.noteName)}</span>`:''}${dupBadge}${settledBadge}${techLogsRowBadge(r,'archive')}</td>
       <td rowspan="${rows.length}">${r.delegate?badge(esc(r.delegate),'bg-teal'):'—'}</td>`:'';
-      const dataRow=`<tr data-id="${esc(r.id)}" data-case="${esc(_groupKey(r))}" data-cat="${getProductionCat(r.product)}" class="${isDup?'row-duplicate':''}${_fullSettled?' row-settled':''}${isGrp?' case-grp-type-row':''}" onclick="${isGrp?'rowClick(this)':'groupAwareRowClick(this)'}">
+      const dataRow=`<tr data-id="${esc(r.id)}"${isGrp?` data-ids="${esc(_grpIds(rows))}"`:''} data-case="${esc(_groupKey(r))}" data-cat="${isGrp?_grpCats(rows):getProductionCat(r.product)}" class="${isDup?'row-duplicate':''}${_fullSettled?' row-settled':''}${isGrp?' case-grp-type-row':''}" onclick="${isGrp?'rowClick(this)':'groupAwareRowClick(this)'}">
       ${ownChk}${sharedHead}
-      <td>${linkBadge}${isGrp?esc(r.product||'')+' — ':''}<strong>${fmt(r.grossTotal!=null?r.grossTotal:r.total)}</strong></td>
+      <td>${linkBadge}${isGrp?`<span class="type-pill">${rows.length} أصناف</span> `+esc(_grpProducts(rows))+' — ':''}<strong>${fmt(isGrp?_grpGrossSum(rows):(r.grossTotal!=null?r.grossTotal:r.total))}</strong></td>
       <td><span title="تاريخ الدفتر: ${esc(r.date||'-')}">${r.archivedAt?_localDay(r.archivedAt):esc(r.date||'-')}</span></td>
       <td onclick="event.stopPropagation()">${(()=>{const cnt=allNotes.filter(n=>_noteMatchesRow(n,r)).length;return`<button class="btn btn-sm" style="padding:2px 7px;font-size:12px;background:var(--bg3);border:1px solid var(--border2);color:var(--text2)" onclick="openRowDetail('${r.id}','archive')" title="عرض التفاصيل">👁️</button> <button class="row-note-btn${cnt?` has-note`:''}" onclick="openRowNote('${r.id}','${esc(String(r.caseId||r.invId||''))}','${esc(r.client)}','archive')" title="ملاحظات الحالة">${cnt?`📝${cnt}`:'📝'}</button>`;})()}</td>
     </tr>`;
@@ -12974,7 +13015,7 @@ function _calcPnL(fromDate, toDate){
     return inRange(d);
   });
   const totalRevenue   = arcInRange.reduce((s,r)=>s+(+r.total||0),0);
-  const caseCount      = arcInRange.length;
+  const caseCount      = _uniqCaseCount(arcInRange);
 
   // تفصيل الإيرادات حسب المنتج
   const byProd={};
@@ -13703,9 +13744,9 @@ function renderDash(){
   const _showCounts = can('dashboard.counts');
   const _hiddenVal  = `<span style="filter:blur(5px);user-select:none;pointer-events:none">●●●●</span>`;
   document.getElementById('dash-stats').innerHTML=`
-    ${_showCounts?`<div class="stat" style="--c:var(--gold);cursor:pointer" onclick="goPage('dafter')"><label>📒 الدفتر</label><div class="val">${d.length}</div><div class="sub">قيد التنفيذ${lateDafter?` <span style="color:var(--orange)">⚠️${lateDafter}</span>`:''}</div></div>`:''}
-    ${_showCounts?`<div class="stat" style="--c:var(--orange);cursor:pointer" onclick="goPage('proof')"><label>🔬 البروفه</label><div class="val">${pf.length}</div><div class="sub">جاهزة${lateProof?` <span style="color:var(--orange)">⚠️${lateProof}</span>`:''}</div></div>`:''}
-    ${_showCounts?`<div class="stat" style="--c:var(--blue);cursor:pointer" onclick="goPage('archive')"><label>📁 الأرشيف</label><div class="val">${arcF.length}</div><div class="sub">في الفترة</div></div>`:''}
+    ${_showCounts?`<div class="stat" style="--c:var(--gold);cursor:pointer" onclick="goPage('dafter')"><label>📒 الدفتر</label><div class="val">${_uniqCaseCount(d)}</div><div class="sub">قيد التنفيذ${lateDafter?` <span style="color:var(--orange)">⚠️${lateDafter}</span>`:''}</div></div>`:''}
+    ${_showCounts?`<div class="stat" style="--c:var(--orange);cursor:pointer" onclick="goPage('proof')"><label>🔬 البروفه</label><div class="val">${_uniqCaseCount(pf)}</div><div class="sub">جاهزة${lateProof?` <span style="color:var(--orange)">⚠️${lateProof}</span>`:''}</div></div>`:''}
+    ${_showCounts?`<div class="stat" style="--c:var(--blue);cursor:pointer" onclick="goPage('archive')"><label>📁 الأرشيف</label><div class="val">${_uniqCaseCount(arcF)}</div><div class="sub">في الفترة</div></div>`:''}
     ${_showStats?`<div class="stat stat-financial" style="--c:var(--green);cursor:pointer" onclick="goPage('reports')"><label>💰 الإيرادات</label><div class="val">${fmt(tRev)}</div><div class="sub">${c} — المحصّل ${fmt(tCol)}</div></div>`:''}
     ${_showStats?`<div class="stat stat-financial" style="--c:var(--green);cursor:pointer" onclick="goPage('treasury')"><label>🏦 رصيد الخزنة</label><div class="val">${fmt(bI-bO)}</div><div class="sub">${c}</div></div>`:''}
     ${_showStats?`<div class="stat stat-financial" style="--c:var(--red);cursor:pointer" onclick="goPage('debts')"><label>💳 المديونيات</label><div class="val">${fmt(debts)}</div><div class="sub">${c}</div></div>`:''}
@@ -13857,7 +13898,7 @@ function renderReports(){
   const tCol=(DB.get('treasury')||[]).filter(t=>t.type==='in'&&!t.isTransfer&&(t.accType==='client'||t.accType==='archive')&&(!ovFrom||(t.date||'')>=ovFrom)&&(!ovTo||(t.date||'')<=ovTo)).reduce((s,t)=>s+ +t.amount,0);
   const tPen=Math.max(0,tRev-tCol);
   document.getElementById('rep-stats').innerHTML=`
-    <div class="stat" style="--c:var(--blue)"><label>إجمالي الحالات</label><div class="val">${arcF.length}</div></div>
+    <div class="stat" style="--c:var(--blue)"><label>إجمالي الحالات</label><div class="val">${_uniqCaseCount(arcF)}</div></div>
     <div class="stat" style="--c:var(--gold)"><label>الإيرادات</label><div class="val">${fmt(tRev)}</div><div class="sub">${c}</div></div>
     <div class="stat" style="--c:var(--green)"><label>المحصّل</label><div class="val">${fmt(tCol)}</div><div class="sub">${c}</div></div>
     <div class="stat" style="--c:var(--red)"><label>المتبقي</label><div class="val">${fmt(tPen)}</div><div class="sub">${c}</div></div>`;
