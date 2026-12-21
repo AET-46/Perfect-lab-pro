@@ -329,7 +329,11 @@ th{padding:11px 13px;text-align:right;font-size:12.5px;font-weight:800;color:var
 td{padding:11px 13px;font-size:13.5px;font-weight:700;color:var(--text);border-bottom:1px solid var(--border)}
 tr:last-child td{border-bottom:none}
 tbody tr{transition:background .12s}tbody tr:hover td{background:var(--bg3)}
-tbody tr.selected td{background:rgba(201,168,76,.1);transition:background .15s}
+tbody tr.selected td{background:rgba(56,189,248,.32);box-shadow:inset 4px 0 0 0 #38bdf8;transition:background .15s}
+tbody tr.selected td strong,tbody tr.selected td b{color:#e0f2fe}
+tbody tr.case-grp-head-row.selected td,tbody tr.case-grp-head-row.sel-case td{background:rgba(56,189,248,.40);box-shadow:inset 4px 0 0 0 #38bdf8}
+tbody tr.case-summary-row.sel-case td{background:rgba(56,189,248,.20)}
+tbody tr.sel-case td{background:rgba(56,189,248,.22)}
 .chk-col{width:34px;text-align:center}
 input[type=checkbox]{accent-color:var(--gold);width:13px;height:13px;cursor:pointer}
 .badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700}
@@ -1381,7 +1385,7 @@ body.theme-glass .ph h2{color:var(--blue2)}
         <button class="btn btn-ghost" onclick="editSelDafter()" data-perm-hide="dafter.edit">تعديل</button>
         <button class="btn btn-ghost" onclick="delSelDafter()" data-perm-hide="dafter.delete">حذف</button>
         <button class="btn btn-ghost" onclick="moveToProof()" data-perm-hide="dafter.to_proof">نقل للبروفه</button>
-        <button class="btn btn-ghost" onclick="openTechAssign('dafter')" data-perm-hide="dafter.to_archive">نقل للأرشيف</button>
+        <button class="btn btn-ghost" onclick="openPartSel('dafter','archive')" data-perm-hide="dafter.to_archive">نقل للأرشيف</button>
         <button class="btn btn-ghost" id="dafter-sync-btn" onclick="manualSyncKey('dafter','dafter-sync-btn')" title="رفع فوري للبيانات لتأكيد المزامنة مع السيرفر">🔄 مزامنة يدوية</button>
         <div style="position:relative;display:inline-block">
           <button class="btn btn-ghost" onclick="togglePrintMenu('pm-dafter')">🖨️ طباعة ▾</button>
@@ -1433,7 +1437,7 @@ body.theme-glass .ph h2{color:var(--blue2)}
       <div class="btn-row">
         <button class="btn btn-orange" onclick="sendProofNotifChoice()" data-perm-hide="proof.send_notif">🔬 إشعار بروفه</button>
         <button class="btn btn-ghost" onclick="editSelProof()" data-perm-hide="proof.edit">تعديل</button>
-        <button class="btn btn-ghost" onclick="openTechAssign('proof')" data-perm-hide="proof.to_archive">نقل للأرشيف</button>
+        <button class="btn btn-ghost" onclick="openPartSel('proof','archive')" data-perm-hide="proof.to_archive">نقل للأرشيف</button>
         <button class="btn btn-ghost" onclick="returnToDafter()" data-perm-hide="proof.back">إرجاع للدفتر</button>
         <div style="position:relative;display:inline-block">
           <button class="btn btn-ghost" onclick="togglePrintMenu('pm-proof')">🖨️ طباعة ▾</button>
@@ -7212,6 +7216,7 @@ function toggleAll(id,c){
   tb.querySelectorAll('tr[data-id]').forEach(tr=>{
     tr.classList.toggle('selected',c);
     const cb=tr.querySelector('input[type=checkbox]');if(cb)cb.checked=c;
+    _syncCaseSel(tr);
   });
   updateSelCount(id);
 }
@@ -7223,7 +7228,17 @@ function getSel(id){
   });
   return [...new Set(out)];
 }
-function rowClick(tr){tr.classList.toggle('selected');const cb=tr.querySelector('input[type=checkbox]');if(cb)cb.checked=tr.classList.contains('selected');const tb=tr.closest('tbody');if(tb?.id)updateSelCount(tb.id);}
+// FIX #SEL-HIGHLIGHT: تعليم الحالة كلها (صندوق العنوان + صفوف الأصناف + سطر الملخص) بلون واحد
+function _syncCaseSel(tr){
+  try{
+    const tb=tr.closest('tbody');if(!tb||!tr.dataset.case)return;
+    const k=tr.dataset.case,on=tr.classList.contains('selected');
+    tb.querySelectorAll('tr.case-grp-head-row[data-case],tr.case-summary-row[data-grp]').forEach(x=>{
+      if(x.dataset.case===k||x.dataset.grp===k)x.classList.toggle('sel-case',on);
+    });
+  }catch(e){}
+}
+function rowClick(tr){tr.classList.toggle('selected');const cb=tr.querySelector('input[type=checkbox]');if(cb)cb.checked=tr.classList.contains('selected');const tb=tr.closest('tbody');_syncCaseSel(tr);if(tb?.id)updateSelCount(tb.id);}
 // FIX #CASE-GROUP-SELECT: لما الحالة مقسّمة لأكتر من نوع (data-case مشترك)، أي كليك على أي
 // صف منها بيحدد/يلغي كل صفوف نفس الحالة مع بعض تلقائيًا — يمنع نقل/حذف نص الحالة بالغلط.
 function groupAwareRowClick(tr){
@@ -7235,6 +7250,7 @@ function groupAwareRowClick(tr){
     sib.classList.toggle('selected',willSelect);
     const cb=sib.querySelector('input[type=checkbox]');if(cb)cb.checked=willSelect;
   });
+  siblings.forEach(sib=>_syncCaseSel(sib));
   if(tb.id)updateSelCount(tb.id);
 }
 
@@ -10705,17 +10721,79 @@ function delSelDafter(){
 }
 function moveToProof(){
   if(!can('dafter.to_proof')){toast('ليس لديك صلاحية النقل للبروفه','err');return;}
-  const ids=getSel('dafter-tb');if(!ids.length){toast('اختر حالة أولاً','err');return}
-  const d=DB.get('dafter')||[];
-  const moving=d.filter(x=>ids.includes(x.id));
-  if(!moving.length){toast('لم يتم العثور على الحالات المحددة','err');return;}
-  // FIX #PROOF-TECH-ASSIGN: لو الحالة (أو أي حالة من المختار) ليها مراحل فنيين، بنفتح
-  // نفس نافذة تعيين الفنيين بتاعت الأرشيف — بس بحقول فئة الحالة — قبل النقل للبروفه.
-  // المنتجات اللي ملهاش فنيين (متحرك/تقويم) بتتنقل مباشرة زي الأول من غير نافذة.
-  const _hasStages=moving.some(r=>getTechStagesForProduct(r.product||'').length>0);
-  if(!_hasStages){_taIds=ids;_moveRowsToProof(null,'');return;}
+  openPartSel('dafter','proof');
+}
+// ===== FIX #PARTIAL-MOVE: نافذة تحديد الأصناف قبل النقل =====
+// الأزرار الحالية (نقل للبروفه / نقل للأرشيف) بقت تفتح النافذة دي الأول، وكل الأصناف
+// معلّمة صح افتراضياً. الحالة اللي فيها صنف واحد بتتخطى النافذة وتروح لنافذة الفنيين
+// على طول. المقصد جاي من الزرار اللي المستخدم داس عليه.
+let _psSrc='',_psMode='',_psIds=[];
+function _catLabelAr(c){return {'zirconia':'🔵 زيركون','porcelain':'🟤 معدن / بورسلين','removable':'🟢 متحرك','orthodontic':'🟣 تقويم','unknown':'⚪ غير محدد'}[c]||'⚪ غير محدد';}
+function openPartSel(src,mode){
+  const ids=getSel(src+'-tb');
+  if(!ids.length){toast('اختر حالة أولاً','err');return;}
+  const rows=(DB.get(src)||[]).filter(x=>ids.includes(x.id));
+  if(!rows.length){toast('لم يتم العثور على الحالات المحددة','err');return;}
+  const groups=new Map();
+  rows.forEach(r=>{const k=_groupKey(r);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);});
+  const multi=[...groups.values()].some(g=>g.length>1);
+  if(!multi){_afterPartSel(ids,src,mode);return;}
+  _psSrc=src;_psMode=mode;_psIds=ids;
+  _renderPartSel(groups,mode);
+}
+function _renderPartSel(groups,mode){
+  const title=mode==='proof'?'تحديد الأصناف — نقل للبروفه':'تحديد الأصناف — نقل للأرشيف';
+  let body='';
+  let gi=0;
+  groups.forEach(g=>{
+    gi++;
+    const r0=g[0];
+    const allChk=g.length>1?`<label style="font-size:11px;color:var(--teal);cursor:pointer"><input type="checkbox" checked onchange="_psToggleCase(${gi},this.checked)"> تحديد الكل</label>`:'';
+    body+=`<div style="border:1px solid var(--border2);border-radius:10px;margin-bottom:10px;overflow:hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:var(--bg3)">
+        <div style="font-size:12.5px"><strong>#${esc(String(r0.caseId||'-'))}</strong> ${esc(r0.client||'')}${r0.noteName?' — '+esc(r0.noteName):''}</div>
+        ${allChk}
+      </div>
+      <div style="padding:4px 6px">${g.map(r=>`
+        <label style="display:flex;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid var(--border);cursor:pointer">
+          <input type="checkbox" checked data-pid="${esc(r.id)}" data-grp="${gi}" style="width:18px;height:18px">
+          <span style="flex:1;font-size:12.5px">${esc(r.product||'-')}${r.color&&r.color!=='-'?' <small style="color:var(--text3)">('+esc(r.color)+')</small>':''}</span>
+          <span style="font-size:11.5px;color:var(--text3)">×${toAr(r.qty||0)}</span>
+          <strong style="font-size:12.5px">${fmt(+r.total||0)} ج</strong>
+        </label>`).join('')}</div>
+    </div>`;
+  });
+  const old=document.getElementById('ov-parts');if(old)old.remove();
+  const div=document.createElement('div');
+  div.className='overlay';div.id='ov-parts';div.style.display='flex';
+  div.innerHTML=`<div class="modal modal-md"><div class="mh"><h3>${title}</h3><div class="mc-btn" onclick="closeOv('ov-parts')">✕</div></div>
+    <div class="mb" style="max-height:65vh;overflow-y:auto"><div style="font-size:11.5px;color:var(--text3);margin-bottom:8px">شيل العلامة من أي صنف مش عايز تنقله. الباقي هيفضل في مكانه.</div>${body}</div>
+    <div class="mf"><button class="btn btn-gold" onclick="doPartSel()">${mode==='proof'?'نقل للبروفه':'نقل للأرشيف'}</button><button class="btn btn-ghost" onclick="closeOv('ov-parts')">إلغاء</button></div></div>`;
+  document.body.appendChild(div);
+}
+function _psToggleCase(gi,on){
+  document.querySelectorAll('#ov-parts input[data-grp="'+gi+'"]').forEach(cb=>cb.checked=!!on);
+}
+function doPartSel(){
+  const picked=[...document.querySelectorAll('#ov-parts input[data-pid]:checked')].map(i=>i.dataset.pid);
+  if(!picked.length){toast('اختار صنف واحد على الأقل','err');return;}
+  const src=_psSrc,mode=_psMode;
+  const total=(DB.get(src)||[]).filter(x=>_psIds.includes(x.id)).length;
+  closeOv('ov-parts');
+  if(picked.length<total){
+    const _k=new Set(picked.map(id=>{const rr=(DB.get(src)||[]).find(x=>x.id===id)||{};return _groupKey(rr);}));
+    let partialCases=0;
+    _k.forEach(k=>{const rest=(DB.get(src)||[]).filter(x=>_groupKey(x)===k&&!_psIds.includes(x.id));if(rest.length)partialCases++;});
+    toast('هيتم نقل '+toAr(picked.length)+' من '+toAr(total)+' — الحالة هتفضل في '+(src==='dafter'?'الدفتر':'البروفه'),'ok');
+  }
+  _afterPartSel(picked,src,mode);
+}
+function _afterPartSel(ids,src,mode){
+  const rows=(DB.get(src)||[]).filter(x=>ids.includes(x.id));
+  const _hasStages=rows.some(r=>getTechStagesForProduct(r.product||'').length>0);
   _taIds=ids;
-  openTechAssign('dafter','proof');
+  if(!_hasStages){_taSrc=src;if(mode==='proof'){_moveRowsToProof(null,'');}else{_taSrc=src;openTechAssign(src,'archive',ids);}return;}
+  openTechAssign(src,mode==='proof'?'proof':'archive',ids);
 }
 // النقل الفعلي للبروفه. assigned={مرحلة:فني} (فاضي لو المنتج ملهوش مراحل).
 // التعيين بيتسجل على الحالة وقت البروفه — فلوس الفنيين لسه بتتحسب وقت الأرشفة زي ما هي.
@@ -10793,6 +10871,18 @@ function doProofAssign(){
   const src0=srcRows.find(x=>x.id===_taIds[0]);
   const stages=getProofAssignStages(src0?.product||'');
   const techs0=DB.get('technicians')||[];
+  if(window._taMixed){
+    const _cats=window._taCats||[],_byCat=window._taRowsByCat||{},merged={};
+    for(let ci=0;ci<_cats.length;ci++){
+      const _rowsC=_byCat[_cats[ci]]||[];
+      for(const s of getProofAssignStages((_rowsC[0]||{}).product||'')){
+        const el=document.getElementById('ta-'+ci+'-'+s);const val=el?.value||'';
+        if(val){const t=techs0.find(x=>x.name===val);if(!(t&&t.rates&&(+t.rates[s]>0))){flashFieldError(el,'⚠️ '+val+' مش مُسجَّل لمرحلة "'+s+'" — اختار فني مسعَّر لها أو راجع أسعار الفنيين');return;}}
+        merged[s]=val;
+      }
+    }
+    _moveRowsToProof(merged,document.getElementById('ta-notes').value);return;
+  }
   // نفس شبكة الأمان بتاعت الأرشيف: الفني لازم يكون مُسعَّر للمرحلة
   for(const s of stages){
     const selEl=document.getElementById('ta-'+s);
@@ -11481,8 +11571,8 @@ function techProgressBadge(r){
 }
 
 let _taSrc='dafter',_taIds=[];
-function openTechAssign(src,mode){
-  _taSrc=src;_taIds=getSel(src+'-tb');
+function openTechAssign(src,mode,preIds){
+  _taSrc=src;_taIds=(Array.isArray(preIds)&&preIds.length)?preIds:getSel(src+'-tb');
   if(!_taIds.length){toast('اختر حالة أولاً','err');return}
   // FIX #PROOF-TECH-ASSIGN: نفس النافذة بتخدم النقل للبروفه كمان (mode='proof')
   const _isProof=(mode==='proof');
@@ -11508,31 +11598,40 @@ function openTechAssign(src,mode){
     // بس لو كل الحالات المختارة متفقة على نفس الفني لنفس المرحلة؛ لو فيه اختلاف
     // (كل حالة سجّلها فني مختلف) نسيبها فاضية عشان المستخدم يراجعها يدويًا بدل ما
     // نفرض فني واحد على حالات مختلفة.
-    const autoFillTech = (s) => {
-      const vals = _taIds.map(cid=>getApprovedTechForStage(cid,s)).filter(Boolean);
+    const autoFillTech = (s,rowsC) => {
+      const vals = (rowsC||_selRows).map(rr=>getApprovedTechForStage(rr.id,s)).filter(Boolean);
       if(!vals.length) return '';
       const uniq=[...new Set(vals)];
       return uniq.length===1 ? uniq[0] : '';
     };
     // الحالات المختارة نفسها — عشان التعيين المحفوظ على الحالة (من البروفه) يظهر معبّأ
     const _selRows=_taIds.map(cid=>(DB.get(_taSrc)||[]).find(x=>x.id===cid)).filter(Boolean);
-    document.getElementById('ta-fields').innerHTML=stages.map(s=>{
-      const _pp=_prepayFor(r,s);
+    const _catMap={},_catOrder=[];
+    _selRows.forEach(rr=>{const cc=getProductionCat(rr.product||'');if(!_catMap[cc]){_catMap[cc]=[];_catOrder.push(cc);}_catMap[cc].push(rr);});
+    window._taRowsByCat=_catMap;window._taCats=_catOrder;window._taMixed=_catOrder.length>1;
+    const _stagesForCat=(cc)=>_isProof?getProofAssignStages(((_catMap[cc]||[])[0]||{}).product||''):getTechStagesForProduct(((_catMap[cc]||[])[0]||{}).product||'');
+    const renderStage=(s,rowsC,idPrefix)=>{
+      const r0=rowsC[0]||r;
+      const _pp=_prepayFor(r0,s);
       if(_pp&&_pp.via!=='proof_assign')return `<div class="fg"><label>${esc(s)}</label><div style="background:rgba(201,168,76,.12);border:1px dashed var(--gold);border-radius:8px;padding:8px 10px;font-size:12px">💰 محاسب مسبقاً من البروفة: <strong>${esc(_pp.tech)}</strong> بتاريخ ${esc(_pp.date||'')} — مش هيتحسب تاني عند الأرشفة</div></div>`;
       const qualified=techs.filter(t=>(t.rates&&t.rates[s])>0);
       const noneQualified=!qualified.length;
       const opts=noneQualified?techs:qualified; // لو مفيش حد مُسعَّر للمرحلة، نسيب الكل ظاهر مع تحذير بدل قفل الشاشة تمامًا
-      const _rowValsAll=_selRows.map(x=>(x.technicians||{})[s]).filter(Boolean);
+      const _rowValsAll=rowsC.map(x=>(x.technicians||{})[s]).filter(Boolean);
       const _rowConflict=new Set(_rowValsAll).size>1;
       const _rowCand=(!_rowConflict&&_rowValsAll.length)?_rowValsAll[0]:'';
       // لو الفني المحفوظ مش موجود في قائمة المرحلة (اتغير اسمه أو مش مُسعَّر) منعبّيهوش غلط
       const _rowPick=(_rowCand&&opts.some(t=>t.name===_rowCand))?_rowCand:'';
       const _ppPick=(_pp&&_pp.via==='proof_assign')?_pp.tech:'';
-      const auto=_ppPick||_rowPick||(_rowConflict?'':autoFillTech(s));
-      const loggedVals=_taIds.map(cid=>getApprovedTechForStage(cid,s)).filter(Boolean);
+      const auto=_ppPick||_rowPick||(_rowConflict?'':autoFillTech(s,rowsC));
+      const loggedVals=rowsC.map(rr=>getApprovedTechForStage(rr.id,s)).filter(Boolean);
       const hasConflict=(!auto && new Set(loggedVals).size>1)||_rowConflict;
-      return `<div class="fg"><label>${esc(s)}</label><select id="ta-${esc(s)}" data-stage="${esc(s)}"><option value="">اختياري</option>${opts.map(t=>`<option${t.name===auto?' selected':''}>${esc(t.name)}</option>`).join('')}</select>${noneQualified?'<div style="font-size:10px;color:var(--orange);margin-top:2px">⚠️ لا يوجد فني مُسعَّر لهذه المرحلة — راجع أسعار الفنيين</div>':''}${_ppPick?`<div style="font-size:10px;color:var(--teal);margin-top:2px">✔ اتحسب في البروفة بتاريخ ${esc(_pp.date||'')} — المبلغ ده مستبعد من حساب الأرشيف. لو غيّرت الفني هنا، احتساب القديم هيتشال ويتحسب الجديد عند الأرشفة.</div>`:(auto?`<div style="font-size:10px;color:var(--teal);margin-top:2px">✅ ${_rowPick?'معبّأ من تعيين البروفه':'معبّأ تلقائيًا من تسجيل الفني المعتمد'} — قابل للتعديل</div>`:'')}${hasConflict?'<div style="font-size:10px;color:var(--orange);margin-top:2px">⚠️ الحالات المختارة مسجَّلة لفنيين مختلفين في هذه المرحلة — اختر يدويًا</div>':''}</div>`;
-    }).join('');
+      return `<div class="fg"><label>${esc(s)}</label><select id="${idPrefix}${esc(s)}" data-stage="${esc(s)}"><option value="">اختياري</option>${opts.map(t=>`<option${t.name===auto?' selected':''}>${esc(t.name)}</option>`).join('')}</select>${noneQualified?'<div style="font-size:10px;color:var(--orange);margin-top:2px">⚠️ لا يوجد فني مُسعَّر لهذه المرحلة — راجع أسعار الفنيين</div>':''}${_ppPick?`<div style="font-size:10px;color:var(--teal);margin-top:2px">✔ اتحسب في البروفة بتاريخ ${esc(_pp.date||'')} — المبلغ ده مستبعد من حساب الأرشيف. لو غيّرت الفني هنا، احتساب القديم هيتشال ويتحسب الجديد عند الأرشفة.</div>`:(auto?`<div style="font-size:10px;color:var(--teal);margin-top:2px">✅ ${_rowPick?'معبّأ من تعيين البروفه':'معبّأ تلقائيًا من تسجيل الفني المعتمد'} — قابل للتعديل</div>`:'')}${hasConflict?'<div style="font-size:10px;color:var(--orange);margin-top:2px">⚠️ الحالات المختارة مسجَّلة لفنيين مختلفين في هذه المرحلة — اختر يدويًا</div>':''}</div>`;
+    
+    };
+    document.getElementById('ta-fields').innerHTML=window._taMixed
+      ?_catOrder.map((cc,ci)=>`<div class="fg" style="grid-column:1/-1;margin:4px 0 0"><label style="font-weight:800;color:var(--gold2);font-size:12.5px">${_catLabelAr(cc)} — ${toAr(_catMap[cc].length)} صنف</label></div>`+_stagesForCat(cc).map(s=>renderStage(s,_catMap[cc],'ta-'+ci+'-')).join('')).join('')
+      :stages.map(s=>renderStage(s,_selRows,'ta-')).join('');
   }
   document.getElementById('ta-notes').value='';
   openOv('ov-ta');
@@ -11545,33 +11644,50 @@ function doArchive(){
   const stages=getTechStagesForProduct(src0?.product||'');
   const techs0=DB.get('technicians')||[];
   // FIX #TECH-STAGE-SKILL-LOCK: تأكيد أخير قبل الحفظ إن كل فني متعيّن فعلاً مُسعَّر
-  // للمرحلة اللي اتحط فيها (شبكة أمان حتى لو القائمة كانت بها استثناء "لا يوجد فني مُسعَّر")
-  for(const s of stages){
-    const selEl=document.getElementById('ta-'+s);
-    const val=selEl?.value||'';
-    if(val){
-      const t=techs0.find(x=>x.name===val);
-      const qualified=t&&t.rates&&(+t.rates[s]>0);
-      if(!qualified){
-        flashFieldError(selEl,'⚠️ '+val+' مش مُسجَّل لمرحلة "'+s+'" — اختار فني مسعَّر لها أو راجع أسعار الفنيين');
-        return;
+  const _mixed=!!window._taMixed,_catsM=window._taCats||[],_byCatM=window._taRowsByCat||{};
+  const _stagesForCatM=(cc)=>getTechStagesForProduct(((_byCatM[cc]||[])[0]||{}).product||'');
+  const _checkStage=(el,s,val)=>{if(!val)return true;const t=techs0.find(x=>x.name===val);if(!(t&&t.rates&&(+t.rates[s]>0))){flashFieldError(el,'⚠️ '+val+' مش مُسجَّل لمرحلة "'+s+'" — اختار فني مسعَّر لها أو راجع أسعار الفنيين');return false;}return true;};
+  if(_mixed){
+    for(let ci=0;ci<_catsM.length;ci++){
+      for(const s of _stagesForCatM(_catsM[ci])){
+        const el=document.getElementById('ta-'+ci+'-'+s);
+        if(!_checkStage(el,s,el?.value||''))return;
       }
     }
+  }else{
+    for(const s of stages){
+      const selEl=document.getElementById('ta-'+s);
+      if(!_checkStage(selEl,s,selEl?.value||''))return;
+    }
   }
-  const assigned={};stages.forEach(s=>{assigned[s]=document.getElementById('ta-'+s)?.value||''});
+  const assigned={};const assignedByCat={};
+  if(_mixed){
+    _catsM.forEach((cc,ci)=>{const o={};_stagesForCatM(cc).forEach(s=>{o[s]=document.getElementById('ta-'+ci+'-'+s)?.value||''});assignedByCat[cc]=o;});
+  }else{
+    stages.forEach(s=>{assigned[s]=document.getElementById('ta-'+s)?.value||''});
+  }
   // FIX: invalidate cache before reading to avoid stale data
   delete DB._c[_taSrc]; delete DB._c['archive'];
   let src=DB.get(_taSrc)||[];let arc=DB.get('archive')||[];
   const moving=src.filter(x=>_taIds.includes(x.id));
   if(!moving.length){toast('لم يتم العثور على الحالات المحددة','err');closeOv('ov-ta');return;}
   const _arcTs=Date.now();
+  // FIX #PART-INV: رقم فاتورة الحالة بيتشارك بين أصناف نفس الحالة (الصف الأول هو الأصل)
+  const _caseInvMap={};
+  arc.forEach(x=>{const k=x.caseKey||_groupKey(x);const v=x.caseInvNo||x.invId;if(k&&v&&!_caseInvMap[k])_caseInvMap[k]=v;});
   const _dropPP=[]; // احتسابات بروفة اتلغت لأن الفني اتغيّر في نافذة الأرشيف
   moving.forEach((r,i)=>{
     // FIX #27: preserve original ID in sourceId for traceability; generate unique archive ID
     const arcId='a_'+r.id+'_'+(_arcTs+i);
+    const _gk=_groupKey(r);
+    const _rowInv='ARC-'+nid('arcInv');
+    if(!_caseInvMap[_gk])_caseInvMap[_gk]=_rowInv;
     // المراحل المحاسبة مسبقاً (سجل الاحتساب) بتتثبّت باسم فنيها ومبتتحسبش تاني، وباقي المراحل بيتثبّت سعرها وقت الأرشفة
-    const _techsRec={...assigned},_snap={};
-    stages.forEach(st=>{
+    const _rCat=getProductionCat(r.product||'');
+    const _rStages=_mixed?_stagesForCatM(_rCat):stages;
+    const _rAsg=_mixed?(assignedByCat[_rCat]||{}):assigned;
+    const _techsRec={..._rAsg},_snap={};
+    _rStages.forEach(st=>{
       const pp=_prepayFor(r,st);
       if(pp){
         const chosen=(_techsRec[st]||'').trim();
@@ -11589,7 +11705,9 @@ function doArchive(){
       ...r,
       id:arcId,
       sourceId:r.id,          // preserve original dafter/proof ID for traceability
-      invId:'ARC-'+nid('arcInv'),
+      invId:_rowInv,
+      caseKey:_gk,
+      caseInvNo:_caseInvMap[_gk]||_rowInv,
       ...(r.delegate?{commRateSnap:getDelegateCommRate(r.delegate,r.client,r.clientId)}:{}),
       technicians:_techsRec,
       techRateSnap:_snap,
@@ -15286,7 +15404,17 @@ function openMultiInvNotifModal(clients){
 }
 
 // ---- PROFESSIONAL INVOICE DOC ----
-function openInvDoc(clientName,selectedIds=null){
+// FIX #PART-INV: ختم إصدار فاتورة الحالة — أول طباعة/إرسال بيختم، والتانية بتسأل تأكيد
+function _stampCaseInv(ids,clientName){
+  try{
+    if(!Array.isArray(ids)||!ids.length)return;
+    const arc=DB.get('archive')||[];const _now=Date.now();let ch=false;
+    const upd=arc.map(r=>{if(ids.includes(r.id)&&!r.invIssuedAt){ch=true;return {...r,invIssuedAt:_now,invIssuedBy:(window._currentUser&&window._currentUser.name)||''};}return r;});
+    if(ch){DB.set('archive',upd);DB._c['archive']=upd;
+      try{logActivity('archive.inv.issue',{client:clientName||'-',note:'إصدار فاتورة حالة ('+ids.length+' صنف)'});}catch(e){}}
+  }catch(e){}
+}
+function openInvDoc(clientName,selectedIds=null,_force){
   const {id:_cid}=_resolveClientKey(clientName);
   const li=DB.get('labinfo')||{};
   const arc=DB.get('archive')||[];
@@ -15303,6 +15431,20 @@ function openInvDoc(clientName,selectedIds=null){
   // لو فيه صفوف محددة: نعرض فقط هذه الصفوف (وليس كل فواتير العميل)
   const hasSel=Array.isArray(selectedIds)&&selectedIds.length>0;
   const unpaid=hasSel?unpaidAll.filter(r=>selectedIds.includes(r.id)):unpaidAll;
+  // أصناف الحالة اللي لسه في الدفتر/البروفه — للتنبيه إن الفاتورة غير مكتملة
+  let _partN=0;
+  try{
+    const _ks=new Set(unpaid.map(r=>r.caseKey||_groupKey(r)));
+    _partN=((DB.get('dafter')||[]).concat(DB.get('proof')||[])).filter(r=>_ks.has(_groupKey(r))).length;
+  }catch(e){}
+  // فاتورة اتصدرت قبل كده؟
+  if(hasSel&&!_force&&unpaid.some(r=>r.invIssuedAt)){
+    const _f=unpaid.find(r=>r.invIssuedAt);
+    let _d='';try{_d=new Date(_f.invIssuedAt).toLocaleDateString('ar-EG');}catch(e){}
+    confirm2('فاتورة اتصدرت قبل كده','فاتورة الحالة دي اتصدرت بتاريخ '+_d+' — تحب تطبعها تاني؟',()=>{_stampCaseInv(selectedIds,clientName);openInvDoc(clientName,selectedIds,true);});
+    return;
+  }
+  if(hasSel&&!_force)_stampCaseInv(selectedIds,clientName);
   // إجمالي قيمة الفواتير المعروضة
   const newTotal=unpaid.reduce((s,r)=>s+(+r.total||0),0);
   const clientPf=pf.filter(r=>_matchClientRecord(r,_cid,clientName));
@@ -15368,6 +15510,14 @@ function openInvDoc(clientName,selectedIds=null){
     `).join(''):`<tr><td colspan="7" style="text-align:center;color:#888;padding:20px">لا توجد فواتير مستحقة حالياً</td></tr>`;
   }
 
+  // تحذير الحالة غير المكتملة
+  try{
+    const _tbl=tbody?tbody.closest('table'):null;
+    const _ow=document.getElementById('inv-partial-warn');if(_ow)_ow.remove();
+    if(_tbl&&_partN>0&&unpaid.length){
+      _tbl.insertAdjacentHTML('beforebegin','<div id="inv-partial-warn" style="background:#fef3c7;border:1px solid #f59e0b;color:#92400e;font-weight:800;padding:6px 10px;border-radius:6px;margin-bottom:6px;font-size:12px">⚠️ حالة غير مكتملة — باقي '+toAr(_partN)+' صنف لسه في الدفتر/البروفة</div>');
+    }
+  }catch(e){}
   // Totals
   const showPrevDebt=getNs('prt-debt');
   // newTotal = مجموع الفواتير الأصلية
@@ -15378,8 +15528,9 @@ function openInvDoc(clientName,selectedIds=null){
   // Show invoice numbers in header
   const invNoSmallEl=document.getElementById('inv-inv-no-small');
   if(invNoSmallEl){
-    if(unpaid.length===1){invNoSmallEl.textContent='فاتورة: '+(unpaid[0]?.invId||'—');}
-    else if(unpaid.length>1){invNoSmallEl.textContent='فواتير: '+unpaid.map(r=>r.invId||'—').join('، ');}
+    const _nos=[...new Set(unpaid.map(r=>r.caseInvNo||r.invId).filter(Boolean))];
+    if(_nos.length===1){invNoSmallEl.textContent='فاتورة: '+_nos[0];}
+    else if(_nos.length>1){invNoSmallEl.textContent='فواتير: '+_nos.join('، ');}
     else{invNoSmallEl.textContent='لا توجد فواتير مستحقة';}
   }
 
