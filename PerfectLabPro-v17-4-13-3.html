@@ -5302,6 +5302,7 @@ function _initFirebase() {
     _fbLastAuthAttempt = Date.now();
     firebase.auth().signInAnonymously().then(function(){
       _fbRTDB = firebase.database();
+      try{ if(typeof _nidWarmUp==='function') _nidWarmUp(); }catch(e){}
       _fbInitDone = true;
       _fbAuthPending = false;
       _fbAuthFailCount = 0;
@@ -6748,30 +6749,73 @@ function _grpHeadHtml(rows,totalCols,isDup,extraBadges){
     </div>
   </td></tr>`;
 }
-function nid(t){
-  const c=DB.get('ctr')||{};
-  if(c[t]===undefined)c[t]=0;
-  c[t]=(c[t]||0)+1;
-  DB.set('ctr',c);
+// ===== FIX #CTR-SERVER-ALLOC: الترقيم بقى يتحجز من السيرفر بلوكات (transaction)،
+// ومفيش أي كتابة للـobject كله بعد كده — كانت DB.set('ctr') بترجع عدّاد السيرفر لتحت
+// لما جهاز بكاش قديم يحفظ، فبيتكرر الرقم. الأرقام لسه sync فمفيش أي مكان تاني بيتغير.
+const _NID_BLOCK = 20;   // عدد الأرقام المحجوزة كل مرة
+const _NID_TOPUP = 5;    // لو الفاضي قل عن كده نحجز بلوك جديد في الخلفية
+let _nidMem = {};
+function _nidKey(t){ return 'plp_blk_' + t; }
+function _nidReadBlk(t){
+  if(_nidMem[t]) return _nidMem[t];
   try{
-    if(_fbRTDB){
-      _fbRTDB.ref('data/shared/ctr/'+t).transaction(cur=>{
-        const localVal=(DB._c['ctr']||{})[t]||0;
-        return Math.max((cur||0),localVal);
-      }).then(res=>{
-        if(res && res.committed && res.snapshot){
-          const serverVal=res.snapshot.val();
-          const cc=DB._c['ctr']||{};
-          if(typeof serverVal==='number' && serverVal>(cc[t]||0)){
-            cc[t]=serverVal;
-            DB._c['ctr']=cc;
-            try{ localStorage.setItem('plp_ctr', JSON.stringify(cc)); }catch(e){}
-          }
-        }
-      }).catch(e=>console.warn('nid transaction:',t,e.code||e));
-    }
-  }catch(e){ console.warn('nid transaction ex:',t,e); }
-  return c[t];
+    const b = JSON.parse(localStorage.getItem(_nidKey(t)) || 'null');
+    if(b && typeof b.next==='number' && typeof b.end==='number' && b.next<=b.end){ _nidMem[t]=b; return b; }
+  }catch(e){}
+  return null;
+}
+function _nidWriteBlk(t,b){
+  _nidMem[t]=b;
+  try{ if(b) localStorage.setItem(_nidKey(t), JSON.stringify(b)); else localStorage.removeItem(_nidKey(t)); }catch(e){}
+}
+// أعلى رقم مستخدم فعليًا في البيانات — أرضية أمان تمنع أي رجوع لتحت
+function _nidFloor(t){
+  try{
+    if(t==='case'){ let m=0; ['dafter','proof','archive'].forEach(function(k){ (DB.get(k)||[]).forEach(function(r){ const v=+r.caseId||0; if(v>m)m=v; }); }); return m; }
+    if(t==='tr'){ let m=0; (DB.get('treasury')||[]).forEach(function(r){ const v=+r.num||0; if(v>m)m=v; }); return m; }
+  }catch(e){}
+  return 0;
+}
+let _nidReserving = {};
+function _nidReserve(t){
+  if(!_fbRTDB || _nidReserving[t]) return Promise.resolve(null);
+  _nidReserving[t] = true;
+  const cur0 = _nidReadBlk(t);
+  // الأرضية = أعلى رقم في البيانات، وأي بلوك محلي محجوز — عشان البلوك الجديد يبدأ فوقهم
+  const floor = Math.max(_nidFloor(t), cur0 ? cur0.end : 0);
+  return _fbRTDB.ref('data/shared/ctr/'+t).transaction(function(cur){
+    const base = Math.max(+cur||0, floor);
+    return base + _NID_BLOCK;
+  }).then(function(res){
+    _nidReserving[t] = false;
+    if(!res || !res.committed || !res.snapshot) return null;
+    const end = +res.snapshot.val() || 0;
+    if(!end) return null;
+    let b = { next: end - _NID_BLOCK + 1, end: end };
+    const cur = _nidReadBlk(t);
+    if(cur && cur.end >= b.end) return cur;               // البلوك الحالي أعلى — ما نرجّعش لتحت
+    if(cur && cur.next > b.next && cur.next <= b.end) b.next = cur.next;
+    _nidWriteBlk(t, b);
+    return b;
+  }).catch(function(e){ _nidReserving[t] = false; console.warn('nid reserve:', t, e && (e.code||e.message)); return null; });
+}
+function _nidWarmUp(){ ['case','tr','bat','pur','inv','arcInv'].forEach(function(t){ _nidReserve(t); }); }
+function nid(t){
+  let b = _nidReadBlk(t);
+  if(b && b.next <= b.end){
+    const n = b.next;
+    b.next++;
+    _nidWriteBlk(t, b);
+    if(b.end - b.next + 1 < _NID_TOPUP) _nidReserve(t);
+    return n;
+  }
+  // مفيش بلوك محجوز (أول تشغيل على الجهاز، أو خلص وهو أوفلاين) — نحجز بلوك محلي متسلسل
+  _nidReserve(t);
+  const fb = _nidFloor(t) + 1;
+  _nidWriteBlk(t, { next: fb + 1, end: fb + _NID_BLOCK });
+  console.warn('nid: مفيش بلوك محجوز — ترقيم مؤقت', t, fb);
+  if(!_fbRTDB){ try{ if(typeof toast==='function') toast('⚠️ ترقيم بدون اتصال — راجع الأرقام', 'err'); }catch(e){} }
+  return fb;
 }
 // FIX #4: use crypto random IDs instead of Date.now() to prevent duplicate IDs
 function cur(){return(DB.get('trSetup')||{}).cur||'ج.م'}
