@@ -10605,7 +10605,9 @@ function renderDafter(){
   // الحالات اللي مالهاش اسم مريض مسجَّل.
   const _dupKey=r=>(r.client||'').trim().toLowerCase()+'|'+(r.noteName||'').trim().toLowerCase();
   const _dupCount={};
-  list.forEach(r=>{ if(!r.client||!r.noteName)return; const k=_dupKey(r); _dupCount[k]=(_dupCount[k]||0)+1; });
+  // FIX #DUP-COUNT-BY-CASE: التكرار بيتحسب على الحالة مش على السطر — سطور نفس الحالة (أصناف متعددة) مش تكرار
+  const _dupSeen={};
+  list.forEach(r=>{ if(!r.client||!r.noteName)return; const k=_dupKey(r); const ck=String((r.caseId!=null&&r.caseId!=='')?r.caseId:r.id); const sk=k+'#'+ck; if(_dupSeen[sk])return; _dupSeen[sk]=1; _dupCount[k]=(_dupCount[k]||0)+1; });
   // تنبيه فعلي من السيستم (مش بس تلوين الصف) — مرة واحدة لكل مجموعة تكرار مختلفة
   const _dupKeysNow=Object.entries(_dupCount).filter(([,n])=>n>1).map(([k])=>k).sort().join(',');
   if(_dupKeysNow && _dupKeysNow!==window._lastDupAlertSig){
@@ -10899,7 +10901,9 @@ function renderProof(){
   // جديدة، بدل ما كان التلوين/الشارة بس من غير أي تنبيه فعلي من السيستم.
   const _dupKey=r=>(r.client||'').trim().toLowerCase()+'|'+(r.noteName||'').trim().toLowerCase();
   const _dupCount={};
-  list.forEach(r=>{ if(!r.client||!r.noteName)return; const k=_dupKey(r); _dupCount[k]=(_dupCount[k]||0)+1; });
+  // FIX #DUP-COUNT-BY-CASE: التكرار بيتحسب على الحالة مش على السطر — سطور نفس الحالة (أصناف متعددة) مش تكرار
+  const _dupSeen={};
+  list.forEach(r=>{ if(!r.client||!r.noteName)return; const k=_dupKey(r); const ck=String((r.caseId!=null&&r.caseId!=='')?r.caseId:r.id); const sk=k+'#'+ck; if(_dupSeen[sk])return; _dupSeen[sk]=1; _dupCount[k]=(_dupCount[k]||0)+1; });
   const _dupKeysNow=Object.entries(_dupCount).filter(([,n])=>n>1).map(([k])=>k).sort().join(',');
   if(_dupKeysNow && _dupKeysNow!==window._lastDupAlertSigProof){
     window._lastDupAlertSigProof=_dupKeysNow;
@@ -11646,7 +11650,9 @@ function renderArchive(bypassLimit){
   // واحدة لكل مجموعة تكرار جديدة. مهم بالذات هنا لأن الأرشيف هو آخر محطة قبل الفوترة.
   const _dupKey=r=>(r.client||'').trim().toLowerCase()+'|'+(r.noteName||'').trim().toLowerCase();
   const _dupCount={};
-  list.forEach(r=>{ if(!r.client||!r.noteName)return; const k=_dupKey(r); _dupCount[k]=(_dupCount[k]||0)+1; });
+  // FIX #DUP-COUNT-BY-CASE: التكرار بيتحسب على الحالة مش على السطر — سطور نفس الحالة (أصناف متعددة) مش تكرار
+  const _dupSeen={};
+  list.forEach(r=>{ if(!r.client||!r.noteName)return; const k=_dupKey(r); const ck=String((r.caseId!=null&&r.caseId!=='')?r.caseId:r.id); const sk=k+'#'+ck; if(_dupSeen[sk])return; _dupSeen[sk]=1; _dupCount[k]=(_dupCount[k]||0)+1; });
   const _dupKeysNow=Object.entries(_dupCount).filter(([,n])=>n>1).map(([k])=>k).sort().join(',');
   if(_dupKeysNow && _dupKeysNow!==window._lastDupAlertSigArchive){
     window._lastDupAlertSigArchive=_dupKeysNow;
