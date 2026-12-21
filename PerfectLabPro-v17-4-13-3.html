@@ -10590,7 +10590,7 @@ function renderDafter(){
   const list = (can('dafter.view_own_only') && _myName && !window._currentUser?.role?.includes('admin') && !['supervisor','accountant'].includes(window._currentUser?.role))
     ? rawList.filter(r=>!r.createdBy || r.createdBy===_myName)
     : rawList;
-  const cntEl=document.getElementById('dafter-cnt');if(cntEl)cntEl.textContent=list.length+' حالة';
+  const cntEl=document.getElementById('dafter-cnt');if(cntEl)cntEl.textContent=_uniqCaseCount(list)+' حالة';
   // FIX #DAFTER-SHOW: مسح فلاتر التاريخ والبحث حتى تظهر الحالات الجديدة دائماً
   const srch=document.querySelector('#pg-dafter .search-box input');if(srch)srch.value='';
   const dfFrom=document.getElementById('dafter-date-from');if(dfFrom)dfFrom.value='';
@@ -10889,7 +10889,7 @@ function saveProof(){
 }
 function renderProof(){
   const list=DB.get('proof')||[];
-  const cntEl=document.getElementById('proof-cnt');if(cntEl)cntEl.textContent=list.length+' حالة';
+  const cntEl=document.getElementById('proof-cnt');if(cntEl)cntEl.textContent=_uniqCaseCount(list)+' حالة';
   // مسح خانة البحث عند كل تحديث لتجنب إخفاء الصفوف الجديدة
   const srch=document.querySelector('#pg-proof .search-box input');if(srch)srch.value='';
   const tb=document.getElementById('proof-tb');const em=document.getElementById('proof-empty');
