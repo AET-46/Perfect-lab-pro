@@ -5306,7 +5306,7 @@ function _initFirebase() {
     _fbLastAuthAttempt = Date.now();
     firebase.auth().signInAnonymously().then(function(){
       _fbRTDB = firebase.database();
-      try{ if(typeof _nidWarmUp==='function') _nidWarmUp(); }catch(e){}
+      try{ if(typeof _nidWatchCtr==='function') _nidWatchCtr(); else if(typeof _nidWarmUp==='function') _nidWarmUp(); }catch(e){}
       _fbInitDone = true;
       _fbAuthPending = false;
       _fbAuthFailCount = 0;
@@ -6793,13 +6793,56 @@ function _nidFloor(t){
   }catch(e){}
   return 0;
 }
+// ===== FIX #NID-SERVER-FLOOR: الترقيم ما ينزلش أبداً تحت عدّاد السيرفر =====
+// المشكلة: الجهاز كان بيحتفظ ببلوك أرقام محجوز من زمان (مثلاً ١٤٢٩–١٤٤٨) ويفضل يصرف منه
+// حتى لو عدّاد السيرفر وصل ١٥٢٨ — فالرقم يطلع أقل من أرقام مستخدمة بالفعل ويتكرر.
+// الحل: أي بلوك محلي بيتقص عند أرضية السيرفر، واللي كله تحت الأرضية بيترمي ويُحجز غيره.
+let _ctrSrv = {};          // آخر قيمة معروفة لعدّاد السيرفر لكل نوع
+try{ _ctrSrv = JSON.parse(localStorage.getItem('plp_ctr_srv')||'{}')||{}; }catch(e){ _ctrSrv={}; }
+function _ctrSrvSave(){ try{ localStorage.setItem('plp_ctr_srv', JSON.stringify(_ctrSrv)); }catch(e){} }
+let _nidWarmed = false;
+let _nidWarmTimer = null;
+function _nidSrvFloor(t){ return +(_ctrSrv[t]||0)||0; }
+function _nidFloorOf(t){ return Math.max(_nidSrvFloor(t), _nidFloor(t), _nidHi(t)); }
+function _nidNormalize(t){
+  const b=_nidReadBlk(t);
+  if(!b) return null;
+  const dataFloor=_nidFloor(t);
+  // البلوك بيترمي بس لو حد حجز بعده على السيرفر (نهايته أقل من العدّاد) أو كله تحت أعلى رقم في البيانات.
+  // بلوك نهايته = عدّاد السيرفر معناه إننا إحنا آخر من حجز، فأرقامه كلها سليمة ومتنلمسهاش.
+  const hard=Math.max(_nidSrvFloor(t), dataFloor);
+  if(b.end < hard){ _nidWriteBlk(t,null); console.warn('nid: بلوك قديم اترمي', t, b.next+'-'+b.end, 'hard', hard); return null; }
+  if(dataFloor && b.next <= dataFloor){ b.next = dataFloor+1; _nidWriteBlk(t,b); console.warn('nid: بلوك اتقص', t, '→', b.next+'-'+b.end); }
+  if(b.next > b.end){ _nidWriteBlk(t,null); return null; }
+  return b;
+}
+function _nidApplyCtr(v){
+  if(!v||typeof v!=='object')return false;
+  let changed=false;
+  Object.keys(v).forEach(function(k){ const n=+v[k]||0; if(n>(+(_ctrSrv[k]||0))){ _ctrSrv[k]=n; changed=true; } });
+  if(changed) _ctrSrvSave();
+  return changed;
+}
+function _nidWatchCtr(){
+  if(!_fbRTDB) return;
+  try{
+    _fbRTDB.ref('data/shared/ctr').on('value', function(s){
+      const changed=_nidApplyCtr(s.val());
+      if(!_nidWarmed){ _nidWarmed=true; try{_nidWarmUp();}catch(e){} return; }
+      if(changed){
+        clearTimeout(_nidWarmTimer);
+        _nidWarmTimer=setTimeout(function(){ try{_nidWarmUp();}catch(e){} }, 3000);
+      }
+    });
+  }catch(e){}
+}
 let _nidReserving = {};
 function _nidReserve(t){
   if(!_fbRTDB || _nidReserving[t]) return Promise.resolve(null);
   _nidReserving[t] = true;
   const cur0 = _nidReadBlk(t);
   // الأرضية = أعلى رقم في البيانات، وأي بلوك محلي محجوز — عشان البلوك الجديد يبدأ فوقهم
-  const floor = Math.max(_nidFloor(t), cur0 ? cur0.end : 0, _nidHi(t));
+  const floor = Math.max(_nidFloor(t), cur0 ? cur0.end : 0, _nidHi(t), _nidSrvFloor(t));
   return _fbRTDB.ref('data/shared/ctr/'+t).transaction(function(cur){
     const base = Math.max(+cur||0, floor);
     return base + _NID_BLOCK;
@@ -6808,6 +6851,7 @@ function _nidReserve(t){
     if(!res || !res.committed || !res.snapshot) return null;
     const end = +res.snapshot.val() || 0;
     if(!end) return null;
+    if(end > (+(_ctrSrv[t]||0))){ _ctrSrv[t]=end; _ctrSrvSave(); }   // سجّل آخر رقم حجزه السيرفر
     let b = { next: end - _NID_BLOCK + 1, end: end };
     const cur = _nidReadBlk(t);
     if(cur && cur.end >= b.end) return cur;               // البلوك الحالي أعلى — ما نرجّعش لتحت
@@ -6822,12 +6866,12 @@ function _nidReserve(t){
 function _nidWarmUp(){
   // بنحجز بس لو مفيش بلوك صالح أو الفاضي قل — عشان كل ريلود مياكلش أرقام من غير داعي
   ['case','tr','bat','pur','inv','arcInv'].forEach(function(t){
-    const b = _nidReadBlk(t);
+    const b = _nidNormalize(t);
     if(!b || (b.end - b.next + 1) < _NID_TOPUP) _nidReserve(t);
   });
 }
 function nid(t){
-  let b = _nidReadBlk(t);
+  let b = _nidNormalize(t);
   if(b && b.next <= b.end){
     const n = b.next;
     b.next++;
@@ -6837,7 +6881,7 @@ function nid(t){
   }
   // مفيش بلوك محجوز (أول تشغيل على الجهاز، أو خلص وهو أوفلاين) — نحجز بلوك محلي متسلسل
   _nidReserve(t);
-  const fb = Math.max(_nidFloor(t), _nidHi(t)) + 1;
+  const fb = _nidFloorOf(t) + 1;
   _nidSetHi(t, fb);
   _nidWriteBlk(t, null);   // مفيش بلوك محلي — كل نداء يكمّل من أعلى رقم اتصرف
   console.warn('nid: مفيش بلوك محجوز — ترقيم مؤقت', t, fb);
