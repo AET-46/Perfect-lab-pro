@@ -5852,6 +5852,51 @@ async function rejectTechLog(logId){
   toast('تم رفض التسجيل');
 }
 
+// FIX #UI-STATE-KEEP: إعادة رسم الجداول (اللي بتحصل مع كل تحديث من السيرفر) كانت بتمسح
+// نص البحث والتحديد. بنحفظ الحالة قبل الرسم ونرجّعها بعده.
+let _uiRestoring=false;
+function _snapUi(){
+  const st={};
+  ['dafter','proof','archive'].forEach(function(p){
+    const inp=document.querySelector('#pg-'+p+' .search-box input');
+    st[p]={
+      sel:Array.prototype.map.call(document.querySelectorAll('#'+p+'-tb tr.selected[data-id]'),function(tr){return tr.dataset.id;}),
+      q:inp?inp.value:'',
+      focus:!!(inp&&document.activeElement===inp)
+    };
+  });
+  return st;
+}
+function _restoreUi(st){
+  if(!st||_uiRestoring) return;
+  _uiRestoring=true;
+  try{
+    ['dafter','proof','archive'].forEach(function(p){
+      const s=st[p]; if(!s) return;
+      (s.sel||[]).forEach(function(id){
+        const tr=document.querySelector('#'+p+'-tb tr[data-id="'+id+'"]');
+        if(tr&&!tr.classList.contains('selected')){
+          tr.classList.add('selected');
+          const cb=tr.querySelector('input[type=checkbox]'); if(cb)cb.checked=true;
+          try{_syncCaseSel(tr);}catch(e){}
+        }
+      });
+      const inp=document.querySelector('#pg-'+p+' .search-box input');
+      if(inp){
+        if(inp.value!==s.q) inp.value=s.q;
+        if(s.focus){ try{inp.focus({preventScroll:true});}catch(e){} }
+      }
+      if(s.q){
+        try{
+          if(p==='dafter')filterDafterCombined();
+          else if(p==='proof')filterProofCombined();
+          else filterArchiveCombined();
+        }catch(e){}
+      }
+      try{updateSelCount(p+'-tb');}catch(e){}
+    });
+  }finally{ _uiRestoring=false; }
+}
 function _onTechLogsUpdated(){
   const pending = getPendingTechLogs();
   const pendingIds = new Set(pending.map(l=>l._id));
@@ -5862,9 +5907,11 @@ function _onTechLogsUpdated(){
   _techLogsPrevPendingIds = pendingIds;
   _techLogsFirstLoad = false;
   updateTechLogsBadges();
+  const _st=_snapUi();
   try { if (document.getElementById('dafter-tb')) renderDafter(); } catch(e){}
   try { if (document.getElementById('proof-tb')) renderProof(); } catch(e){}
   try { if (document.getElementById('archive-tb')) renderArchive(); } catch(e){}
+  try { _restoreUi(_st); } catch(e){}
   if (hasNew) {
     if (navigator.vibrate) navigator.vibrate([70,50,70,50,70]);
     try {
