@@ -6877,7 +6877,9 @@ function _nidNormalize(t,strict){
 function _nidApplyCtr(v){
   if(!v||typeof v!=='object')return false;
   let changed=false;
-  Object.keys(v).forEach(function(k){ const n=+v[k]||0; if(n>(+(_ctrSrv[k]||0))){ _ctrSrv[k]=n; changed=true; } });
+  // FIX #CTR-AUTHORITATIVE: قيمة السيرفر هي المرجع — لو العدّاد اترجع لتحت (زي بعد إصلاح)
+  // لازم الأجهزة تتبع القيمة الجديدة، مش تفضل شايلة أعلى قيمة شافتها قبل كده في الـlocalStorage.
+  Object.keys(v).forEach(function(k){ const n=+v[k]||0; if(n!==(+(_ctrSrv[k]||0))){ _ctrSrv[k]=n; changed=true; } });
   if(changed) _ctrSrvSave();
   return changed;
 }
