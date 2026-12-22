@@ -10809,11 +10809,12 @@ function _renderPartSel(groups,mode){
   });
   const old=document.getElementById('ov-parts');if(old)old.remove();
   const div=document.createElement('div');
-  div.className='overlay';div.id='ov-parts';div.style.display='flex';
+  div.className='overlay';div.id='ov-parts';   // FIX #PART-MODAL-VISIBLE: .overlay مخفي بالـopacity لحد ما ياخد .open — كان بيفتح شفاف تماماً
   div.innerHTML=`<div class="modal modal-md"><div class="mh"><h3>${title}</h3><div class="mc-btn" onclick="closeOv('ov-parts')">✕</div></div>
     <div class="mb" style="max-height:65vh;overflow-y:auto"><div style="font-size:11.5px;color:var(--text3);margin-bottom:8px">شيل العلامة من أي صنف مش عايز تنقله. الباقي هيفضل في مكانه.</div>${body}</div>
     <div class="mf"><button class="btn btn-gold" onclick="doPartSel()">${mode==='proof'?'نقل للبروفه':'نقل للأرشيف'}</button><button class="btn btn-ghost" onclick="closeOv('ov-parts')">إلغاء</button></div></div>`;
   document.body.appendChild(div);
+  openOv('ov-parts');   // يخلي الـoverlay ظاهر وقابل للضغط (نفس مسار باقي النوافذ)
 }
 function _psToggleCase(gi,on){
   document.querySelectorAll('#ov-parts input[data-grp="'+gi+'"]').forEach(cb=>cb.checked=!!on);
