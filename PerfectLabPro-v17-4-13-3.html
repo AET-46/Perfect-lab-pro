@@ -6906,7 +6906,9 @@ function _nidReserve(t){
   _nidReserving[t] = true;
   const cur0 = _nidReadBlk(t);
   // الأرضية = أعلى رقم في البيانات، وأي بلوك محلي محجوز — عشان البلوك الجديد يبدأ فوقهم
-  const floor = Math.max(_nidFloor(t), cur0 ? cur0.end : 0, _nidHi(t), _nidSrvFloor(t));
+  // FIX #CTR-NO-STALE-BLOCK: ممنوع نهاية البلوك المحلي تبقى أرضية للحجز — بلوك قديم (٣٥٠٥٦ مثلاً)
+  // كان بيرفع العدّاد تاني مع كل فتح حتى بعد ما نرجّعه. الأرضية: أعلى رقم في البيانات + أعلى رقم صرفه الجهاز + عدّاد السيرفر.
+  const floor = Math.max(_nidFloor(t), _nidHi(t), _nidSrvFloor(t));
   return _fbRTDB.ref('data/shared/ctr/'+t).transaction(function(cur){
     const base = Math.max(+cur||0, floor);
     return base + _NID_BLOCK;
