@@ -5873,14 +5873,7 @@ function _restoreUi(st){
   try{
     ['dafter','proof','archive'].forEach(function(p){
       const s=st[p]; if(!s) return;
-      (s.sel||[]).forEach(function(id){
-        const tr=document.querySelector('#'+p+'-tb tr[data-id="'+id+'"]');
-        if(tr&&!tr.classList.contains('selected')){
-          tr.classList.add('selected');
-          const cb=tr.querySelector('input[type=checkbox]'); if(cb)cb.checked=true;
-          try{_syncCaseSel(tr);}catch(e){}
-        }
-      });
+      // ١) نرجّع نص البحث ونطبّق الفلتر الأول (لأن فلتر الأرشيف بيعيد رسم الجدول)
       const inp=document.querySelector('#pg-'+p+' .search-box input');
       if(inp){
         if(inp.value!==s.q) inp.value=s.q;
@@ -5893,6 +5886,15 @@ function _restoreUi(st){
           else filterArchiveCombined();
         }catch(e){}
       }
+      // ٢) بعد آخر رسم، نرجّع التحديد على الصفوف اللي كانت محددة
+      (s.sel||[]).forEach(function(id){
+        const tr=document.querySelector('#'+p+'-tb tr[data-id="'+id+'"]');
+        if(tr&&!tr.classList.contains('selected')){
+          tr.classList.add('selected');
+          const cb=tr.querySelector('input[type=checkbox]'); if(cb)cb.checked=true;
+          try{_syncCaseSel(tr);}catch(e){}
+        }
+      });
       try{updateSelCount(p+'-tb');}catch(e){}
     });
   }finally{ _uiRestoring=false; }
