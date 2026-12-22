@@ -6847,7 +6847,8 @@ function _nidFloor(t){
 // حتى لو عدّاد السيرفر وصل ١٥٢٨ — فالرقم يطلع أقل من أرقام مستخدمة بالفعل ويتكرر.
 // الحل: أي بلوك محلي بيتقص عند أرضية السيرفر، واللي كله تحت الأرضية بيترمي ويُحجز غيره.
 let _ctrSrv = {};          // آخر قيمة معروفة لعدّاد السيرفر لكل نوع
-try{ _ctrSrv = JSON.parse(localStorage.getItem('plp_ctr_srv')||'{}')||{}; }catch(e){ _ctrSrv={}; }
+// FIX #CTR-NO-STALE: ممنوع نحمّل قيمة قديمة من الـlocalStorage — لو العدّاد اترجع لتحت،
+// القيمة القديمة كانت بتفضل أرضية للحجز وترفع العدّاد تاني مع كل فتح للبرنامج.
 function _ctrSrvSave(){ try{ localStorage.setItem('plp_ctr_srv', JSON.stringify(_ctrSrv)); }catch(e){} }
 let _nidWarmed = false;
 let _nidWarmTimer = null;
@@ -6886,6 +6887,11 @@ function _nidApplyCtr(v){
 function _nidWatchCtr(){
   if(!_fbRTDB) return;
   try{
+    // أول قراءة من السيرفر مباشرة (مش من الكاش) — هي المرجع، وبعدها نتابع التحديثات
+    _fbRTDB.ref('data/shared/ctr').once('value').then(function(s){
+      _nidApplyCtr(s.val());
+      if(!_nidWarmed){ _nidWarmed=true; try{_nidWarmUp();}catch(e){} }
+    }).catch(function(){ if(!_nidWarmed){ _nidWarmed=true; try{_nidWarmUp();}catch(e){} } });
     _fbRTDB.ref('data/shared/ctr').on('value', function(s){
       const changed=_nidApplyCtr(s.val());
       if(!_nidWarmed){ _nidWarmed=true; try{_nidWarmUp();}catch(e){} return; }
