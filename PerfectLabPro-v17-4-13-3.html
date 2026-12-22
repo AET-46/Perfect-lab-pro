@@ -5852,6 +5852,53 @@ async function rejectTechLog(logId){
   toast('تم رفض التسجيل');
 }
 
+// FIX #UI-STATE-KEEP: إعادة رسم الجداول (اللي بتحصل مع كل تحديث من السيرفر) كانت بتمسح
+// نص البحث والتحديد. بنحفظ الحالة قبل الرسم ونرجّعها بعده.
+let _uiRestoring=false;
+function _snapUi(){
+  const st={};
+  ['dafter','proof','archive'].forEach(function(p){
+    const inp=document.querySelector('#pg-'+p+' .search-box input');
+    st[p]={
+      sel:Array.prototype.map.call(document.querySelectorAll('#'+p+'-tb tr.selected[data-id]'),function(tr){return tr.dataset.id;}),
+      q:inp?inp.value:'',
+      focus:!!(inp&&document.activeElement===inp)
+    };
+  });
+  return st;
+}
+function _restoreUi(st){
+  if(!st||_uiRestoring) return;
+  _uiRestoring=true;
+  try{
+    ['dafter','proof','archive'].forEach(function(p){
+      const s=st[p]; if(!s) return;
+      // ١) نرجّع نص البحث ونطبّق الفلتر الأول (لأن فلتر الأرشيف بيعيد رسم الجدول)
+      const inp=document.querySelector('#pg-'+p+' .search-box input');
+      if(inp){
+        if(inp.value!==s.q) inp.value=s.q;
+        if(s.focus){ try{inp.focus({preventScroll:true});}catch(e){} }
+      }
+      if(s.q){
+        try{
+          if(p==='dafter')filterDafterCombined();
+          else if(p==='proof')filterProofCombined();
+          else filterArchiveCombined();
+        }catch(e){}
+      }
+      // ٢) بعد آخر رسم، نرجّع التحديد على الصفوف اللي كانت محددة
+      (s.sel||[]).forEach(function(id){
+        const tr=document.querySelector('#'+p+'-tb tr[data-id="'+id+'"]');
+        if(tr&&!tr.classList.contains('selected')){
+          tr.classList.add('selected');
+          const cb=tr.querySelector('input[type=checkbox]'); if(cb)cb.checked=true;
+          try{_syncCaseSel(tr);}catch(e){}
+        }
+      });
+      try{updateSelCount(p+'-tb');}catch(e){}
+    });
+  }finally{ _uiRestoring=false; }
+}
 function _onTechLogsUpdated(){
   const pending = getPendingTechLogs();
   const pendingIds = new Set(pending.map(l=>l._id));
@@ -5862,9 +5909,11 @@ function _onTechLogsUpdated(){
   _techLogsPrevPendingIds = pendingIds;
   _techLogsFirstLoad = false;
   updateTechLogsBadges();
+  const _st=_snapUi();
   try { if (document.getElementById('dafter-tb')) renderDafter(); } catch(e){}
   try { if (document.getElementById('proof-tb')) renderProof(); } catch(e){}
   try { if (document.getElementById('archive-tb')) renderArchive(); } catch(e){}
+  try { _restoreUi(_st); } catch(e){}
   if (hasNew) {
     if (navigator.vibrate) navigator.vibrate([70,50,70,50,70]);
     try {
@@ -6804,14 +6853,23 @@ let _nidWarmed = false;
 let _nidWarmTimer = null;
 function _nidSrvFloor(t){ return +(_ctrSrv[t]||0)||0; }
 function _nidFloorOf(t){ return Math.max(_nidSrvFloor(t), _nidFloor(t), _nidHi(t)); }
-function _nidNormalize(t){
+function _nidNormalize(t,strict){
   const b=_nidReadBlk(t);
   if(!b) return null;
   const dataFloor=_nidFloor(t);
   // البلوك بيترمي بس لو حد حجز بعده على السيرفر (نهايته أقل من العدّاد) أو كله تحت أعلى رقم في البيانات.
   // بلوك نهايته = عدّاد السيرفر معناه إننا إحنا آخر من حجز، فأرقامه كلها سليمة ومتنلمسهاش.
-  const hard=Math.max(_nidSrvFloor(t), dataFloor);
+  // FIX #NID-NO-PINGPONG: البلوك مابيترميش لمجرد إن جهاز تاني حجز بعده — ده كان بيعمل
+  // بينج-بونج بين الأجهزة المفتوحة (كل جهاز يرمي بلوكه ويحجز، +٢٠ كل دورة، لحد ما العدّاد ينفجر).
+  // بنرمي البلوك بس لو أرقامه أقل من أعلى رقم موجود فعلاً في البيانات أو أعلى رقم صرفه الجهاز.
+  // strict=عند الفتح بس: نرمي كمان أي بلوك نهايته أقل من عدّاد السيرفر (حجز بعده جهاز تاني).
+  // مش بنعمل ده مع كل رقم عشان مايتحولش لحجز مستمر بين الأجهزة (ده اللي فجّر العدّادات).
+  const hard=strict ? Math.max(dataFloor, _nidHi(t), _nidSrvFloor(t)) : Math.max(dataFloor, _nidHi(t));
   if(b.end < hard){ _nidWriteBlk(t,null); console.warn('nid: بلوك قديم اترمي', t, b.next+'-'+b.end, 'hard', hard); return null; }
+  // FIX #NID-BLOCK-ABOVE-CTR: بلوك بدايته أعلى من (عدّاد السيرفر + ١) معناه إن العدّاد اترجع لتحت
+  // (زي بلوكات الـ٣٠ ألف) — بيترمي فوراً عشان الأجهزة ماتفضلش تصرف أرقام عالية بعد ما نرجّع العدّاد.
+  const _srv=_nidSrvFloor(t);
+  if(_srv>0 && b.next > _srv+1){ _nidWriteBlk(t,null); console.warn('nid: بلوك أعلى من العدّاد اترمي', t, b.next+'-'+b.end, 'srv', _srv); return null; }
   if(dataFloor && b.next <= dataFloor){ b.next = dataFloor+1; _nidWriteBlk(t,b); console.warn('nid: بلوك اتقص', t, '→', b.next+'-'+b.end); }
   if(b.next > b.end){ _nidWriteBlk(t,null); return null; }
   return b;
@@ -6829,10 +6887,8 @@ function _nidWatchCtr(){
     _fbRTDB.ref('data/shared/ctr').on('value', function(s){
       const changed=_nidApplyCtr(s.val());
       if(!_nidWarmed){ _nidWarmed=true; try{_nidWarmUp();}catch(e){} return; }
-      if(changed){
-        clearTimeout(_nidWarmTimer);
-        _nidWarmTimer=setTimeout(function(){ try{_nidWarmUp();}catch(e){} }, 3000);
-      }
+      // FIX #NID-NO-PINGPONG: تحديث العدّاد المحفوظ بس — مفيش warm-up تاني بعد كل تغيير،
+      // عشان مايتحولش لحلقة حجز مستمرة بين الأجهزة. الحجز بيحصل عند الحاجة بس (نفاد البلوك).
     });
   }catch(e){}
 }
@@ -6866,7 +6922,7 @@ function _nidReserve(t){
 function _nidWarmUp(){
   // بنحجز بس لو مفيش بلوك صالح أو الفاضي قل — عشان كل ريلود مياكلش أرقام من غير داعي
   ['case','tr','bat','pur','inv','arcInv'].forEach(function(t){
-    const b = _nidNormalize(t);
+    const b = _nidNormalize(t,true);
     if(!b || (b.end - b.next + 1) < _NID_TOPUP) _nidReserve(t);
   });
 }
@@ -7130,10 +7186,17 @@ function refreshCatTabs(page,list){
 }
 function _normAr(s){
   return String(s||'')
+    // FIX #SEARCH-AR-DIGITS: الأرقام العربية-الهندية (٠-٩ و ۰-۹) اللي بتطلع من كيبورد الموبايل
+    // كانت مش بتتطابق مع الأرقام الإنجليزية، فالبحث برقم حالة من الموبايل كان بيرجّع صفر نتائج
+    // (وده اللي المستخدم بيحسه كإن البحث «اتمسح»).
+    .replace(/[\u0660-\u0669]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0x0660+48);})
+    .replace(/[\u06F0-\u06F9]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0x06F0+48);})
     .replace(/[أإآا]/g,'ا')
     .replace(/ة/g,'ه')
     .replace(/ى/g,'ي')
     .replace(/[\u064B-\u065F\u0670]/g,'') // إزالة التشكيل
+    .replace(/\s+/g,' ')   // FIX #SEARCH-TRAILING-SPACE: مسافة زيادة في الآخر كانت بتصفّر النتائج
+    .trim()
     .toLowerCase();
 }
 function _filterRowsByDateText(tbId, rows, dateKey, fromId, toId, searchInputQuery, catPage){
@@ -7185,10 +7248,26 @@ function _filterRowsByDateText(tbId, rows, dateKey, fromId, toId, searchInputQue
   if(catPage)refreshCatTabs(catPage,rows);
 }
 
+// FIX #SEARCH-KEEP-INPUT: بعض الشاشات (خصوصاً الموبايل) بتعيد رسم الجدول مع كل حرف،
+// ولو حصل إعادة بناء لخانة البحث بيتضيع النص أو الفوكس. بنحفظ النص والمكان ونرجّعهم بعد الرسم.
+function _keepSearchInput(sel){
+  try{
+    const inp=document.querySelector(sel+' .search-box input');
+    if(!inp) return;
+    const v=inp.value, s=inp.selectionStart, e=inp.selectionEnd, had=document.activeElement===inp;
+    requestAnimationFrame(function(){
+      const cur=document.querySelector(sel+' .search-box input');
+      if(!cur) return;
+      if(cur.value!==v) cur.value=v;
+      if(had){ try{ cur.focus({preventScroll:true}); cur.setSelectionRange(s,e); }catch(_){} }
+    });
+  }catch(_){}
+}
 function filterDafterCombined(){
   const q=document.querySelector('#pg-dafter .search-box input')?.value||'';
   const list=DB.get('dafter')||[];
   _filterRowsByDateText('dafter-tb',list,'date','dafter-date-from','dafter-date-to',q,'dafter');
+  _keepSearchInput('#pg-dafter');
 }
 
 function filterArchiveCombined(){
@@ -7203,6 +7282,7 @@ function filterArchiveCombined(){
   renderArchive(true);
   const list=(DB.get('archive')||[]).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   _filterRowsByDateText('archive-tb',list,'archivedAt','arc-date-from','arc-date-to',q,'archive');
+  _keepSearchInput('#pg-archive');
 }
 
 function filterProofCombined(){
@@ -7238,6 +7318,7 @@ function filterProofCombined(){
   const emEl=document.getElementById('proof-empty');
   if(emEl)emEl.style.display=vis===0?'block':'none';
   refreshCatTabs('proof',list);
+  _keepSearchInput('#pg-proof');
 }
 
 function filterPurchasesCombined(){
