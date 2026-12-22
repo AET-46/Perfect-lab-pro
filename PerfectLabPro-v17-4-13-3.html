@@ -6931,9 +6931,11 @@ function _nidReserve(t){
 }
 function _nidWarmUp(){
   // بنحجز بس لو مفيش بلوك صالح أو الفاضي قل — عشان كل ريلود مياكلش أرقام من غير داعي
+  // FIX #NO-RESERVE-ON-OPEN: الفتح مابيحجزش أرقام — بيقص/يرمي البلوكات القديمة بس.
+  // الحجز يحصل وقت الحاجة الفعلية (أول رقم جديد)، عشان فتح البرنامج مايرفعش العدّاد
+  // ومايعيدش الأرقام العالية بعد أي إصلاح.
   ['case','tr','bat','pur','inv','arcInv'].forEach(function(t){
-    const b = _nidNormalize(t,true);
-    if(!b || (b.end - b.next + 1) < _NID_TOPUP) _nidReserve(t);
+    _nidNormalize(t,true);
   });
 }
 function nid(t){
