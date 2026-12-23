@@ -28829,6 +28829,169 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
   </div>
 </div>
 
+<!-- ===== AUTO-UPDATE (جديد): فحص إصدار تلقائي + إعادة تحميل لوحده =====
+     الطريقة: الملف بيقارن رقم إصداره (PLP_BUILD) برقم الإصدار المنشور:
+       1) ملف صغير version.json على نفس السيرفر (الأساسي)
+       2) أو meta/appVersion في فايربيز (بديل لو الملف مش متاح)
+     لو الرقم مختلف → reload تلقائي على نفس الصفحة مع ?v=<الإصدار> (يكسر الكاش).
+     مفيش أي كتابة على قاعدة البيانات، ومفيش أي لمس لتسجيل الدخول أو الصلاحيات.
+     ملاحظة: أي ملف قديم اتحمّل قبل الإضافة دي مش فيه الكود ده، فلازم يفتح اللينك الجديد مرة واحدة. -->
+<script>
+(function(){
+  'use strict';
+  var PLP_BUILD = 'u20261223-1';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
+  var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
+  var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
+  var RETRY_WHILE_BUSY_MS = 45000;      // إعادة محاولة لو المستخدم في وسط شغل
+  var IDLE_BEFORE_AUTO_MS = 15000;      // لازم يكون سايب البرنامج 15 ثانية قبل التحديث التلقائي
+  var COUNTDOWN_SEC = 6;                // عد تنازلي قبل إعادة التحميل
+  var KEY_DONE = 'plp_upd_done_';       // منع تكرار إعادة التحميل لنفس الإصدار في نفس التاب
+
+  var _checking = false, _timer = null, _retryTimer = null, _banner = null, _cdTimer = null,
+      _dismissed = null, _lastCheck = 0, _lastAct = Date.now();
+
+  function log(){ try{ console.log.apply(console, ['[AUTO-UPDATE]'].concat([].slice.call(arguments))); }catch(e){} }
+  function storedDone(v){ try{ return sessionStorage.getItem(KEY_DONE + v) === '1'; }catch(e){ return false; } }
+  function markDone(v){ try{ sessionStorage.setItem(KEY_DONE + v, '1'); }catch(e){} }
+
+  // هل المستخدم في وسط شغل؟ (نافذة مفتوحة / بيكتب) — مانعملش تحديث ساعتها
+  function isBusy(){
+    try{
+      if (window.__plpSaving) return true;
+      if (document.querySelector('.overlay.open')) return true;
+      var a = document.activeElement;
+      if (a && a !== document.body){
+        var t = (a.tagName || '').toUpperCase();
+        if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || a.isContentEditable) return true;
+      }
+    }catch(e){}
+    return false;
+  }
+  function isIdle(){ return (Date.now() - _lastAct) >= IDLE_BEFORE_AUTO_MS; }
+
+  function removeBanner(){
+    try{ if (_cdTimer){ clearInterval(_cdTimer); _cdTimer = null; } }catch(e){}
+    try{ if (_banner && _banner.parentNode) _banner.parentNode.removeChild(_banner); }catch(e){}
+    _banner = null;
+  }
+
+  function doReload(remote){
+    try{
+      markDone(remote);
+      var url = location.pathname + '?v=' + encodeURIComponent(remote) + (location.hash || '');
+      log('إعادة تحميل على الإصدار', remote);
+      location.replace(url);
+    }catch(e){ log('reload error', e && e.message); }
+  }
+
+  function showBanner(remote, auto){
+    if (_banner) return;
+    try{
+      var d = document.createElement('div');
+      d.id = 'plp-update-banner';
+      d.setAttribute('style','position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:99999;background:#1a1d24;color:#e8eaf0;border:1px solid #c9a84c;border-radius:12px;padding:10px 14px;font-family:Cairo,sans-serif;font-size:12px;display:flex;gap:10px;align-items:center;box-shadow:0 10px 28px rgba(0,0,0,.5);direction:rtl;max-width:92vw');
+      var sp = document.createElement('span');
+      sp.id = 'plp-update-txt';
+      sp.textContent = auto ? ('⬆️ فيه نسخة جديدة — هيتحدّث لوحده خلال ' + COUNTDOWN_SEC + ' ثانية')
+                            : '⬆️ فيه نسخة جديدة من البرنامج — احفظ شغلك وهيتم التحديث لوحده';
+      var bNow = document.createElement('button');
+      bNow.textContent = 'تحديث الآن';
+      bNow.setAttribute('style','background:#c9a84c;color:#0a0c10;border:none;border-radius:7px;padding:6px 12px;font-family:Cairo,sans-serif;font-size:12px;font-weight:700;cursor:pointer');
+      bNow.onclick = function(){ removeBanner(); doReload(remote); };
+      var bLater = document.createElement('button');
+      bLater.textContent = 'مش دلوقتي';
+      bLater.setAttribute('style','background:transparent;color:#9aa0b4;border:1px solid #353a48;border-radius:7px;padding:6px 10px;font-family:Cairo,sans-serif;font-size:12px;cursor:pointer');
+      bLater.onclick = function(){ _dismissed = remote; markDone(remote); removeBanner(); };
+      d.appendChild(sp); d.appendChild(bNow); d.appendChild(bLater);
+      document.body.appendChild(d);
+      _banner = d;
+      if (auto){
+        var left = COUNTDOWN_SEC;
+        _cdTimer = setInterval(function(){
+          left--;
+          var el = document.getElementById('plp-update-txt');
+          if (left <= 0){
+            clearInterval(_cdTimer); _cdTimer = null;
+            if (isBusy() || !isIdle()){
+              if (el) el.textContent = '⬆️ فيه نسخة جديدة من البرنامج — احفظ شغلك وهيتم التحديث لوحده';
+              scheduleRetry();
+              return;
+            }
+            doReload(remote);
+            return;
+          }
+          if (el) el.textContent = '⬆️ فيه نسخة جديدة — هيتحدّث لوحده خلال ' + left + ' ثانية';
+        }, 1000);
+      }
+    }catch(e){ log('banner error', e && e.message); }
+  }
+
+  // قراءة رقم الإصدار المنشور — قراءة فقط، بدون أي كتابة
+  async function remoteVersion(){
+    try{
+      var r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+      if (r && r.ok){
+        var txt = await r.text();
+        var v = null;
+        try{ v = (JSON.parse(txt) || {}).version; }catch(e){ v = txt; }
+        v = (v || '').trim();
+        if (v) return v;
+      }
+    }catch(e){}
+    try{
+      if (window._fbRTDB){
+        var snap = await _fbRTDB.ref('meta/appVersion').once('value');
+        var fv = snap && snap.val();
+        if (typeof fv === 'string' && fv.trim()) return fv.trim();
+      }
+    }catch(e){}
+    return null;
+  }
+
+  async function check(){
+    if (_checking) return null;
+    if (Date.now() - _lastCheck < MIN_GAP_MS && _lastCheck) return null;
+    _checking = true; _lastCheck = Date.now();
+    try{
+      var remote = await remoteVersion();
+      if (!remote){ log('مفيش رقم إصدار منشور — لا حاجة لتحديث'); return null; }
+      if (remote === PLP_BUILD){ removeBanner(); return remote; }
+      log('فيه إصدار جديد:', remote, '— الحالي:', PLP_BUILD);
+      if (_dismissed === remote) return remote;
+      if (storedDone(remote)){ showBanner(remote, false); return remote; }   // اتجرّب قبل كده في التاب ده — مانلفّش في حلقة
+      if (isBusy() || !isIdle()){ showBanner(remote, false); scheduleRetry(); return remote; }
+      showBanner(remote, true);
+      return remote;
+    }catch(e){ log('check error', e && e.message); return null; }
+    finally{ _checking = false; }
+  }
+
+  function scheduleRetry(){
+    if (_retryTimer) return;
+    _retryTimer = setTimeout(function(){ _retryTimer = null; check(); }, RETRY_WHILE_BUSY_MS);
+  }
+
+  function start(){
+    if (_timer) return;
+    _timer = setInterval(check, CHECK_EVERY_MS);
+    setTimeout(check, FIRST_DELAY_MS);
+    document.addEventListener('pointerdown', function(){ _lastAct = Date.now(); }, true);
+    document.addEventListener('keydown', function(){ _lastAct = Date.now(); }, true);
+    document.addEventListener('visibilitychange', function(){
+      if (document.visibilityState === 'visible') check();
+    });
+    window.addEventListener('online', function(){ check(); });
+    log('جاهز — إصدار الملف:', PLP_BUILD);
+  }
+
+  window.plpCheckUpdate = check;   // للاختبار اليدوي
+  window.plpBuild = PLP_BUILD;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
+
 </body>
 </html>
 
