@@ -2560,6 +2560,7 @@ body.theme-glass .ph h2{color:var(--blue2)}
               <option value="wa-inv">فاتورة</option>
               <option value="wa-proof">بروفه</option>
               <option value="wa-fin">مالي</option>
+              <option value="wa-card">كارت صورة</option>
               <option value="whatsapp">واتساب</option>
             </select>
             <input type="date" id="notif-log-date-from" onchange="renderNotifLog()" style="padding:5px 8px;border-radius:7px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-family:Cairo,sans-serif;font-size:11px" title="من تاريخ">
@@ -7116,6 +7117,21 @@ function wa(phone,text,meta,opts){
   if(!(opts&&opts.noLog)) logWaNotif({phone:n,text,...(meta||{})});
   window.location.href=waUrl;
 }
+// FIX #NOTIFLOG-CASEID: تحويل ids الصفوف (المحددة في الشاشة) لأرقام حالات حقيقية
+function _caseNumsByIds(ids){
+  try{
+    if(!Array.isArray(ids)||!ids.length) return [];
+    const keys=['dafter','proof','archive'];
+    const out=[];
+    ids.forEach(function(id){
+      for(let i=0;i<keys.length;i++){
+        const r=(DB.get(keys[i])||[]).find(function(x){return x&&x.id===id;});
+        if(r){ if(r.caseId!=null&&r.caseId!=='') out.push(String(r.caseId)); return; }
+      }
+    });
+    return out.filter(function(v,i,a){return a.indexOf(v)===i;});
+  }catch(e){ return []; }
+}
 function logWaNotif(opts){
   const logs=DB.get('notif_log')||[];
   const entry={
@@ -7128,6 +7144,10 @@ function logWaNotif(opts){
     type:opts.type||'whatsapp',
     page:opts.page||getCurrentPageName(),
     preview:(opts.text||'').slice(0,120),
+    // FIX #NOTIFLOG-CASEID: رقم الحالة جوه السجل — المطابقة مع سجل الحركة بقت مؤكدة
+    // بدل ما تكون باسم العميل والوقت. القديم بيفضل بدون رقم (مفيش بيانات تاريخية).
+    caseId:(Array.isArray(opts.caseIds)&&opts.caseIds.length)?String(opts.caseIds[0]):'',
+    caseIds:Array.isArray(opts.caseIds)?opts.caseIds.map(String):[],
     user:window._currentUser?.name||window._currentUser?.uname||'المدير',
     status:'sent'
   };
@@ -7149,14 +7169,15 @@ function _noticeImgClientPhone(clientName){
   const cl=(DB.get('clients')||[]).find(x=>x.name===clientName)||{};
   return _noticeImgPhone(cl.whatsapp||cl.wa||cl.phone||'');
 }
-function logNoticeImageSend(clientName,phone,type,page,kind){
+function logNoticeImageSend(clientName,phone,type,page,kind,ids){
   const label=(kind==='hd')?'HD':'صورة';
   logWaNotif({
     phone:_noticeImgPhone(phone),
     client:clientName||'',
     type:type||'whatsapp',
     page:page||getCurrentPageName(),
-    text:'📷 إشعار بال'+label+' — '+(clientName||'')
+    text:'📷 إشعار بال'+label+' — '+(clientName||''),
+    caseIds:_caseNumsByIds(ids||[])
   });
 }
 function logSysEvent(msg,type,page){
@@ -15499,7 +15520,7 @@ function openProofNotifModal(clients){
     const cpBtn=document.getElementById(`pfcp-${i}`);
     const imBtn=document.getElementById(`pfim-${i}`);
     const hdBtn=document.getElementById(`pfhd-${i}`);
-    if(waBtn)waBtn.onclick=()=>wa(m.client.phone,m.msg,{client:m.client.name,type:'wa-proof',page:'البروفه'});
+    if(waBtn)waBtn.onclick=()=>wa(m.client.phone,m.msg,{client:m.client.name,type:'wa-proof',page:'البروفه',caseIds:_caseNumsByIds(m.client.ids||[])});
     if(cpBtn)cpBtn.onclick=()=>copyTxt(m.msg);
     if(imBtn)imBtn.onclick=()=>shareProofNoticeImage(m.client.name,m.client.ids||null);
     if(hdBtn)hdBtn.onclick=()=>downloadProofNoticeImageHD(m.client.name,m.client.ids||null);
@@ -15586,7 +15607,7 @@ function openMultiInvNotifModal(clients){
     const cpBtn=document.getElementById(`ivcp-${i}`);
     const imBtn=document.getElementById(`ivim-${i}`);
     const hdBtn=document.getElementById(`ivhd-${i}`);
-    if(waBtn)waBtn.onclick=()=>wa(cl.phone,msg,{client:cl.name,type:'wa-inv',page:'الأرشيف'});
+    if(waBtn)waBtn.onclick=()=>wa(cl.phone,msg,{client:cl.name,type:'wa-inv',page:'الأرشيف',caseIds:_caseNumsByIds(cl.ids||[])});
     if(cpBtn)cpBtn.onclick=()=>copyTxt(msg);
     if(imBtn)imBtn.onclick=()=>shareInvoiceNoticeImage(cl.name,cl.ids||null);
     if(hdBtn)hdBtn.onclick=()=>downloadInvoiceNoticeImageHD(cl.name,cl.ids||null);
@@ -16783,6 +16804,7 @@ function renderNotifLog(){
       'wa-inv':['wa-inv','inv'],
       'wa-proof':['wa-proof','wa-pf','pf'],
       'wa-fin':['wa-fin','fin'],
+      'wa-card':['wa-card','card'],
       'whatsapp':['whatsapp']
     };
     const matchType=!typeF||(typeGroups[typeF]||[typeF]).includes(l.type||'');
@@ -16798,10 +16820,12 @@ function renderNotifLog(){
   }
   const typeLabel={
     'wa-inv':'📋 فاتورة','wa-proof':'🔬 بروفه','wa-fin':'💰 مالي',
+    'wa-card':'🖼️ كارت',
     'wa-pf':'🔬 بروفه','whatsapp':'💬 واتساب','inv':'📋 فاتورة','pf':'🔬 بروفه','fin':'💰 مالي'
   };
   const typeColor={
     'wa-inv':'var(--blue)','wa-proof':'var(--orange)','wa-fin':'var(--green)',
+    'wa-card':'var(--purple)',
     'wa-pf':'var(--orange)','whatsapp':'#25d366','inv':'var(--blue)','pf':'var(--orange)','fin':'var(--green)'
   };
   el.innerHTML=filtered.map(l=>`
@@ -16813,6 +16837,7 @@ function renderNotifLog(){
           <span class="nlog-badge" style="background:${typeColor[l.type]||'var(--blue)'};color:#fff;opacity:.9">${typeLabel[l.type]||l.type||'واتساب'}</span>
           <span>📄 ${l.page||'—'}</span>
           <span>👤 ${esc(l.user||'—')}</span>
+          ${l.caseId?`<span>🗂️ حالة #${esc(l.caseId)}</span>`:''}
           ${l.phone?`<span>📱 ${esc(l.phone)}</span>`:''}
         </div>
         ${l.preview?`<div class="nlog-preview">${esc(l.preview)}${l.preview.length>=120?'…':''}</div>`:''}
@@ -25374,14 +25399,14 @@ function sendNoticeCardWA(opts){
   opts=opts||{};
   var key=_cardKey(opts);
   if(_cardCache&&_cardCache.key===key){
-    _cardPreview(_cardCache.blob,_cardCache.fileName,{phone:_cardCache.phone,clientName:opts.clientName,type:opts.type,pdf:_cardCache.pdf,pdfName:_cardCache.pdfName,pw:_cardCache.pw,ph:_cardCache.ph});
+    _cardPreview(_cardCache.blob,_cardCache.fileName,{phone:_cardCache.phone,clientName:opts.clientName,type:opts.type,pdf:_cardCache.pdf,pdfName:_cardCache.pdfName,pw:_cardCache.pw,ph:_cardCache.ph,ids:opts.ids});
     return;
   }
   _cardLoading(true);
   _cardPrepare(opts,function(err,c){
     _cardLoading(false);
     if(err||!c){ toast('❌ تعذّر تجهيز الكارت — تأكد من الإنترنت وحاول تاني','err'); return; }
-    _cardPreview(c.blob,c.fileName,{phone:c.phone,clientName:opts.clientName,type:opts.type,pdf:c.pdf,pdfName:c.pdfName,pw:c.pw,ph:c.ph});
+    _cardPreview(c.blob,c.fileName,{phone:c.phone,clientName:opts.clientName,type:opts.type,pdf:c.pdf,pdfName:c.pdfName,pw:c.pw,ph:c.ph,ids:opts.ids});
   });
 }
 // معاينة الكارت كصورة على الشاشة + زرار إرسال واحد — مفيش أي تنزيل
@@ -25412,6 +25437,21 @@ function _cardPreview(blob,fileName,opts){
   try{ shareOk=!!(shareFile&&navigator.canShare&&navigator.canShare({files:[shareFile]})); }catch(e){ shareOk=false; }
   // مفيش أي كابشن: الصورة لوحدها
   var close=function(){try{URL.revokeObjectURL(url);}catch(e){}d.remove();};
+  // FIX #NOTIFLOG-CARD: تسجيل إرسال الكارت في سجل الإشعارات — كان بيتبعت بـnoLog
+  // فمكانش بيتسجل خالص. التسجيل مرة واحدة لكل كارت، بنفس حقول باقي الإشعارات + رقم الحالة.
+  var _cardLogged=false;
+  var _cardCaseNums=_caseNumsByIds(opts.ids||[]);
+  var logCardOnce=function(){
+    if(_cardLogged) return; _cardLogged=true;
+    logWaNotif({
+      phone:_noticeImgPhone(opts.phone||''),
+      client:opts.clientName||'',
+      type:'wa-card',
+      page:getCurrentPageName(),
+      text:'📷 كارت إشعار — '+(opts.clientName||''),
+      caseIds:_cardCaseNums
+    });
+  };
   // مسار احتياطي: الصورة تتنسخ + يفتح واتساب على رقم العميل — بدون أي تنزيل
   var waFallback=function(reason){
     var phone=opts.phone||'';
@@ -25419,6 +25459,7 @@ function _cardPreview(blob,fileName,opts){
       toast(ok?'الصورة اتنسخت — الصقها في المحادثة':'افتح واتساب وارفق الصورة','ok');
     });
     close();
+    logCardOnce();
     if(phone){ setTimeout(function(){ wa(phone,'',{client:opts.clientName,type:'wa-card',page:getCurrentPageName()},{noLog:true}); },250); }
     if(reason) console.warn('card share fallback:',reason);
   };
@@ -25429,7 +25470,7 @@ function _cardPreview(blob,fileName,opts){
     try{
       var pr=navigator.share({files:[shareFile]});
       // بعد ما المشاركة تخلص: نقفل ونلغي الـblob فورًا — مفيش أي ملف بيفضل على الجهاز
-      if(pr&&pr.then) pr.then(function(){ close(); });
+      if(pr&&pr.then) pr.then(function(){ logCardOnce(); close(); });
       if(pr&&pr.catch) pr.catch(function(e){
         if(e&&e.name==='AbortError')return;
         waFallback('share rejected: '+((e&&e.name)||e));
@@ -25512,7 +25553,7 @@ function sendArchiveCardSel(){
 // زر "🖼️ صورة" لإشعار البروفة — بنفس تصميم كشف الحساب الرسمي بالظبط
 function shareProofNoticeImage(clientName,selectedIds){
   const {id:_cid}=_resolveClientKey(clientName);
-  logNoticeImageSend(clientName,_noticeImgClientPhone(clientName),'wa-proof','البروفه','image');
+  logNoticeImageSend(clientName,_noticeImgClientPhone(clientName),'wa-proof','البروفه','image',selectedIds);
   const li=DB.get('labinfo')||{};
   const c=cur();
   const cl=(DB.get('clients')||[]).find(x=>x.id===_cid||x.name===clientName)||{};
@@ -25525,7 +25566,7 @@ function shareProofNoticeImage(clientName,selectedIds){
 // زر "📥 HD" لإشعار البروفة — نفس المنطق المطبّق على إشعار الفاتورة وكشف الحساب
 function downloadProofNoticeImageHD(clientName,selectedIds){
   const {id:_cid}=_resolveClientKey(clientName);
-  logNoticeImageSend(clientName,_noticeImgClientPhone(clientName),'wa-proof','البروفه','hd');
+  logNoticeImageSend(clientName,_noticeImgClientPhone(clientName),'wa-proof','البروفه','hd',selectedIds);
   const li=DB.get('labinfo')||{};
   const c=cur();
   const cl=(DB.get('clients')||[]).find(x=>x.id===_cid||x.name===clientName)||{};
@@ -25538,7 +25579,7 @@ function downloadProofNoticeImageHD(clientName,selectedIds){
 // زر "🖼️ صورة" لإشعار الفاتورة — عمودين (البروفات + فاتورة مبيعات) بنفس تصميم كشف الحساب
 function shareInvoiceNoticeImage(clientName,selectedIds){
   const {id:_cid}=_resolveClientKey(clientName);
-  logNoticeImageSend(clientName,_noticeImgClientPhone(clientName),'wa-inv','الأرشيف','image');
+  logNoticeImageSend(clientName,_noticeImgClientPhone(clientName),'wa-inv','الأرشيف','image',selectedIds);
   const li=DB.get('labinfo')||{};
   const c=cur();
   const cl=(DB.get('clients')||[]).find(x=>x.id===_cid||x.name===clientName)||{};
@@ -25556,7 +25597,7 @@ function shareInvoiceNoticeImage(clientName,selectedIds){
 // الوضوح أعلى من النسخة العادية. راجع FIX #DOC-IMAGE-HD-DOWNLOAD فوق في _buildDocImageBlob.
 function downloadInvoiceNoticeImageHD(clientName,selectedIds){
   const {id:_cid}=_resolveClientKey(clientName);
-  logNoticeImageSend(clientName,_noticeImgClientPhone(clientName),'wa-inv','الأرشيف','hd');
+  logNoticeImageSend(clientName,_noticeImgClientPhone(clientName),'wa-inv','الأرشيف','hd',selectedIds);
   const li=DB.get('labinfo')||{};
   const c=cur();
   const cl=(DB.get('clients')||[]).find(x=>x.id===_cid||x.name===clientName)||{};
@@ -28894,7 +28935,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261223-5';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261223-6';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
