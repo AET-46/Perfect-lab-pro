@@ -5560,6 +5560,9 @@ const DB = {
       // الميجريشنز (migrateTreasuryClientId وأخواتها) هتتأجل لو المزامنة فشلت، بدل ما
       // تشتغل على كاش محلي قديم ممكن يكون فيه سجلات محذوفة/متغيرة من جهاز تاني.
       this._syncOK = true;
+      // FIX #NID-AFTER-SYNC: الأرقام المحجوزة قبل تحميل البيانات بتتحسب من غير أرضية،
+      // فبنجدد الحجز بعد أول مزامنة عشان الأرضية تبقى أعلى رقم موجود فعلاً.
+      try{ if(typeof _nidWarmUp==='function') _nidWarmUp(); }catch(e){}
       // FIX #SYNC-SKIP-RECENT: نسجّل وقت آخر مزامنة كاملة ناجحة عشان يُستخدم في
       // فحص التخطي فوق (لو التطبيق اتقفل واتفتح تاني خلال دقيقتين).
       try { localStorage.setItem('plp_lastFullSync', String(Date.now())); } catch(e) {}
@@ -5747,7 +5750,11 @@ const DB = {
             // لقمة الجدول أو يقطع حركة اللمس وسط القراءة/السحب.
             const ct=document.querySelector('.content');
             const savedScroll=ct?ct.scrollTop:0;
+            // FIX #UI-STATE-REALTIME: كان الرسم اللحظي (تعديل من جهاز تاني) بيمسح
+            // تحديد الصفوف ونص البحث. بنحفظ الحالة قبل الرسم ونرجّعها بعده.
+            const _uiSt=(typeof _snapUi==='function')?_snapUi():null;
             renders[pgId]();
+            try{ if(_uiSt&&typeof _restoreUi==='function') _restoreUi(_uiSt); }catch(e){}
             if(ct){
               ct.scrollTop=savedScroll;
               // درجة أمان إضافية: بعض المتصفحات تحتاج فريم إضافي بعد reflow الجدول الجديد
@@ -6929,31 +6936,67 @@ function _nidReserve(t){
     return b;
   }).catch(function(e){ _nidReserving[t] = false; console.warn('nid reserve:', t, e && (e.code||e.message)); return null; });
 }
+// ===== FIX #SEQ-ALLOC: تخصيص تصاعدي حقيقي بدل البلوكات =====
+// كل رقم جديد = max(عدّاد السيرفر, أعلى رقم موجود فعلاً في البيانات) + 1،
+// جوه معاملة (transaction) على عدّاد السيرفر — يعني مستحيل جهازين ياخدوا نفس الرقم،
+// ومستحيل الرقم ينزل تحت رقم مستخدم. مفيش بلوكات ٢٠ رقم ومفيش قفزات.
+function _nidSlotKey(t){ return 'plp_nx_' + t; }
+function _nidSlotRead(t){ try{ const v=+localStorage.getItem(_nidSlotKey(t)); return v>0?v:0; }catch(e){ return 0; } }
+function _nidSlotWrite(t,v){ try{ if(v>0) localStorage.setItem(_nidSlotKey(t),String(v)); else localStorage.removeItem(_nidSlotKey(t)); }catch(e){} }
+function _nidAllocate(t){
+  if(!_fbRTDB) return Promise.resolve(null);
+  let floor=0;
+  try{ floor=_nidFloor(t); }catch(e){ floor=0; }
+  return _fbRTDB.ref('data/shared/ctr/'+t).transaction(function(cur){
+    const base=Math.max(+cur||0, floor);
+    return base+1;
+  }).then(function(res){
+    if(!res || !res.committed || !res.snapshot) return null;
+    const n=+res.snapshot.val()||0;
+    if(!n) return null;
+    if(n>(+(_ctrSrv[t]||0))){ _ctrSrv[t]=n; _ctrSrvSave(); }
+    return n;
+  }).catch(function(e){ console.warn('nid alloc:',t,e&&(e.code||e.message)); return null; });
+}
+let _nidPrefetching={};
+function _nidPrefetch(t){
+  if(!_fbRTDB || _nidPrefetching[t]) return;
+  const _cur=_nidSlotRead(t);
+  if(_cur>0){
+    let _fl=0; try{ _fl=_nidFloor(t); }catch(e){}
+    if(_cur>_fl) return;
+    _nidSlotWrite(t,0);
+  }
+  _nidPrefetching[t]=true;
+  _nidAllocate(t).then(function(n){
+    _nidPrefetching[t]=false;
+    if(n && _nidSlotRead(t)<n) _nidSlotWrite(t,n);
+  });
+}
 function _nidWarmUp(){
-  // بنحجز بس لو مفيش بلوك صالح أو الفاضي قل — عشان كل ريلود مياكلش أرقام من غير داعي
-  // FIX #NO-RESERVE-ON-OPEN: الفتح مابيحجزش أرقام — بيقص/يرمي البلوكات القديمة بس.
-  // الحجز يحصل وقت الحاجة الفعلية (أول رقم جديد)، عشان فتح البرنامج مايرفعش العدّاد
-  // ومايعيدش الأرقام العالية بعد أي إصلاح.
-  ['case','tr','bat','pur','inv','arcInv'].forEach(function(t){
-    _nidNormalize(t,true);
+  ['case','tr','bat','pur','inv','arcInv','wd'].forEach(function(t){
+    _nidWriteBlk(t,null);     // نرمي أي بلوك قديم متخزن على الجهاز (ترحيل مرة واحدة)
+    _nidPrefetch(t);          // رقم واحد جاهز بس — مش بلوك
   });
 }
 function nid(t){
-  let b = _nidNormalize(t);
-  if(b && b.next <= b.end){
-    const n = b.next;
-    b.next++;
-    _nidWriteBlk(t, b);
-    if(b.end - b.next + 1 < _NID_TOPUP) _nidReserve(t);
-    return n;
+  _nidWriteBlk(t, null);            // آلية البلوكات اتلغت نهائياً
+  let pre=_nidSlotRead(t);
+  if(pre>0){
+    let _fl2=0; try{ _fl2=_nidFloor(t); }catch(e){}
+    if(pre<=_fl2){ pre=0; _nidSlotWrite(t,0); }   // أقل من أعلى رقم موجود → يترمي
   }
-  // مفيش بلوك محجوز (أول تشغيل على الجهاز، أو خلص وهو أوفلاين) — نحجز بلوك محلي متسلسل
-  _nidReserve(t);
-  const fb = _nidFloorOf(t) + 1;
-  _nidSetHi(t, fb);
-  _nidWriteBlk(t, null);   // مفيش بلوك محلي — كل نداء يكمّل من أعلى رقم اتصرف
-  console.warn('nid: مفيش بلوك محجوز — ترقيم مؤقت', t, fb);
-  if(!_fbRTDB){ try{ if(typeof toast==='function') toast('⚠️ ترقيم بدون اتصال — راجع الأرقام', 'err'); }catch(e){} }
+  if(pre>0){
+    _nidSlotWrite(t,0);
+    _nidSetHi(t,pre);
+    _nidPrefetch(t);
+    return pre;
+  }
+  _nidPrefetch(t);
+  const fb=_nidFloorOf(t)+1;
+  _nidSetHi(t,fb);
+  console.warn('nid: مفيش رقم محجوز — ترقيم مؤقت', t, fb);
+  try{ if(typeof toast==='function') toast('⚠️ مفيش اتصال — الرقم اتولد من غير السيرفر، راجعه','err'); }catch(e){}
   return fb;
 }
 // FIX #4: use crypto random IDs instead of Date.now() to prevent duplicate IDs
@@ -11107,7 +11150,7 @@ function saveProof(){
       return;
     }
   }
-  const data={...ex,teeth:_teethNorm(_pfTeeth),client,clientId,phone:document.getElementById('pf-phone').value,product,productId:productId||ex.productId||'',color:document.getElementById('pf-color').value,qty,price,total:qty*price,date:document.getElementById('pf-date').value,notes:document.getElementById('pf-notes').value,noteName:noteNameVal,delegate:document.getElementById('pf-delegate').value,delegateId:_dgIdByName(document.getElementById('pf-delegate').value)};
+  const data={...ex,teeth:_teethNorm(_pfTeeth),client,clientId,phone:document.getElementById('pf-phone').value,product,productId:productId||ex.productId||'',color:document.getElementById('pf-color').value,qty,price,grossTotal:qty*price,total:qty*price,date:document.getElementById('pf-date').value,notes:document.getElementById('pf-notes').value,noteName:noteNameVal,delegate:document.getElementById('pf-delegate').value,delegateId:_dgIdByName(document.getElementById('pf-delegate').value)};
   let list=DB.get('proof')||[];
   list=list.map(x=>x.id===_pfId?data:x);
   DB.set('proof',list);
@@ -28839,7 +28882,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261223-1';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261223-2';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
