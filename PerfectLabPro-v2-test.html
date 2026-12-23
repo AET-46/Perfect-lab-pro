@@ -5306,7 +5306,7 @@ function _initFirebase() {
     _fbLastAuthAttempt = Date.now();
     firebase.auth().signInAnonymously().then(function(){
       _fbRTDB = firebase.database();
-      // ===== TEST BUILD ONLY: كل قراءة/كتابة بتتحول لمسار بيانات منفصل data/plp_test =====
+      // ===== TEST BUILD ONLY: كل قراءة/كتابة بتتحول لمسار بيانات منفصل =====
       try{
         const _origRef=_fbRTDB.ref.bind(_fbRTDB);
         _fbRTDB.ref=function(p){ if(typeof p==='string'){ p=p.replace(/^data\/shared/,'data/shared/plp_test'); } return _origRef(p); };
@@ -5592,6 +5592,9 @@ const DB = {
       // الميجريشنز (migrateTreasuryClientId وأخواتها) هتتأجل لو المزامنة فشلت، بدل ما
       // تشتغل على كاش محلي قديم ممكن يكون فيه سجلات محذوفة/متغيرة من جهاز تاني.
       this._syncOK = true;
+      // FIX #NID-AFTER-SYNC: الأرقام المحجوزة قبل تحميل البيانات بتتحسب من غير أرضية،
+      // فبنجدد الحجز بعد أول مزامنة عشان الأرضية تبقى أعلى رقم موجود فعلاً.
+      try{ if(typeof _nidWarmUp==='function') _nidWarmUp(); }catch(e){}
       // FIX #SYNC-SKIP-RECENT: نسجّل وقت آخر مزامنة كاملة ناجحة عشان يُستخدم في
       // فحص التخطي فوق (لو التطبيق اتقفل واتفتح تاني خلال دقيقتين).
       try { localStorage.setItem('plp_lastFullSync', String(Date.now())); } catch(e) {}
@@ -6990,7 +6993,14 @@ function _nidAllocate(t){
 let _nidPrefetching={};
 function _nidPrefetch(t){
   if(!_fbRTDB || _nidPrefetching[t]) return;
-  if(_nidSlotRead(t)>0) return;
+  const _cur=_nidSlotRead(t);
+  if(_cur>0){
+    let _fl=0; try{ _fl=_nidFloor(t); }catch(e){}
+    // FIX #NID-SLOT-STALE: رقم محجوز قبل ما البيانات تتحمّل ممكن يبقى أقل من أعلى رقم موجود
+    // (زي أول فتح: العدّاد ٩٩٩ والبيانات فيها ١٠٠١) — بنرميه ونحجز غيره بدل ما يتكرر رقم.
+    if(_cur>_fl) return;
+    _nidSlotWrite(t,0);
+  }
   _nidPrefetching[t]=true;
   _nidAllocate(t).then(function(n){
     _nidPrefetching[t]=false;
@@ -7005,7 +7015,11 @@ function _nidWarmUp(){
 }
 function nid(t){
   _nidWriteBlk(t, null);            // آلية البلوكات اتلغت نهائياً
-  const pre=_nidSlotRead(t);
+  let pre=_nidSlotRead(t);
+  if(pre>0){
+    let _fl2=0; try{ _fl2=_nidFloor(t); }catch(e){}
+    if(pre<=_fl2){ pre=0; _nidSlotWrite(t,0); }   // أقل من أعلى رقم موجود → يترمي
+  }
   if(pre>0){
     _nidSlotWrite(t,0);             // استهلكنا الرقم المحجوز
     _nidSetHi(t,pre);
@@ -28910,7 +28924,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261223-1';  /* TEST BUILD - data/plp_test */          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261223-1';  /* TEST BUILD */          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
