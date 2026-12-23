@@ -29107,30 +29107,45 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 
 <script>
 /* ===== FIX #LOGIN-STALL-WATCHDOG: منع تعليق زرار الدخول للأبد =====
-   المشكلة: أول قراءة من Firebase بعد فتح الصفحة أحياناً ما بترجعش، فالزرار يفضل
-   «⏳ جاري التحقق...» للأبد من غير أي رسالة. المنطق نفسه ما بيتلمسش — بنضيف بس:
-   (1) تسخين اتصال Firebase أول ما الصفحة تفتح (قبل ما حد يدوس دخول).
-   (2) مؤقت 15 ثانية: لو الزرار لسه بيحقق ومفيش رسالة، نظهر رسالة واضحة ونرجّع
-       الزرار شغّال تاني عشان يدوس تاني — من غير أي إعادة إرسال تلقائي. */
+   المشكلة: أول قراءة من Firebase بعد فتح الصفحة أحياناً بتقعد دقايق أو ما بترجعش،
+   فالزرار يفضل «⏳ جاري التحقق...» للأبد من غير أي رسالة.
+   الحل (من غير أي لمس لمنطق الدخول: نفس doLogin ونفس التحقق ونفس الجلسة):
+   (1) تسخين اتصال Firebase أول ما الصفحة تفتح قبل أي ضغطة.
+   (2) مؤقت 15 ثانية: لو لسه بيحقق ومفيش رسالة → رسالة واضحة + الزرار يرجع شغّال.
+   (3) لو حصل تعليق تاني في نفس التاب → إعادة تحميل تلقائية مرة واحدة بس
+       (اسم المستخدم بيتحفظ ويرجع لوحده، الباسورد لازم يتكتب تاني). */
 (function(){
   'use strict';
   var WATCH_MS=15000;
-  var MSG='الاتصال بالسيرفر بطيء — دوس «دخول» تاني. لو المشكلة فضلت، اقفل الصفحة وافتحها من جديد.';
-  var _t=null;
+  var MSG1='الاتصال بالسيرفر بطيء — حدّث الصفحة وجرّب تدخل تاني.';
+  var MSG2='لسه الاتصال بطيء — بنحدّث الصفحة تلقائيًا.';
+  var K_RELOADED='plp_login_autoreload';
+  var K_USER='plp_login_last_user';
+  var _t=null, _stalls=0;
   function loginBtn(){ return document.querySelector('#login-form button'); }
   function errBox(){ return document.getElementById('login-err'); }
-  function stillChecking(){
-    var b=loginBtn();
-    return !!(b && b.disabled && /جاري التحقق/.test(b.textContent||''));
+  function userBox(){ return document.getElementById('login-user'); }
+  function stillChecking(){ var b=loginBtn(); return !!(b && b.disabled && /جاري التحقق/.test(b.textContent||'')); }
+  function setMsg(m){ var e=errBox(); if(e) e.textContent=m; }
+  function reloadOnce(){
+    try{ if(sessionStorage.getItem(K_RELOADED)==='1') return false; sessionStorage.setItem(K_RELOADED,'1'); }catch(e){}
+    try{ var u=userBox(); if(u&&u.value) sessionStorage.setItem(K_USER,u.value); }catch(e){}
+    setTimeout(function(){ location.reload(); },1200);
+    return true;
   }
   function arm(){
     if(_t) return;
     _t=setTimeout(function(){
       _t=null;
       if(!stillChecking()) return;
-      var e=errBox();
-      if(e && !String(e.textContent||'').trim()) e.textContent=MSG;
+      _stalls++;
       var b=loginBtn();
+      if(_stalls>=2){
+        setMsg(MSG2);
+        if(reloadOnce()) return;      // هيعمل reload مرة واحدة بس في التاب
+      }else{
+        setMsg(MSG1);
+      }
       if(b){ b.disabled=false; if(/جاري التحقق/.test(b.textContent||'')) b.textContent='🔓 دخول'; }
     },WATCH_MS);
   }
@@ -29150,6 +29165,17 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     return false;
   }
   if(!warm()){ var n=0,iv=setInterval(function(){ if(warm()||++n>80) clearInterval(iv); },250); }
+  // رجّع اسم المستخدم اللي كان مكتوب قبل إعادة التحميل
+  try{
+    var saved=sessionStorage.getItem(K_USER);
+    if(saved){
+      var iv2=setInterval(function(){
+        var u=userBox();
+        if(u){ if(!u.value) u.value=saved; clearInterval(iv2); var p=document.getElementById('login-pass'); if(p) try{p.focus();}catch(e){} }
+      },400);
+      setTimeout(function(){clearInterval(iv2);},20000);
+    }
+  }catch(e){}
 })();
 </script>
 </body>
