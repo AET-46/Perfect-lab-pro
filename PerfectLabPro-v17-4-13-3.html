@@ -6448,7 +6448,7 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261225-18';
+window._plpGuardBuild = 'u20261225-19';
 (function(){
   var STALE_MS = 20*60*1000;
   function bnum(b){ var m=/u(\d{8})-(\d+)/.exec(String(b||'')); return m?((+m[1])*1000+(+m[2])):0; }
@@ -7265,6 +7265,10 @@ function logWaNotif(opts){
   if(logs.length>500)logs.length=500;
   _saveNotifLog(logs);
   updateNotifBadges();
+  // FIX #GATE-AFTER-SEND: البوابة كانت بتفضل مفتوحة بالبند بعد الإرسال لحد ما حاجة تانية
+  // تحصل وتعيد الفحص — فالمستخدم كان يبعت نفس الإشعار أكتر من مرة. دلوقتي أي إرسال
+  // بيعيد حساب البوابة فورًا والبند يخرج في نفس اللحظة.
+  try{ if(typeof _gatesCheck==='function') setTimeout(function(){ try{ _gatesCheck(); }catch(e){} }, 400); }catch(e){}
 }
 // #FEAT-NOTIFLOG-IMAGE: تسجيل إرسال الإشعار كصورة (🖼️ صورة / 📥 HD) في سجل إشعارات العملاء
 // بنفس تسجيل إرسال النص — كان الإرسال بالصورة مش بيتسجل خالص، فعدد الإشعارات اليومي يطلع أقل من الواقع.
@@ -29956,7 +29960,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261225-18';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261225-19';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
