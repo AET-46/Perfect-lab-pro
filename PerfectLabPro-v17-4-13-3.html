@@ -6448,7 +6448,7 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261226-1';
+window._plpGuardBuild = 'u20261226-2';
 (function(){
   var STALE_MS = 20*60*1000;
   function bnum(b){ var m=/u(\d{8})-(\d+)/.exec(String(b||'')); return m?((+m[1])*1000+(+m[2])):0; }
@@ -26401,12 +26401,11 @@ function _cardPrepare(opts,cb){
     PLCard.renderNoticeCard({type:payload.type,clientName:payload.clientName,date:payload.date,
       rows:payload.rows,totals:payload.totals,phone:payload.phone,scale:_CARD_SCALE}).then(function(u){
       var blob=_dataURLtoBlob(u);
-      // الـPDF بيتجهّز قبل ما نعرض — عشان زرار الإرسال يبعت المستند HD مضمون
-      _cardMakePdf(blob,function(perr,pdf,pw,ph){
-        _cardCache={key:key,blob:blob,pdf:pdf||null,pw:pw||0,ph:ph||0,
-          fileName:_cardFileName(opts.type),pdfName:_cardFileName(opts.type,'.pdf'),phone:payload.phone||opts.phone||''};
-        cb(null,_cardCache);
-      });
+      // FIX #CARD-IMAGE-ONLY (٢٦ ديسمبر): مفيش PDF خالص — الكارت بيتبعت صورة دايماً،
+      // وكمان التجهيز بقى أسرع (مفيش توليد PDF قبل المعاينة).
+      _cardCache={key:key,blob:blob,pdf:null,pw:0,ph:0,
+        fileName:_cardFileName(opts.type),pdfName:'',phone:payload.phone||opts.phone||''};
+      cb(null,_cardCache);
     }).catch(function(e){cb(e);});
   });
 }
@@ -26453,13 +26452,10 @@ function _cardPreview(blob,fileName,opts){
     +'</div>';
   document.body.appendChild(d);
   // الملف بيتجهّز هنا مرة واحدة (مش جوه الضغطة) — عشان الـhandler يفضل متزامن ١٠٠٪
-  var pdfBlob=opts.pdf||(_cardCache&&_cardCache.pdf)||null;
-  var pdfName=opts.pdfName||_cardFileName(opts.type,'.pdf');
+  // FIX #CARD-IMAGE-ONLY: الملف بيتجهّز هنا قبل أي ضغطة، وصورة بس — الكارت عمره ما يتبعت PDF
+  var imgName=fileName||_cardFileName(opts.type);
   var shareFile=null;
-  try{
-    if(pdfBlob){ shareFile=new File([pdfBlob],pdfName,{type:'application/pdf'}); }
-    else { shareFile=new File([blob],fileName||_cardFileName(opts.type),{type:'image/jpeg'}); }
-  }catch(e){ shareFile=null; }
+  try{ shareFile=new File([blob],imgName,{type:(blob&&blob.type)||'image/jpeg'}); }catch(e){ shareFile=null; }
   var shareOk=false;
   try{ shareOk=!!(shareFile&&navigator.canShare&&navigator.canShare({files:[shareFile]})); }catch(e){ shareOk=false; }
   // مفيش أي كابشن: الصورة لوحدها
@@ -26479,12 +26475,20 @@ function _cardPreview(blob,fileName,opts){
       caseIds:_cardCaseNums
     });
   };
-  // مسار احتياطي: الصورة تتنسخ + يفتح واتساب على رقم العميل — بدون أي تنزيل
+  // FIX #CARD-DESKTOP-DOWNLOAD: لو المتصفح مش بيدعم مشاركة الملفات → تنزيل الصورة نفسها
+  // (مش PDF) + فتح واتساب على رقم العميل، مع رسالة واضحة إن الصورة اتحفظت
+  var downloadCardImage=function(){
+    try{
+      var a=document.createElement('a');
+      a.href=url; a.download=imgName; a.rel='noopener';
+      document.body.appendChild(a); a.click(); a.remove();
+      return true;
+    }catch(e){ return false; }
+  };
   var waFallback=function(reason){
     var phone=opts.phone||'';
-    _cardCopyImage(blob).then(function(ok){
-      toast(ok?'الصورة اتنسخت — الصقها في المحادثة':'افتح واتساب وارفق الصورة','ok');
-    });
+    var saved=downloadCardImage();
+    toast(saved?'📥 الصورة اتحفظت على جهازك — ارفقها في المحادثة':'تعذّر حفظ الصورة — جرّب من متصفح تاني','ok');
     close();
     logCardOnce();
     if(phone){ setTimeout(function(){ wa(phone,'',{client:opts.clientName,type:'wa-card',page:getCurrentPageName()},{noLog:true}); },250); }
@@ -29962,7 +29966,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-1';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-2';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
