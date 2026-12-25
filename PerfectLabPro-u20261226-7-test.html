@@ -12496,7 +12496,7 @@ function _notifFloatRefresh(){
       b.onclick=function(){ try{ _notifGateShow(); }catch(e){} };
       document.body.appendChild(b);
     }
-    var all=(typeof _notifAllCache!=='undefined'&&_notifAllCache)?_notifAllCache:((typeof _notifList!=='undefined'&&_notifList)?_notifList:null);
+    var all=null; try{ all=_notifAll(); }catch(e){ all=(typeof _notifAllCache!=='undefined'?_notifAllCache:null); }
     var n=all&&all.total?all.total:0;
     var gateOpen=!!document.getElementById('plp-notif-gate');
     b.style.display=(n>0&&!gateOpen)?'flex':'none';
