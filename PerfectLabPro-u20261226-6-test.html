@@ -13309,12 +13309,8 @@ function _finNoticeDocHTML(tr,cl,li,c){
     +'<div style="width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-size:17px;color:#fff;flex-shrink:0">🔔</div>'
     +'<span style="color:#fff;font-weight:900;font-size:16px;white-space:nowrap">إشعار حركة مالية</span>'
     +'</div>'
-    // FIX #FIN-CARD-LOGO (٢٦ ديسمبر): اللوجو بقى في بلوك أبيض كبير بنفس شكل كارت الفاتورة المعتمد
-    +'<div style="display:flex;align-items:center;gap:10px">'
-    +'<div style="background:#fff;border-radius:18px;padding:10px 16px;box-shadow:0 8px 22px rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;min-width:150px;min-height:64px">'
-    +(li.logo?'<img src="'+li.logo+'" style="height:44px;max-width:130px;object-fit:contain;display:block">':'<div style="font-size:26px;line-height:1">🦷</div>')
-    +'</div>'
-    +'<span style="color:#fff;font-weight:900;font-size:15px;white-space:nowrap">'+esc(li.name||'Perfect Lab')+'</span>'
+    +'<div style="display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.16);border-radius:12px;padding:6px 14px">'
+    +logo+'<span style="color:#fff;font-weight:900;font-size:15px;white-space:nowrap">'+esc(li.name||'Perfect Lab')+'</span>'
     +'</div>'
     +'</div>'
     // ===== Success badge =====
@@ -13374,16 +13370,51 @@ function _finNoticeDocHTML(tr,cl,li,c){
     +'</div>';
 }
 // زر "🖼️" في صف الخزنة — يحوّل الحركة المالية لصورة بنفس تصميم الإشعار الجديد وينزّلها/يشاركها
+// FIX #FIN-CARD-APPROVED (٢٦ ديسمبر): كارت الحركة المالية بقى بنفس هيئة كارت الفاتورة المعتمد
+// (نفس المكوّنات والقياسات واللوجو) بلون بنفسجي، وفوقه: طريقة الدفع · المستحق قبل · المدفوع · الباقي،
+// وبعده آخر ٥ حركات بالمستلم وطريقة الدفع. نفس الأرقام بالحرف.
+function _finCardSend(tr){
+  if(!tr){ toast('مفيش حركة','err'); return; }
+  const li=DB.get('labinfo')||{}, ts=DB.get('trSetup')||{}, c=ts.cur||'ج.م';
+  const boxLabel={cash:ts.cash||'كاش',net:ts.net||'شبكة',bank:ts.bank||'بنكي'};
+  const clients=DB.get('clients')||[];
+  const cl=clients.find(function(x){return x.id===tr.clientId;})||clients.find(function(x){return x.name===tr.accName;})||{};
+  const isIn=(tr.type==='in');
+  const amt=+tr.amount||0;
+  let after=0; try{ after=_clientAccountSummary(cl.id||tr.accName,'',tr.date||'').totalDebt; }catch(e){}
+  const before=isIn?(after+amt):(after-amt);
+  const recent=(DB.get('treasury')||[]).filter(function(t){ return t&&!t.isTransfer&&_matchClientTreasury(t,cl.id||tr.accName,tr.accName); })
+    .sort(function(a,b){ return (b.date||'').localeCompare(a.date||'')||(+b.num||0)-(+a.num||0); }).slice(0,5);
+  const rows=recent.map(function(t){
+    const box=boxLabel[t.box]||t.box||'كاش';
+    return {caseNo:'T-'+String(t.num||''), patient:(t.receiver||t.accName||'—'),
+      product:(t.type==='in'?'قبض':'صرف')+' · '+box, qty:1, price:+t.amount||0, total:+t.amount||0};
+  });
+  const tiles=[{label:'طريقة الدفع',value:(boxLabel[tr.box]||tr.box||'كاش')},
+               {label:'المستحق قبل',value:fmt(Math.abs(before))+' '+c},
+               {label:'المدفوع',value:fmt(amt)+' '+c},
+               {label:(after<-0.005?'مدفوع زيادة':'الباقي'),value:fmt(Math.abs(after))+' '+c}];
+  const payload={type:'invoice',themeKey:'fin',clientName:tr.accName||cl.name||'',date:tr.date||today(),
+    rows:rows,totals:{before:Math.abs(before),invoice:amt,due:Math.abs(after)},
+    title:'آخر ٥ حركات مالية',headChip:(isIn?'إشعار قبض':'إشعار صرف'),headIcon:'coin',
+    moneyLabels:['المستحق قبل','المدفوع',(after<-0.005?'مدفوع زيادة':'الباقي')],
+    tiles:tiles,rawName:true,scale:_CARD_SCALE};
+  _cardLoading(true);
+  _loadPLCard(function(err){
+    if(err||!window.PLCard){ _cardLoading(false); toast('❌ تعذّر تحميل التصميم — تأكد من الإنترنت','err'); return; }
+    PLCard.renderNoticeCard(payload).then(function(u){
+      _cardLoading(false);
+      try{
+        const blob=_dataURLtoBlob(u);
+        _cardPreview(blob,_cardFileName('fin'),{type:'fin',clientName:tr.accName||'',phone:cl.phone||cl.wa||''});
+      }catch(e){ toast('تعذّر بناء الكارت','err'); console.warn('fin card',e); }
+    }).catch(function(e){ _cardLoading(false); toast('❌ تعذّر تجهيز الكارت','err'); console.warn('fin card',e); });
+  });
+}
 function shareTrReceiptImage(id){
   const tr=(DB.get('treasury')||[]).find(t=>t.id===id);
   if(!tr){toast('حركة غير موجودة','err');return;}
-  const li=DB.get('labinfo')||{};
-  const ts=DB.get('trSetup')||{};
-  const c=ts.cur||'ج.م';
-  const clients=DB.get('clients')||[];
-  const cl=clients.find(x=>x.id===tr.clientId)||clients.find(x=>x.name===tr.accName)||{};
-  const html=_finNoticeDocHTML(tr,cl,li,c);
-  _buildDocImageBlob(html,blob=>_shareOrDownloadDocBlob(blob,'حركة-مالية-'+(tr.accName||''),{type:'fin',clientName:tr.accName||'',phone:cl.phone||cl.wa||''}));
+  _finCardSend(tr);
 }
 
 function printTrReceipt(id){
@@ -17009,14 +17040,7 @@ function copyTrWAMsg(){
 }
 function shareTrWAImage(){
   if(!_trWAData)return;
-  const tr=_trWAData.tr,accName=_trWAData.accName;
-  const li=DB.get('labinfo')||{};
-  const ts=DB.get('trSetup')||{};
-  const c=ts.cur||'ج.م';
-  const clients=DB.get('clients')||[];
-  const cl=clients.find(x=>x.id===tr.clientId)||clients.find(x=>x.name===(tr.accName||accName))||{};
-  const html=_finNoticeDocHTML(tr,cl,li,c);
-  _buildDocImageBlob(html,blob=>_shareOrDownloadDocBlob(blob,'اشعار-حركة-مالية-'+(accName||tr.accName||''),{type:'fin',clientName:accName||tr.accName||'',phone:''}));
+  _finCardSend(_trWAData.tr);
 }
 
 // FIX #FIN-CARD-ONE-DESIGN (٢٦ ديسمبر): كارت الحركة المالية من نافذة الخزنة السريعة بقى نفس التصميم المعتمد

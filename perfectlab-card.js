@@ -318,6 +318,16 @@
     return t;
   })();
 
+  // FIX #FIN-THEME (٢٦ ديسمبر): نفس كارت الفاتورة المعتمد بلون بنفسجي لحركة المال
+  THEMES.fin = (function () {
+    var t = JSON.parse(JSON.stringify(THEMES.light));
+    t.head = [[124, 58, 237], [76, 29, 149]];
+    t.accent = [124, 58, 237];
+    t.money_bg = [[91, 33, 182], [52, 20, 110]];
+    t.money_glow = [196, 168, 255];
+    return t;
+  })();
+
   /* ===================== خلفية ===================== */
   function baseCanvas(ctx, T, H) {
     var g = ctx.createLinearGradient(0, 0, 0, H);
@@ -663,7 +673,7 @@
 
   /* ===================== ٢) إشعار فاتورة ===================== */
   function invoiceCard(client, data, S) {
-    var T = THEMES.light2;
+    var T = (data.themeKey && THEMES[data.themeKey]) ? THEMES[data.themeKey] : THEMES.light2;
     var X0 = 28, XW = W - 2 * X0;
     var HEAD = 232, CH = 50, GAP = 26, RH_S = 108, MB_H = 138, FOOT = 132;
     var sales = data.cases || [];
@@ -690,7 +700,7 @@
           ctx.strokeStyle = rgb(T.sep); ctx.lineWidth = 1;
           ctx.beginPath(); ctx.moveTo(cxr, tb[1] + 24); ctx.lineTo(cxr, tb[3] - 24); ctx.stroke();
         }
-        var vs = 40, ls = 20;
+        var vs = nseg >= 4 ? 32 : 40, ls = nseg >= 4 ? 18 : 20;
         var vw = mxw(ctx, String(tl.value), vs, true);
         mxt(ctx, cxm - vw / 2, tb[1] + 66, String(tl.value), vs, rgb(T.ink), true);
         var lw = mxw(ctx, String(tl.label), ls, false);
@@ -989,6 +999,7 @@
       var _ml = o.moneyLabels || [];
       data = {
         date: date,
+        themeKey: o.themeKey || undefined,
         headChip: o.headChip || undefined,
         headIcon: o.headIcon || undefined,
         tiles: o.tiles || [],
