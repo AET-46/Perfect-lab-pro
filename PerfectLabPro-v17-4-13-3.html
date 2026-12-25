@@ -25820,7 +25820,7 @@ function _buildClientCardImage(cb,pixelRatio){
     setTimeout(function(){
       // FIX #CARD-4K: كارت العميل التفصيلي بعرض 3840 بكسل + JPEG جودة عالية (التصميم زي ما هو)
       const _w=Math.max(1, holder.offsetWidth||holder.getBoundingClientRect().width||1);
-      const _pr4k=Math.max(1, 3840/_w);
+      const _pr4k=_cardPixelRatio(_w,(holder.offsetHeight||1),_CARD_TARGET_W);
       window.htmlToImage.toBlob(holder,{pixelRatio:_pr4k,backgroundColor:'#ffffff',type:'image/jpeg',quality:0.95}).then(function(blob){
         holder.remove();overlay.remove();
         const fileName='كارت-'+clientName.replace(/[^ء-ي0-9a-zA-Z]/g,'_')+'-'+today()+'.jpg';
@@ -25831,7 +25831,7 @@ function _buildClientCardImage(cb,pixelRatio){
             try{
               const _cv=document.createElement('canvas');_cv.width=_img.naturalWidth;_cv.height=_img.naturalHeight;
               const _cx=_cv.getContext('2d');_cx.fillStyle='#ffffff';_cx.fillRect(0,0,_cv.width,_cv.height);_cx.drawImage(_img,0,0);
-              _cv.toBlob(function(jb){ URL.revokeObjectURL(_iu); cb(jb||blob,fileName,clientName); },'image/jpeg',0.92);
+              _cv.toBlob(function(jb){ URL.revokeObjectURL(_iu); _freeCanvas(_cv); cb(jb||blob,fileName,clientName); },'image/jpeg',0.92);
             }catch(e){ URL.revokeObjectURL(_iu); cb(blob,fileName,clientName); }
           };
           _img.onerror=function(){ URL.revokeObjectURL(_iu); cb(blob,fileName,clientName); };
@@ -26322,7 +26322,7 @@ function _buildDocImageBlob(html,cb,pixelRatio){
       setTimeout(function(){
         // FIX #CARD-4K: العرض النهائي 3840 بكسل دايماً (بغض النظر عن عرض المستند) + JPEG بجودة عالية
         var _w=Math.max(1, holder.offsetWidth||holder.getBoundingClientRect().width||1);
-        var _pr4k=Math.max(1, 3840/_w);
+        var _pr4k=_cardPixelRatio(_w,(holder.offsetHeight||1),_CARD_TARGET_W);
         window.htmlToImage.toBlob(holder,{pixelRatio:_pr4k,backgroundColor:'#f0f2f7',type:'image/jpeg',quality:0.95}).then(function(blob){
           holder.remove();overlay.remove();
           if(!blob){toast('❌ تعذّر إنشاء الصورة','err');return;}
@@ -26334,7 +26334,7 @@ function _buildDocImageBlob(html,cb,pixelRatio){
               try{
                 var _cv=document.createElement('canvas');_cv.width=_img.naturalWidth;_cv.height=_img.naturalHeight;
                 var _cx=_cv.getContext('2d');_cx.fillStyle='#f0f2f7';_cx.fillRect(0,0,_cv.width,_cv.height);_cx.drawImage(_img,0,0);
-                _cv.toBlob(function(jb){ URL.revokeObjectURL(_iu); cb(jb||blob); },'image/jpeg',0.92);
+                _cv.toBlob(function(jb){ URL.revokeObjectURL(_iu); _freeCanvas(_cv); cb(jb||blob); },'image/jpeg',0.92);
               }catch(e){ URL.revokeObjectURL(_iu); cb(blob); }
             };
             _img.onerror=function(){ URL.revokeObjectURL(_iu); cb(blob); };
@@ -26365,7 +26365,19 @@ function _shareOrDownloadDocBlob(blob,fileNameBase,opts){
 // قراءة فقط: مفيش أي كتابة في الداتابيز ولا تعديل على أي سجل، ومفيش أي تنزيل.
 // ═══════════════════════════════════════════════════════════════════
 var _CARD_CAP={invoice:'إشعار فاتورة',proof:'إشعار بروفا',fin:'إشعار حركة مالية'};
-var _CARD_SCALE=(3840/1108);   // FIX #CARD-4K: عرض ثابت 3840 بكسل (4K) في كل الكروت
+// FIX #MOBILE-CARD-MEM: على الموبايل أقصى عرض 2160 (4K كانت بتاكل ذاكرة وتعمل crash/ريستارت للموبايل)،
+// والكمبيوتر يفضل 3840 (4K) زي ما أحمد طلب. + سقف لعدد بكسل الصورة الواحدة.
+var _PLP_IS_MOBILE=(function(){ try{ var t=('ontouchstart' in window)||(navigator.maxTouchPoints>0); return !!t && Math.min(window.innerWidth||9999, window.innerHeight||9999)<=820; }catch(e){ return false; } })();
+var _CARD_TARGET_W=_PLP_IS_MOBILE?2160:3840;
+var _CARD_MAX_PX=_PLP_IS_MOBILE?11000000:40000000;
+function _cardPixelRatio(baseW,baseH,desiredW){
+  var w=Math.max(1,baseW||1), h=Math.max(1,baseH||1);
+  var pr=Math.max(1,(desiredW||_CARD_TARGET_W)/w);
+  if(w*pr*h*pr>_CARD_MAX_PX){ pr=Math.sqrt(_CARD_MAX_PX/(w*h)); }
+  return Math.max(1,pr);
+}
+function _freeCanvas(cv){ try{ if(!cv) return; var cx=(cv.getContext&&cv.getContext('2d'))||null; if(cx){ cx.clearRect(0,0,cv.width||0,cv.height||0); } cv.width=0; cv.height=0; }catch(e){} }
+var _CARD_SCALE=_CARD_TARGET_W/1108;   // FIX #CARD-4K + #MOBILE-CARD-MEM
 function _cardFileName(typeKey,ext){
   var d=new Date(),p=function(n){return String(n).padStart(2,'0');};
   var t={invoice:'invoice',proof:'proof',fin:'fin'}[typeKey]||'card';
@@ -30089,21 +30101,31 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-7';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-9';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
   var RETRY_WHILE_BUSY_MS = 45000;      // إعادة محاولة لو المستخدم في وسط شغل
   var IDLE_BEFORE_AUTO_MS = 15000;      // لازم يكون سايب البرنامج 15 ثانية قبل التحديث التلقائي
   var COUNTDOWN_SEC = 6;                // عد تنازلي قبل إعادة التحميل
-  var KEY_DONE = 'plp_upd_done_';       // منع تكرار إعادة التحميل لنفس الإصدار في نفس التاب
+  var KEY_DONE = 'plp_upd_done_';       // (قديم) منع تكرار إعادة التحميل لنفس الإصدار
+  var KEY_SEEN = 'plp_upd_seen_';       // ظهر شريط النسخة دي مرة واحدة (localStorage — لكل الأجهزة/التابات)
+  var KEY_DISMISS = 'plp_upd_dismiss_'; // ضغط «مش دلوقتي»
+  var KEY_TRIED = 'plp_upd_tried_';     // اتعمل reload للنسخة دي في التاب ده
 
   var _checking = false, _timer = null, _retryTimer = null, _banner = null, _cdTimer = null,
       _dismissed = null, _lastCheck = 0, _lastAct = Date.now();
 
   function log(){ try{ console.log.apply(console, ['[AUTO-UPDATE]'].concat([].slice.call(arguments))); }catch(e){} }
-  function storedDone(v){ try{ return sessionStorage.getItem(KEY_DONE + v) === '1'; }catch(e){ return false; } }
-  function markDone(v){ try{ sessionStorage.setItem(KEY_DONE + v, '1'); }catch(e){} }
+  function lsGet(k){ try{ return localStorage.getItem(k) === '1'; }catch(e){ return false; } }
+  function lsSet(k){ try{ localStorage.setItem(k, '1'); }catch(e){} }
+  function ssGet(k){ try{ return sessionStorage.getItem(k) === '1'; }catch(e){ return false; } }
+  function ssSet(k){ try{ sessionStorage.setItem(k, '1'); }catch(e){} }
+  function seenVer(v){ return lsGet(KEY_SEEN + v); }
+  function dismissedVer(v){ return lsGet(KEY_DISMISS + v); }
+  function triedVer(v){ return ssGet(KEY_TRIED + v); }
+  function storedDone(v){ return triedVer(v); }
+  function markDone(v){ ssSet(KEY_TRIED + v); }
 
   // هل المستخدم في وسط شغل؟ (نافذة مفتوحة / بيكتب) — مانعملش تحديث ساعتها
   function isBusy(){
@@ -30152,10 +30174,11 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
       var bLater = document.createElement('button');
       bLater.textContent = 'مش دلوقتي';
       bLater.setAttribute('style','background:transparent;color:#9aa0b4;border:1px solid #353a48;border-radius:7px;padding:6px 10px;font-family:Cairo,sans-serif;font-size:12px;cursor:pointer');
-      bLater.onclick = function(){ _dismissed = remote; markDone(remote); removeBanner(); };
+      bLater.onclick = function(){ _dismissed = remote; lsSet(KEY_DISMISS + remote); markDone(remote); removeBanner(); };
       d.appendChild(sp); d.appendChild(bNow); d.appendChild(bLater);
       document.body.appendChild(d);
       _banner = d;
+      lsSet(KEY_SEEN + remote);   // FIX #UPD-ONCE: الشريط يظهر مرة واحدة بس لكل نسخة
       if (auto){
         var left = COUNTDOWN_SEC;
         _cdTimer = setInterval(function(){
@@ -30209,7 +30232,12 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
       if (remote === PLP_BUILD){ removeBanner(); return remote; }
       log('فيه إصدار جديد:', remote, '— الحالي:', PLP_BUILD);
       if (_dismissed === remote) return remote;
-      if (storedDone(remote)){ showBanner(remote, false); return remote; }   // اتجرّب قبل كده في التاب ده — مانلفّش في حلقة
+      // FIX #UPD-ONCE: لو النسخة دي اتشافت أو اتقالت «مش دلوقتي» أو اتجرب لها reload في التاب ده
+      // → مفيش شريط تاني خالص. بنحدّث في الخلفية بصمت لما يكون الجهاز سايب ولو مفيش فورم مفتوح.
+      if (dismissedVer(remote) || seenVer(remote) || triedVer(remote)){
+        if (!triedVer(remote) && !isBusy() && isIdle()) doReload(remote); else scheduleRetry();
+        return remote;
+      }
       if (isBusy() || !isIdle()){ showBanner(remote, false); scheduleRetry(); return remote; }
       showBanner(remote, true);
       return remote;
@@ -30239,6 +30267,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
   window.plpBuild = PLP_BUILD;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
+  try{ window._plpUpdateCheck = check; }catch(e){}
 })();
 </script>
 
