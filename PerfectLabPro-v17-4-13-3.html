@@ -6448,7 +6448,7 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261225-19';
+window._plpGuardBuild = 'u20261226-1';
 (function(){
   var STALE_MS = 20*60*1000;
   function bnum(b){ var m=/u(\d{8})-(\d+)/.exec(String(b||'')); return m?((+m[1])*1000+(+m[2])):0; }
@@ -17025,6 +17025,18 @@ function shareTrWAImage(){
   _buildDocImageBlob(html,blob=>_shareOrDownloadDocBlob(blob,'اشعار-حركة-مالية-'+(accName||tr.accName||''),{type:'fin',clientName:accName||tr.accName||'',phone:''}));
 }
 
+// FIX #FIN-CARD-ONE-DESIGN (٢٦ ديسمبر): كارت الحركة المالية من نافذة الخزنة السريعة بقى نفس التصميم المعتمد
+// _finNoticeDocHTML بالحرف — زي بوابة الإشعارات وصفحة الخزنة. تصميم PLCard "account" اتوقف خالص.
+function shareFinCardQuick(fallbackName){
+  var tr=(_trWAData&&_trWAData.tr)||null;
+  if(tr&&tr.id){ shareTrReceiptImage(tr.id); return; }
+  if(tr&&_trWAData&&_trWAData.accName){ shareTrWAImage(); return; }
+  var nm=fallbackName||(_trWAData&&_trWAData.accName)||'';
+  var trs=(DB.get('treasury')||[]).filter(function(t){return t&&!t.isReversal&&(t.accName===nm||_matchClientTreasury(t,null,nm));})
+    .sort(function(a,b){return (+b.createdAt||0)-(+a.createdAt||0);});
+  if(trs.length&&trs[0].id){ shareTrReceiptImage(trs[0].id); return; }
+  toast('مفيش حركة مالية للكارت','err');
+}
 function openFinQuickNotif(clientName,amount){
   // FIX #DOUBLE-UPDATE: لا تعدل الأرشيف هنا — saveTr تعدله بالفعل عند accType='client'
   // هذه الدالة للعرض فقط
@@ -17053,7 +17065,7 @@ function openFinQuickNotif(clientName,amount){
   const cardBtn=document.getElementById('fin-quick-card-btn');
   if(waBtn)waBtn.onclick=()=>wa(phone,msg,{client:clientName,type:'wa-fin',page:'الخزنة'});
   if(cpBtn)cpBtn.onclick=()=>copyTxt(msg);
-  if(cardBtn)cardBtn.onclick=()=>sendNoticeCardWA({type:'fin',clientName:clientName,tr:(_trWAData&&_trWAData.tr)||null,phone:phone,msg:msg});
+  if(cardBtn)cardBtn.onclick=()=>shareFinCardQuick(clientName);
 
   openOv('ov-fin-quick');
 }
@@ -26309,18 +26321,8 @@ function _cardPayloadFor(opts){
         total:+x.total||0
       };}),totals:{before:before,invoice:inv,due:due}};
   }
-  // financial
-  var trs=(DB.get('treasury')||[]).filter(function(t){return _matchClientTreasury(t,cid,opts.clientName)&&!t.isReversal;})
-    .sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0);});
-  var last=trs.slice(0,5);
-  var paid=(opts.amount!=null)?+opts.amount:((opts.tr&&+opts.tr.amount)||(last[0]?+last[0].amount:0)||0);
-  var after=0;try{after=_clientAccountSummary(opts.clientName).totalDebt;}catch(e){}
-  var boxLabel={cash:'كاش',net:'محفظة',bank:'بنكي'};
-  return {type:'financial',clientName:opts.clientName,phone:phone,date:date,
-    rows:last.map(function(t,i){return {
-      amount:+t.amount||0,date:t.date||'',receiver:t.receiver||'—',
-      method:boxLabel[t.box]||'كاش',num:t.num||(i+1)
-    };}),totals:{before:after+paid,paid:paid,after:after}};
+  // التصميم القديم PLCard "financial/account" اتشال (٢٦ ديسمبر) — كارت الحركة المالية = _finNoticeDocHTML فقط
+  return null;
 }
 function _dataURLtoBlob(u){
   var p=String(u).split(','),m=p[0].match(/:(.*?);/),b=atob(p[1]),n=b.length,a=new Uint8Array(n);
@@ -29960,7 +29962,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261225-19';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-1';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
