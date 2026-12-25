@@ -6448,7 +6448,7 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261225-12';
+window._plpGuardBuild = 'u20261225-13';
 (function(){
   var STALE_MS = 20*60*1000;
   function bnum(b){ var m=/u(\d{8})-(\d+)/.exec(String(b||'')); return m?((+m[1])*1000+(+m[2])):0; }
@@ -6653,7 +6653,8 @@ function _listRowWrite(key, list, delIds){
   return ref.once('value').then(snap=>{
     const cur=snap.val()||{};
     const _srvN=Object.keys(cur).filter(x=>cur[x]).length;
-    if(window._writeGuardCount && !window._writeGuardCount(key,_srvN,(list||[]).length)) return;
+    // العدد المتوقع = الصفوف الجديدة + الصفوف اللي بتتحذف في نفس الكتابة
+    if(window._writeGuardCount && !window._writeGuardCount(key,_srvN,(list||[]).length+(delIds||[]).length)) return;
     // شكل التخزين الحالي محفوظ: لو السيرفر مخزّن القايمة كمصفوفة نكتبها مصفوفة،
     // ولو مخزّنة صفوف بمفتاح id نكمل بنفس الأسلوب — مفيش تحويل شكل في نص الشغل.
     if(Array.isArray(cur)) return ref.set(_sanitizeForFB(list||[]));
@@ -6670,7 +6671,7 @@ function _dafterRowWrite(list, delIds){
   return ref.once('value').then(snap=>{
     const cur=snap.val()||{};
     const _srvN=Object.keys(cur).filter(x=>cur[x]).length;
-    if(window._writeGuardCount && !window._writeGuardCount('dafter',_srvN,(list||[]).length)) return;
+    if(window._writeGuardCount && !window._writeGuardCount('dafter',_srvN,(list||[]).length+(delIds||[]).length)) return;
     if(Array.isArray(cur)) return ref.set(_sanitizeForFB(list||[]));
     Object.keys(cur).forEach(k=>{ if(/^\d+$/.test(k)) upd[k]=null; });
     return ref.update(upd);
@@ -29927,7 +29928,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261225-12';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261225-13';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
