@@ -12445,7 +12445,8 @@ function _notifMarkManual(bi){
 //  توسعة بوابة الإشعارات (٢٥ ديسمبر ٢٠٢٦): عميل · فني · مقبوضات · مشتريات
 //  التتبع في عقدة مستقلة data/shared/notif_ack (مفيش سقف ٥٠٠ زي notif_log)
 // ════════════════════════════════════════════════════════════════
-const TECH_CARD_SKIP = ['احمد علاء'];   // + أي اسم متسجل كمورد (المورد بياخد كارت المورد مش كارت فني)
+const TECH_CARD_SKIP = ['احمد علاء'];
+const TECH_COLORS = {'احمد محمد':'#3b82f6','مؤمن':'#a855f7','محمد علاء':'#c9a84c'};   // + أي اسم متسجل كمورد (المورد بياخد كارت المورد مش كارت فني)
 function _normPersonName(s){ return String(s||'').replace(/^[أا]\s*\/\s*/,'').replace(/\s+/g,' ').trim(); }
 // أسماء موردين بتتكتب في خانة الفني بصيغة مختلفة — مش بتاخد كارت فني
 const SUPPLIER_TECH_ALIASES = ['سعيد','موريس','ناجح','لاشين','البوهي','عاطف','ابانوب'];
@@ -29708,7 +29709,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261225-6';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261225-7';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
