@@ -12786,6 +12786,7 @@ function _techCardSend(name,day,mode){
   const labels=['شغل الشهر','اتصرف',(rest<-0.005?'مدفوع زيادة':'الباقي له')];
   // FIX #TECH-CARD-DETAILS: من غير بادئة «د» + شرائح ملخص (حالات/وحدات اليوم/وحدات الشهر) + سطر السلف والدفعات
   const nm=String(name||'').replace(/^\s*(د\/|د\.|دكتور|د)\s+/,'').trim()||String(name||'');
+  const monthUnits=(typeof _techMonthUnits==='function')?(_techMonthUnits(name,ym)||0):0;
   const tiles=[{label:'عدد الحالات',value:(dd.cases||[]).length},{label:'وحدات اليوم',value:(+dd.units||0)},{label:'وحدات الشهر',value:(+monthUnits||0)}];
   const note='سلف: '+fmt(paid.adv||0)+' ج · دفعات: '+fmt(paid.pay||0)+' ج';
   const payload={type:'invoice',clientName:nm,date:day,rows:rows,
