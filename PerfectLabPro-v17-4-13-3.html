@@ -6448,7 +6448,7 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261226-4';
+window._plpGuardBuild = 'u20261226-5';
 (function(){
   var STALE_MS = 20*60*1000;
   function bnum(b){ var m=/u(\d{8})-(\d+)/.exec(String(b||'')); return m?((+m[1])*1000+(+m[2])):0; }
@@ -12761,59 +12761,50 @@ function _techMonthUnits(name,ym){
   });
   return s;
 }
-function _techCardHTML(name,day,mode){
+// FIX #TECH-CARD-APPROVED (٢٦ ديسمبر): كارت الفني بقى بنفس تصميم الكارت المعتمد
+// (نفس الهيدر واللوجو وشبكة الصفوف وبلوك الفلوس) وبمحتوى الفني — نفس الأرقام بالحرف:
+// شغل اليوم (صفوف الحالات) · شغل الشهر · اتصرف · الباقي له / مدفوع زيادة.
+function _techCardSend(name,day,mode){
   mode=(mode==='salary')?'salary':'pct';
+  const tech=(DB.get('technicians')||[]).find(function(t){ return t&&t.name===name; })||{};
   const dd=_techDayData(name,day)||{cases:[],units:0,total:0};
   const ym=String(day).slice(0,7);
-  const paid=_techPaidMonth(name,ym);
+  const paid=_techPaidMonth(name,ym)||{total:0,adv:0,pay:0};
   const emp=_techEmp(name)||{};
   const salary=+emp.salary||0;
-  const monthUnits=_techMonthUnits(name,ym);
-  const col=TECH_COLORS[name]||'#c9a84c';
-  const li=DB.get('labinfo')||{}; const logo=li.logo||'';
-  const rows=dd.cases.map(function(c){
-    const stages=c.stages.map(function(st){ return '<span style="display:inline-block;background:rgba(201,168,76,.14);border:1px solid #c9a84c;color:#e7c66a;border-radius:7px;padding:3px 9px;margin:2px 3px 2px 0;font-size:13px;font-weight:700">'+esc(st[0])+' × '+st[1]+'</span>'; }).join('');
-    const money = (mode==='pct') ? ('<div style="font-size:17px;font-weight:900;color:#e7c66a">'+c.amount+' ج</div>') : ('<div style="font-size:17px;font-weight:900;color:#cbd5e1">'+c.units+' وحدة</div>');
-    return '<tr>'
-      +'<td style="padding:9px 10px;border-bottom:1px solid #2a2f3a;vertical-align:top"><div style="font-size:16px;font-weight:900;color:#fff">'+esc(c.num)+'</div><div style="font-size:12.5px;color:#c7cdd6;margin-top:2px">'+esc(c.patient||'•••')+'</div><div style="font-size:11.5px;color:#8b93a1">'+esc(c.doctor)+'</div></td>'
-      +'<td style="padding:9px 10px;border-bottom:1px solid #2a2f3a;vertical-align:top"><span style="display:inline-block;background:rgba(34,197,94,.12);border:1px solid #22c55e;color:#86efac;border-radius:7px;padding:3px 9px;font-size:12.5px;font-weight:700">'+esc(c.product)+'</span><div style="margin-top:6px">'+stages+'</div></td>'
-      +'<td style="padding:9px 10px;border-bottom:1px solid #2a2f3a;vertical-align:top;text-align:left;white-space:nowrap">'+money+'</td>'
-      +'</tr>';
-  }).join('');
-  const head='<div style="width:1080px;background:#12151b;color:#e5e7eb;padding:0 0 18px;font-family:Cairo,sans-serif" dir="rtl">'
-    +'<div style="background:linear-gradient(90deg,'+col+' 0%,#8a6f2a 100%);padding:16px 22px;display:flex;align-items:center;justify-content:space-between">'
-    +'<div style="display:flex;align-items:center;gap:14px"><div style="width:74px;height:74px;border-radius:50%;background:#fff;overflow:hidden;border:3px solid #fff">'+(logo?'<img src="'+logo+'" style="width:100%;height:100%;object-fit:cover">':'')+'</div>'
-    +'<div><div style="font-size:24px;font-weight:900;color:#12151b;letter-spacing:1px">PERFECT LAB</div><div style="font-size:12px;color:#3b2f0e;font-weight:700">'+(mode==='pct'?'كارت حساب فني':'كارت راتب فني')+'</div></div></div>'
-    +'<div style="text-align:left"><div style="font-size:26px;font-weight:900;color:#12151b">'+esc(name)+'</div><div style="font-size:13px;color:#3b2f0e;font-weight:700">'+esc(day)+'</div></div></div>';
-  const tiles='<div style="display:flex;gap:10px;padding:14px 18px 4px">'
-    +'<div style="flex:1;background:#1b1f27;border:1px solid #2a2f3a;border-radius:12px;padding:11px;text-align:center"><div style="font-size:12px;color:#8b93a1">عدد الحالات</div><div style="font-size:22px;font-weight:900;color:#fff">'+dd.cases.length+'</div></div>'
-    +'<div style="flex:1;background:#1b1f27;border:1px solid #2a2f3a;border-radius:12px;padding:11px;text-align:center"><div style="font-size:12px;color:#8b93a1">وحدات اليوم</div><div style="font-size:22px;font-weight:900;color:#fff">'+dd.units+'</div></div>'
-    +(mode==='pct'
-      ? '<div style="flex:1;background:#1b1f27;border:1px solid #c9a84c;border-radius:12px;padding:11px;text-align:center"><div style="font-size:12px;color:#8b93a1">مستحق اليوم</div><div style="font-size:22px;font-weight:900;color:#e7c66a">'+dd.total+' ج</div></div>'
-      : '<div style="flex:1;background:#1b1f27;border:1px solid #c9a84c;border-radius:12px;padding:11px;text-align:center"><div style="font-size:12px;color:#8b93a1">وحدات الشهر</div><div style="font-size:22px;font-weight:900;color:#e7c66a">'+monthUnits+'</div></div>')
-    +'</div>';
-  const table='<table style="width:calc(100% - 36px);margin:12px 18px 0;border-collapse:collapse;background:#151922;border:1px solid #2a2f3a">'
-    +'<thead><tr style="background:#1b1f27"><th style="padding:9px 10px;font-size:12px;color:#8b93a1;text-align:right">الحالة / المريض</th><th style="padding:9px 10px;font-size:12px;color:#8b93a1;text-align:right">النوع والمراحل</th><th style="padding:9px 10px;font-size:12px;color:#8b93a1;text-align:left">'+(mode==='pct'?'المستحق':'الوحدات')+'</th></tr></thead>'
-    +'<tbody>'+rows+'</tbody></table>';
-  const foot = (mode==='pct')
-    ? '<div style="margin:14px 18px 0;background:#1b1f27;border:1px solid #c9a84c;border-radius:12px;padding:12px 14px;display:flex;gap:18px;justify-content:space-between;font-size:14px">'
-      +'<div>شغل اليوم: <b style="color:#e7c66a">'+dd.total+' ج</b></div><div>وحدات الشهر: <b style="color:#e7c66a">'+monthUnits+'</b></div><div>اتصرف: <b style="color:#cbd5e1">'+paid.total+' ج</b></div></div>'
-    : '<div style="margin:14px 18px 0;background:#1b1f27;border:1px solid #c9a84c;border-radius:12px;padding:12px 14px;display:flex;gap:16px;justify-content:space-between;font-size:14px">'
-      +'<div>الراتب الشهري: <b style="color:#e7c66a">'+(salary?fmt(salary)+' ج':'مش متسجل')+'</b></div>'
-      +'<div>اتصرف (سلف + دفعات): <b style="color:#f87171">'+fmt(paid.total)+' ج</b></div>'
-      +'<div>الباقي: <b style="color:#4ade80">'+(salary?fmt(salary-paid.total)+' ج':'—')+'</b></div></div>'
-      +'<div style="margin:8px 18px 0;font-size:11.5px;color:#64748b">سلف: '+fmt(paid.adv)+' ج · دفعات: '+fmt(paid.pay)+' ج · وحدات الشهر: '+monthUnits+'</div>';
-  return head+tiles+table+foot+'</div>';
-}
-function _techCardSend(name,day,mode){
-  const tech=(DB.get('technicians')||[]).find(function(t){ return t&&t.name===name; })||{};
-  const html=_techCardHTML(name,day,mode);
-  try{
-    _buildDocImageBlob(html,function(blob){
-      _cardPreview(blob,_cardFileName('tech'),{type:'tech',clientName:name,phone:_firstValidPhone(tech.wa,tech.phone)||'',noAckIds:true});
-      _ackWrite('tech',name+'|'+day,{day:day,tech:name,mode:(mode==='salary'?'salary':'pct')});
-    },2);
-  }catch(e){ toast('تعذّر بناء كارت الفني','err'); console.warn('tech card',e); }
+  let bal={earned:0,paid:0,remaining:0};
+  try{ bal=_techBalance(name, ym+'-01', day)||bal; }catch(e){}
+  const rows=(dd.cases||[]).map(function(c){
+    const stages=(c.stages&&c.stages.length)?(' — '+c.stages.map(function(st){ return st[0]+' × '+st[1]; }).join(' · ')):'';
+    return {caseNo:String(c.num||'—'), patient:(c.patient||'—')+(c.doctor?' · '+c.doctor:''),
+      product:(c.product||'')+stages, qty:(+c.units||0),
+      price:(c.units?Math.round(((+c.amount||0)/(+c.units))*100)/100:0), total:(+c.amount||0)};
+  });
+  const earned=(mode==='pct')?(+bal.earned||0):salary;
+  const spent=(+paid.total||0);
+  const rest=earned-spent;
+  const labels=['شغل الشهر','اتصرف',(rest<-0.005?'مدفوع زيادة':'الباقي له')];
+  // FIX #TECH-CARD-DETAILS: من غير بادئة «د» + شرائح ملخص (حالات/وحدات اليوم/وحدات الشهر) + سطر السلف والدفعات
+  const nm=String(name||'').replace(/^\s*(د\/|د\.|دكتور|د)\s+/,'').trim()||String(name||'');
+  const monthUnits=(typeof _techMonthUnits==='function')?(_techMonthUnits(name,ym)||0):0;
+  const tiles=[{label:'عدد الحالات',value:(dd.cases||[]).length},{label:'وحدات اليوم',value:(+dd.units||0)},{label:'وحدات الشهر',value:(+monthUnits||0)}];
+  const note='سلف: '+fmt(paid.adv||0)+' ج · دفعات: '+fmt(paid.pay||0)+' ج';
+  const payload={type:'invoice',clientName:nm,date:day,rows:rows,
+    totals:{before:earned,invoice:spent,due:Math.abs(rest)},
+    title:(mode==='pct'?'كارت حساب فني — ':'كارت راتب فني — ')+day,
+    headChip:'إشعار فني',headIcon:'doc',moneyLabels:labels,tiles:tiles,note:note,rawName:true,scale:_CARD_SCALE};
+  _cardLoading(true);
+  _loadPLCard(function(err){
+    if(err||!window.PLCard){ _cardLoading(false); toast('❌ تعذّر تحميل التصميم — تأكد من الإنترنت','err'); return; }
+    PLCard.renderNoticeCard(payload).then(function(u){
+      _cardLoading(false);
+      try{
+        var blob=_dataURLtoBlob(u);
+        _cardPreview(blob,_cardFileName('tech'),{type:'tech',clientName:nm,phone:_firstValidPhone(tech.wa,tech.phone)||'',noAckIds:true});
+        _ackWrite('tech',name+'|'+day,{day:day,tech:name,mode:(mode==='salary'?'salary':'pct')});
+      }catch(e){ toast('تعذّر بناء كارت الفني','err'); console.warn('tech card',e); }
+    }).catch(function(e){ _cardLoading(false); toast('❌ تعذّر تجهيز الكارت','err'); console.warn('tech card',e); });
+  });
 }
 function _notifTechBundles(){
   const arc=DB.get('archive'); if(!Array.isArray(arc)) return null;
@@ -29956,7 +29947,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-4';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-5';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
