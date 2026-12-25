@@ -4521,7 +4521,7 @@ body.theme-glass .ph h2{color:var(--blue2)}
   <div class="modal modal-md">
     <div class="mh" style="background:linear-gradient(135deg,#2d1a0a,#1a0f05)"><h3 style="color:#ffb74d">إشعار بروفه</h3><div class="mc-btn" onclick="closeOv('ov-proof-notif')">✕</div></div>
     <div class="mb" id="proof-notif-body"></div>
-    <div class="mf" id="proof-static-footer"><button class="btn btn-green" id="proof-wa-btn">💬 واتساب</button><button class="btn btn-ghost" id="proof-copy-btn">📋 نسخ</button><button class="btn btn-ghost" id="proof-image-btn">🖼️ صورة</button><button class="btn btn-ghost" id="proof-hd-btn">📥 HD</button><button class="btn btn-ghost" onclick="closeOv('ov-proof-notif')">إغلاق</button></div>
+    <div class="mf" id="proof-static-footer"><button class="btn btn-green" id="proof-wa-btn">💬 واتساب</button><button class="btn btn-ghost" id="proof-copy-btn">📋 نسخ</button><button class="btn btn-ghost" id="proof-image-btn">🖼️ كارت 1</button><button class="btn btn-ghost" id="proof-hd-btn">📥 صورة تصميم 2</button><button class="btn btn-ghost" onclick="closeOv('ov-proof-notif')">إغلاق</button></div>
   </div>
 </div>
 
@@ -6448,7 +6448,7 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261226-3';
+window._plpGuardBuild = 'u20261226-4';
 (function(){
   var STALE_MS = 20*60*1000;
   function bnum(b){ var m=/u(\d{8})-(\d+)/.exec(String(b||'')); return m?((+m[1])*1000+(+m[2])):0; }
@@ -16595,8 +16595,8 @@ function openMultiInvNotifModal(clients){
         <div class="ncc-actions">
           <button class="btn btn-green btn-sm" id="ivwa-${i}">💬 واتساب</button>
           <button class="btn btn-ghost btn-sm" id="ivcp-${i}">📋 نسخ</button>
-          <button class="btn btn-ghost btn-sm" id="ivim-${i}">🖼️ صورة</button>
-          <button class="btn btn-ghost btn-sm" id="ivhd-${i}">📥 HD</button>
+          <button class="btn btn-ghost btn-sm" id="ivim-${i}">🖼️ كارت 1</button>
+          <button class="btn btn-ghost btn-sm" id="ivhd-${i}">📥 صورة تصميم 2</button>
         </div>
       </div>
     </div>`;
@@ -16831,19 +16831,18 @@ function copyInvMsg(){
   if(nm&&nm!=='—')copyTxt(buildInvoiceMsg(nm,0,{},_invDocCtx&&_invDocCtx.clientName===nm?_invDocCtx.selectedIds:null));
   else toast('افتح فاتورة أولاً','err');
 }
+// FIX #CARD1-DESIGN2 (٢٦ ديسمبر): «كارت 1» = التصميم المعتمد، «صورة تصميم 2» = التصميم القديم بتنزيل مباشر
 function shareInvDocImage(){
   const nm=document.getElementById('inv-client-name')?.textContent;
   if(!nm||nm==='—'){toast('افتح فاتورة أولاً','err');return;}
-  logNoticeImageSend(nm,_noticeImgClientPhone(nm),'wa-inv',getCurrentPageName(),'image');
-  const msg=buildInvoiceMsg(nm,0,{},_invDocCtx&&_invDocCtx.clientName===nm?_invDocCtx.selectedIds:null);
-  shareMsgAsImage(msg,'فاتورة-'+nm);
+  const ids=(_invDocCtx&&_invDocCtx.clientName===nm)?_invDocCtx.selectedIds:null;
+  shareInvoiceNoticeImage(nm,ids);
 }
 function shareInvDocImageHD(){
   const nm=document.getElementById('inv-client-name')?.textContent;
   if(!nm||nm==='—'){toast('افتح فاتورة أولاً','err');return;}
-  logNoticeImageSend(nm,_noticeImgClientPhone(nm),'wa-inv',getCurrentPageName(),'hd');
-  const msg=buildInvoiceMsg(nm,0,{},_invDocCtx&&_invDocCtx.clientName===nm?_invDocCtx.selectedIds:null);
-  downloadMsgAsImageHD(msg,'فاتورة-'+nm);
+  const ids=(_invDocCtx&&_invDocCtx.clientName===nm)?_invDocCtx.selectedIds:null;
+  downloadInvoiceNoticeImageHD(nm,ids);
 }
 
 // ---- FINANCIAL NOTIF FROM TREASURY ----
@@ -22602,8 +22601,8 @@ setTimeout(()=>{renderEmployees();},1000);
     <div class="inv-toolbar" id="inv-toolbar">
       <button class="ibtn ibtn-ghost" onclick="closeInvDoc()">✕ إغلاق</button>
       <button class="ibtn ibtn-ghost" onclick="copyInvMsg()">📋 نسخ الرسالة</button>
-      <button class="ibtn ibtn-ghost" onclick="shareInvDocImage()">🖼️ صورة الرسالة</button>
-      <button class="ibtn ibtn-ghost" onclick="shareInvDocImageHD()">📥 HD</button>
+      <button class="ibtn ibtn-ghost" onclick="shareInvDocImage()">🖼️ كارت 1</button>
+      <button class="ibtn ibtn-ghost" onclick="shareInvDocImageHD()">📥 صورة تصميم 2</button>
       <button class="ibtn ibtn-blue" onclick="doPrintInv()">🖨️ طباعة</button>
       <button class="ibtn ibtn-green" id="inv-doc-wa-btn">💬 إرسال واتساب</button>
       <button class="ibtn ibtn-blue" id="inv-doc-card-btn">📤 كارت</button>
@@ -25978,13 +25977,13 @@ function _docGroupedListHTML(rows,withPrice,c){
       const cn=_extractCaseNo(r.noteName)||'';
       const label=(r.noteName&&r.noteName.trim())?r.noteName:(r.product||'—');
       const unitPrice=r.price!=null&&r.price!==''?+r.price:(r.qty?(+r.total/+r.qty):0);
-      return '<div><div style="display:flex;justify-content:space-between;padding:3px 0;font-size:11.5px">'
-        +'<span style="color:#333">'+(cn?'<b style="color:#123A66">'+esc(cn)+'</b> ':'')+esc(cn?label.replace(cn,'').replace(/^[\s/]+|[\s/]+$/g,'')||label:label)+'</span>'
-        +'<span style="color:#666;white-space:nowrap">'+(withPrice?((r.qty||0)+' × '+fmt(unitPrice)+' = '+fmt(r.total||unitPrice*(r.qty||0))+' '+c):('× '+(r.qty||0)))+'</span>'
-        +'</div>'+(r.teeth&&r.teeth.length?'<div style="font-size:9.5px;color:#8a6d1a;padding:0 0 3px">🦷 '+esc(teethText(r.teeth,' | '))+'</div>':'')+'</div>';
+      return '<div style="border-bottom:1px solid #E6EAF1;padding:5px 0"><div style="display:flex;justify-content:space-between;gap:8px;padding:2px 0;font-size:13.5px;line-height:1.55">'
+        +'<span style="color:#1F2937;font-weight:700">'+(cn?'<b style="color:#0B2A55;font-size:14px">'+esc(cn)+'</b> ':'')+esc(cn?label.replace(cn,'').replace(/^[\s/]+|[\s/]+$/g,'')||label:label)+'</span>'
+        +'<span style="color:#111827;font-weight:800;white-space:nowrap">'+(withPrice?((r.qty||0)+' × '+fmt(unitPrice)+' = '+fmt(r.total||unitPrice*(r.qty||0))+' '+c):('× '+(r.qty||0)))+'</span>'
+        +'</div>'+(r.teeth&&r.teeth.length?'<div style="font-size:11px;color:#7A5C12;padding:0 0 3px;font-weight:700">🦷 '+esc(teethText(r.teeth,' | '))+'</div>':'')+'</div>';
     }).join('');
-    return '<div style="margin-bottom:10px">'
-      +'<div style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:900;color:#123A66;margin-bottom:4px">'
+    return '<div style="margin-bottom:12px">'
+      +'<div style="display:flex;align-items:center;gap:7px;font-size:15.5px;font-weight:900;color:#0B2A55;margin-bottom:6px">'
       +'<span style="width:9px;height:9px;border-radius:50%;background:'+color+';display:inline-block;flex-shrink:0"></span>'
       +esc(names[key])+' ('+list.length+')</div>'+itemsHtml+'</div>';
   }).join('');
@@ -26002,14 +26001,14 @@ function _proofNoticeDocHTML(clientName,cl,readyRows,li,c){
     +_docTitleBlockHTML('STATEMENT / ESTIMATE','إشعار بروفة')
     +'</div></div>'
     +_docClientInfoBoxHTML(clientName,cl,true)
-    +'<div style="margin:0 22px 8px;font-size:13px;font-weight:800;color:#123A66;display:flex;align-items:center;gap:6px">📋 بروفات جاهزة للتسليم</div>'
+    +'<div style="margin:0 22px 8px;font-size:14.5px;font-weight:900;color:#0B2A55;display:flex;align-items:center;gap:6px">📋 بروفات جاهزة للتسليم</div>'
     +'<div style="margin:0 22px 16px;border-radius:10px;overflow:hidden;border:1px solid #D9DEE7">'
-    +'<table style="width:100%;border-collapse:collapse;font-size:12.5px">'
-    +'<thead><tr style="background:#123A66;color:#fff"><th style="padding:9px 10px;text-align:right;font-size:13px;font-weight:900">الصنف</th><th style="padding:9px 10px;text-align:center;font-size:13px;font-weight:900">العدد</th><th style="padding:9px 10px;text-align:center;font-size:13px;font-weight:900">السعر/الواحدة</th><th style="padding:9px 10px;text-align:left;font-size:13px;font-weight:900">الإجمالي</th></tr></thead>'
-    +'<tbody>'+(itemRows.length?itemRows.map((r,i)=>'<tr style="'+(i%2?'background:#f8f9fb':'')+'"><td style="padding:9px 10px;font-weight:700;color:#123A66">'+esc(r.name)+'</td><td style="padding:9px 10px;text-align:center">'+r.qty+'</td><td style="padding:9px 10px;text-align:center">'+fmt(r.price)+'</td><td style="padding:9px 10px;text-align:left;font-weight:800;color:#123A66">'+fmt(r.total)+'</td></tr>').join(''):'<tr><td colspan="4" style="padding:14px;text-align:center;color:#999">لا توجد بروفات جاهزة حاليًا</td></tr>')+'</tbody>'
-    +(itemRows.length?'<tfoot><tr style="background:#FBF3E1"><td colspan="3" style="padding:10px;font-weight:800;color:#123A66">إجمالي بروفات جاهزة للتسليم</td><td style="padding:10px;text-align:left;font-weight:900;color:#9C7A2E;font-size:15px">'+fmt(grandTotal)+' '+c+'</td></tr></tfoot>':'')
+    +'<table style="width:100%;border-collapse:collapse;font-size:14px">'
+    +'<thead><tr style="background:#123A66;color:#fff"><th style="padding:11px 10px;text-align:right;font-size:14.5px;font-weight:900;border-bottom:2px solid #0B2A55">الصنف</th><th style="padding:11px 10px;text-align:center;font-size:14.5px;font-weight:900;border-bottom:2px solid #0B2A55">العدد</th><th style="padding:11px 10px;text-align:center;font-size:14.5px;font-weight:900;border-bottom:2px solid #0B2A55">السعر/الواحدة</th><th style="padding:11px 10px;text-align:left;font-size:14.5px;font-weight:900;border-bottom:2px solid #0B2A55">الإجمالي</th></tr></thead>'
+    +'<tbody>'+(itemRows.length?itemRows.map((r,i)=>'<tr style="'+(i%2?'background:#F3F5F9':'')+'"><td style="padding:11px 10px;font-weight:800;color:#0B2A55;border-bottom:1px solid #E6EAF1">'+esc(r.name)+'</td><td style="padding:11px 10px;text-align:center;font-weight:800;color:#111827;border-bottom:1px solid #E6EAF1">'+r.qty+'</td><td style="padding:11px 10px;text-align:center;font-weight:800;color:#111827;border-bottom:1px solid #E6EAF1">'+fmt(r.price)+'</td><td style="padding:11px 10px;text-align:left;font-weight:900;color:#0B2A55;border-bottom:1px solid #E6EAF1">'+fmt(r.total)+'</td></tr>').join(''):'<tr><td colspan="4" style="padding:14px;text-align:center;color:#999">لا توجد بروفات جاهزة حاليًا</td></tr>')+'</tbody>'
+    +(itemRows.length?'<tfoot><tr style="background:#FBF3E1"><td colspan="3" style="padding:12px;font-weight:900;color:#0B2A55;font-size:14px">إجمالي بروفات جاهزة للتسليم</td><td style="padding:12px;text-align:left;font-weight:900;color:#7A5C12;font-size:17px">'+fmt(grandTotal)+' '+c+'</td></tr></tfoot>':'')
     +'</table></div>'
-    +'<div style="margin:0 22px 16px;text-align:center;font-size:12px;color:#666;display:flex;align-items:center;justify-content:center;gap:6px"><span style="width:18px;height:18px;border-radius:50%;background:#123A66;display:inline-flex;align-items:center;justify-content:center;font-size:9px;flex-shrink:0">🕐</span>يرجى التنسيق لتحديد موعد البروفه</div>'
+    +'<div style="margin:0 22px 16px;text-align:center;font-size:13px;color:#374151;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px"><span style="width:18px;height:18px;border-radius:50%;background:#123A66;display:inline-flex;align-items:center;justify-content:center;font-size:9px;flex-shrink:0">🕐</span>يرجى التنسيق لتحديد موعد البروفه</div>'
     +(li.addr?'<div style="margin:0 22px 16px;text-align:center;font-size:11.5px;color:#666">📍 '+esc(li.addr)+'</div>':'')
     +_docFooterBarHTML(li)
     +'</div>';
@@ -26073,37 +26072,37 @@ function _invoiceNoticeDocHTML(clientName,cl,unpaid,clientPf,invoiceTotal,grandD
     // ===== 1) الفاتورة أولاً — الأبرز في الكارت =====
     +'<div style="margin:14px 14px 0;border-radius:16px;overflow:hidden;box-shadow:0 6px 18px rgba(11,42,85,.16)">'
     +_invNotif_sectionHeadHTML('linear-gradient(120deg,#123a72,#0B2A55)','🧾','فاتورة مبيعات اليوم',unpaid.length)
-    +'<div style="background:#fff;padding:10px 12px 3px;font-size:10.5px">'+_docGroupedListHTML(unpaid,true,c)+'</div>'
+    +'<div style="background:#fff;padding:8px 12px 6px;font-size:13.5px">'+_docGroupedListHTML(unpaid,true,c)+'</div>'
     +'<div style="background:linear-gradient(135deg,#123a72,#0B2A55);text-align:center;padding:12px 14px">'
-    +'<div style="font-size:10.5px;font-weight:800;color:#9FB3D4">قيمة الفاتورة الحالية</div>'
-    +'<div style="font-size:24px;font-weight:900;color:#fff;margin-top:2px"><bdi style="direction:ltr;unicode-bidi:isolate">'+fmt(invoiceTotal)+'</bdi> <span style="font-size:13px;font-weight:800;color:#E1B85A">'+c+'</span></div>'
+    +'<div style="font-size:12px;font-weight:800;color:#DCE6F7">قيمة الفاتورة الحالية</div>'
+    +'<div style="font-size:31px;font-weight:900;color:#fff;margin-top:3px;letter-spacing:.5px"><bdi style="direction:ltr;unicode-bidi:isolate">'+fmt(invoiceTotal)+'</bdi> <span style="font-size:15px;font-weight:800;color:#F0CE7E">'+c+'</span></div>'
     +'</div></div>'
     // إجمالي المديونية
     +'<div style="margin:8px 14px 0;background:rgba(179,38,38,.06);border:1px solid rgba(179,38,38,.22);border-radius:11px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between">'
-    +'<span style="font-size:11px;font-weight:800;color:#8C1D1D">📈 '+_balWord(grandDebt)+'</span>'
-    +'<span style="font-size:13.5px;font-weight:900;color:'+(grandDebt<-0.005?'#166534':'#8C1D1D')+'"><bdi style="direction:ltr;unicode-bidi:isolate">'+fmt(Math.abs(grandDebt))+'</bdi> '+c+'</span>'
+    +'<span style="font-size:12.5px;font-weight:900;color:#7A1414">📈 '+_balWord(grandDebt)+'</span>'
+    +'<span style="font-size:16px;font-weight:900;color:'+(grandDebt<-0.005?'#14532D':'#7A1414')+'"><bdi style="direction:ltr;unicode-bidi:isolate">'+fmt(Math.abs(grandDebt))+'</bdi> '+c+'</span>'
     +'</div>'
     // ===== 2) فاصل =====
     +'<div style="margin:18px 14px 10px;display:flex;align-items:center;gap:8px">'
     +'<span style="flex:1;height:1px;background:linear-gradient(to left,transparent,#D9DEE7)"></span>'
-    +'<span style="font-size:12px;font-weight:900;color:#5b6472;white-space:nowrap">📋 حالات ما زالت نشطة</span>'
+    +'<span style="font-size:13.5px;font-weight:900;color:#334155;white-space:nowrap">📋 حالات ما زالت نشطة</span>'
     +'<span style="flex:1;height:1px;background:linear-gradient(to right,transparent,#D9DEE7)"></span>'
     +'</div>'
     // البروفة — قائمة كاملة
     +'<div style="margin:0 14px 10px;border-radius:14px;overflow:hidden;box-shadow:0 4px 14px rgba(15,110,80,.10)">'
     +_invNotif_sectionHeadHTML('linear-gradient(120deg,#0F9C6E,#0B7A56)','🔬','البروفة',clientPf.length)
-    +'<div style="background:#F4FBF8;padding:9px 11px;font-size:10.5px">'+_docGroupedListHTML(clientPf,false,c)+'</div>'
+    +'<div style="background:#F4FBF8;padding:9px 11px;font-size:13.5px">'+_docGroupedListHTML(clientPf,false,c)+'</div>'
     +'</div>'
     // قيد التنفيذ
     +(clientDf.length?(
       '<div style="margin:0 14px 14px;border-radius:14px;overflow:hidden;box-shadow:0 4px 14px rgba(156,122,46,.10)">'
       +_invNotif_sectionHeadHTML('linear-gradient(120deg,#E1B85A,#C69A3A)','📂','قيد التنفيذ في الدفتر',clientDf.length)
       +'<div style="background:#FBF3E1;padding:9px 11px;display:flex;flex-direction:column;gap:5px">'
-      +clientDf.map(r=>'<div style="background:#fff;border-radius:8px;padding:7px 9px;display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:#0B2A55"><span>'+esc(r.product||'—')+(r.teeth&&r.teeth.length?' <span style="font-size:9px;color:#8a6d1a;font-weight:700">🦷 '+esc(teethText(r.teeth,' | '))+'</span>':'')+' <bdi style="direction:ltr;unicode-bidi:isolate">× '+(r.qty||0)+'</bdi></span><span style="color:#9C7A2E">'+esc(r.noteName||r.caseId||'—')+'</span></div>').join('')
+      +clientDf.map(r=>'<div style="background:#fff;border-radius:8px;padding:7px 9px;display:flex;justify-content:space-between;font-size:12.5px;font-weight:800;color:#0B2A55"><span>'+esc(r.product||'—')+(r.teeth&&r.teeth.length?' <span style="font-size:10.5px;color:#7A5C12;font-weight:700">🦷 '+esc(teethText(r.teeth,' | '))+'</span>':'')+' <bdi style="direction:ltr;unicode-bidi:isolate">× '+(r.qty||0)+'</bdi></span><span style="color:#9C7A2E">'+esc(r.noteName||r.caseId||'—')+'</span></div>').join('')
       +'</div></div>'
       ):'')
     // شكراً
-    +'<div style="margin:0 14px 0;text-align:center;padding:9px;background:linear-gradient(120deg,#FBF3E1,#F6E4B8,#FBF3E1);border-radius:11px;border:1px solid #E1B85A;font-size:12px;font-weight:900;color:#9C7A2E">✨ شكراً لثقتكم ✨</div>'
+    +'<div style="margin:0 14px 0;text-align:center;padding:9px;background:linear-gradient(120deg,#FBF3E1,#F6E4B8,#FBF3E1);border-radius:11px;border:1px solid #E1B85A;font-size:13.5px;font-weight:900;color:#7A5C12">✨ شكراً لثقتكم ✨</div>'
     +_invNotif_footerHTML(li)
     +'</div>';
 }
@@ -26586,17 +26585,12 @@ function sendArchiveCardSel(){
   sendNoticeCardWA({type:'invoice',clientName:s2.clientName,ids:s2.ids,phone:s2.phone});
 }
 // زر "🖼️ صورة" لإشعار البروفة — بنفس تصميم كشف الحساب الرسمي بالظبط
+// FIX #CARD1-DESIGN2: «كارت 1» للبروفة = كارت إشعار البروفة المعتمد (PLCard proof) بنفس الـpayload
 function shareProofNoticeImage(clientName,selectedIds){
   const {id:_cid}=_resolveClientKey(clientName);
-  logNoticeImageSend(clientName,_noticeImgClientPhone(clientName),'wa-proof','البروفه','image',selectedIds);
-  const li=DB.get('labinfo')||{};
-  const c=cur();
   const cl=(DB.get('clients')||[]).find(x=>x.id===_cid||x.name===clientName)||{};
-  const pf=(DB.get('proof')||[]).filter(r=>_matchClientRecord(r,_cid,clientName));
-  const hasSel=Array.isArray(selectedIds)&&selectedIds.length>0;
-  const readyRows=hasSel?pf.filter(r=>selectedIds.includes(r.id)):pf;
-  const html=_proofNoticeDocHTML(clientName,cl,readyRows,li,c);
-  _buildDocImageBlob(html,blob=>_shareOrDownloadDocBlob(blob,'بروفة-'+clientName,{type:'proof',clientName:clientName,phone:cl.phone||cl.wa||''}));
+  logNoticeImageSend(clientName,_noticeImgClientPhone(clientName),'wa-proof','البروفه','image',selectedIds);
+  sendNoticeCardWA({type:'proof',clientName:clientName,ids:(Array.isArray(selectedIds)?selectedIds.slice():[]),phone:cl.phone||cl.wa||''});
 }
 // زر "📥 HD" لإشعار البروفة — نفس المنطق المطبّق على إشعار الفاتورة وكشف الحساب
 function downloadProofNoticeImageHD(clientName,selectedIds){
@@ -26612,20 +26606,12 @@ function downloadProofNoticeImageHD(clientName,selectedIds){
   _buildDocImageBlob(html,blob=>_forceDownloadDocBlob(blob,'بروفة-'+clientName),5);
 }
 // زر "🖼️ صورة" لإشعار الفاتورة — عمودين (البروفات + فاتورة مبيعات) بنفس تصميم كشف الحساب
+// FIX #CARD1-DESIGN2: «كارت 1» للفاتورة = كارت إشعار الفاتورة المعتمد (PLCard invoice) بنفس الـpayload
 function shareInvoiceNoticeImage(clientName,selectedIds){
   const {id:_cid}=_resolveClientKey(clientName);
-  logNoticeImageSend(clientName,_noticeImgClientPhone(clientName),'wa-inv','الأرشيف','image',selectedIds);
-  const li=DB.get('labinfo')||{};
-  const c=cur();
   const cl=(DB.get('clients')||[]).find(x=>x.id===_cid||x.name===clientName)||{};
-  const arc=(DB.get('archive')||[]).filter(r=>_matchClientRecord(r,_cid,clientName));
-  const hasSel=Array.isArray(selectedIds)&&selectedIds.length>0;
-  const unpaid=hasSel?arc.filter(r=>selectedIds.includes(r.id)):arc;
-  const invoiceTotal=unpaid.reduce((s,r)=>s+(+r.total||0),0);
-  const grandDebt=_clientAccountSummary(clientName).totalDebt; // موجب = مدين | سالب = دائن
-  const clientPf=(DB.get('proof')||[]).filter(r=>_matchClientRecord(r,_cid,clientName));
-  const html=_invoiceNoticeDocHTML(clientName,cl,unpaid,clientPf,invoiceTotal,grandDebt,li,c);
-  _buildDocImageBlob(html,blob=>_shareOrDownloadDocBlob(blob,'فاتورة-'+clientName,{type:'invoice',clientName:clientName,phone:cl.phone||cl.wa||''}));
+  logNoticeImageSend(clientName,_noticeImgClientPhone(clientName),'wa-inv','الأرشيف','image',selectedIds);
+  sendNoticeCardWA({type:'invoice',clientName:clientName,ids:(Array.isArray(selectedIds)?selectedIds.slice():[]),phone:cl.phone||cl.wa||''});
 }
 // زر "📥 HD" لإشعار الفاتورة — نفس التصميم بالظبط لكن بدقة أعلى (pixelRatio:5) وتحميل
 // مباشر مضمون (بدون شاشة مشاركة)، عشان لما واتساب يضغط الصورة وقت الإرسال يفضل
@@ -29970,7 +29956,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-3';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-4';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
