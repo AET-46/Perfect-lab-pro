@@ -6449,7 +6449,7 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261226-6';
+window._plpGuardBuild = 'u20261226-7';
 (function(){
   var STALE_MS = 20*60*1000;
   function bnum(b){ var m=/u(\d{8})-(\d+)/.exec(String(b||'')); return m?((+m[1])*1000+(+m[2])):0; }
@@ -12440,7 +12440,7 @@ function _notifBundles(){
   out.sort(function(a,b){ return a.last-b.last; });
   return out;
 }
-function _notifGateHide(){ const el=document.getElementById('plp-notif-gate'); if(el) el.remove(); try{ if(_notifGateTimer){ clearInterval(_notifGateTimer); _notifGateTimer=null; } }catch(e){} }
+function _notifGateHide(){ const el=document.getElementById('plp-notif-gate'); if(el) el.remove(); try{ if(_notifGateTimer){ clearInterval(_notifGateTimer); _notifGateTimer=null; } }catch(e){} try{ _notifFloatRefresh(); }catch(e){} }
 // ===== البوابة: بسمة حجب كامل · الأدمن شوفة بس بزر إغلاق ومن غير منع كتابة (قرار أحمد ٢٥ ديسمبر ٢٠٢٦) =====
 // الإدارة بتشوف البوابة وتقفلها من غير حجب (أحمد + مريم). الحجب لبسمة بس.
 const NOTIF_VIEWER_IDS=['u_1795861768262'];   // مريم — role: admin
@@ -12474,6 +12474,45 @@ function _notifSection(title,color,items,renderer){
   if(!items||!items.length) return '';
   return '<div style="margin-top:10px"><div style="font-size:13px;font-weight:800;color:'+color+';border-bottom:1px solid #333;padding-bottom:4px;margin-bottom:6px">'+title+' ('+items.length+')</div>'
     +items.map(renderer).join('')+'</div>';
+}
+// FIX #NOTIF-FLOAT (٢٦ ديسمبر): بوابة الإشعارات = زر عائم ثابت بينبض لما فيه معلّق،
+// وبعد أي إرسال/تنزيل/فتح واتساب بيرجع تلقائي للبوابة عشان يكمّل اللي بعده.
+window._notifReturnPending=false;
+function _notifFloatStyle(){
+  if(document.getElementById('plp-notif-float-style')) return;
+  var st=document.createElement('style'); st.id='plp-notif-float-style';
+  st.textContent='#plp-notif-float{position:fixed !important;left:28px !important;bottom:156px !important;width:48px !important;height:48px !important;z-index:9990;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:linear-gradient(135deg,#25D366,#128C7E);color:#fff;display:none;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 20px rgba(18,140,126,.55);padding:0;line-height:1;font-family:inherit;}@media(max-width:820px){#plp-notif-float{left:18px !important;bottom:138px !important;width:42px !important;height:42px !important}}#plp-notif-float svg{width:26px;height:26px;display:block;fill:#fff}@media(max-width:820px){#plp-notif-float svg{width:23px;height:23px}}#plp-notif-float-badge{position:absolute;top:-6px;right:-8px;min-width:22px;height:22px;border-radius:11px;background:#fff;color:#e11d48;font-size:13px;font-weight:900;display:none;align-items:center;justify-content:center;padding:0 5px;border:2px solid #128C7E;box-shadow:0 2px 6px rgba(0,0,0,.35)}@keyframes plpFloatPulse{0%{box-shadow:0 0 0 0 rgba(201,168,76,.65),0 10px 26px rgba(0,0,0,.45)}70%{box-shadow:0 0 0 20px rgba(201,168,76,0),0 10px 26px rgba(0,0,0,.45)}100%{box-shadow:0 0 0 0 rgba(201,168,76,0),0 10px 26px rgba(0,0,0,.45)}}';
+  document.head.appendChild(st);
+}
+function _notifFloatRefresh(){
+  try{
+    _notifFloatStyle();
+    var b=document.getElementById('plp-notif-float');
+    if(!b){
+      b=document.createElement('button');
+      b.id='plp-notif-float'; b.type='button';
+      b.style.cssText='';
+      b.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16.02 3C9.4 3 4.02 8.38 4.02 15c0 2.2.6 4.26 1.63 6.03L4 29l8.2-1.6A11.9 11.9 0 0 0 16.02 27C22.64 27 28 21.62 28 15S22.64 3 16.02 3Zm0 21.6c-1.83 0-3.55-.48-5.03-1.32l-.36-.2-4.86.95.98-4.74-.22-.36A9.55 9.55 0 0 1 5.4 15a9.6 9.6 0 0 1 9.62-9.6c5.3 0 9.6 4.3 9.6 9.6s-4.3 9.6-9.6 9.6Z"/><path d="M21.1 17.9c-.28-.14-1.66-.82-1.92-.91-.26-.1-.45-.14-.64.14-.19.28-.74.91-.9 1.1-.17.19-.33.21-.61.07-.28-.14-1.17-.43-2.23-1.37-.82-.73-1.37-1.63-1.53-1.91-.16-.28-.02-.43.12-.57.13-.13.28-.33.42-.5.14-.16.19-.28.28-.47.09-.19.05-.35-.02-.49-.07-.14-.64-1.54-.88-2.1-.23-.55-.46-.47-.63-.48h-.54c-.19 0-.49.07-.75.35-.26.28-.99.96-.99 2.35s1.01 2.73 1.15 2.92c.14.19 1.99 3.04 4.83 4.26.68.29 1.2.47 1.61.6.68.22 1.3.19 1.79.11.55-.08 1.66-.68 1.9-1.34.23-.66.23-1.22.16-1.34-.07-.12-.26-.19-.54-.33Z"/></svg><span id="plp-notif-float-badge"></span>';
+      b.onclick=function(){ try{ _notifGateShow(); }catch(e){} };
+      document.body.appendChild(b);
+    }
+    var all=null; try{ all=_notifAll(); }catch(e){ all=(typeof _notifAllCache!=='undefined'?_notifAllCache:null); }
+    var n=all&&all.total?all.total:0;
+    var gateOpen=!!document.getElementById('plp-notif-gate');
+    var noteOpen=!!document.querySelector('#note-quick-panel.open');
+    b.style.display=(n>0&&!gateOpen&&!noteOpen)?'flex':'none';
+    b.style.animation=(n>0&&!gateOpen&&!noteOpen)?'plpFloatPulse 1.6s ease-out infinite':'none';
+    var bd=document.getElementById('plp-notif-float-badge');
+    if(bd){ bd.style.display=n>0?'flex':'none'; bd.textContent=n>9?'9+':String(n); }
+  }catch(e){}
+}
+if(!window._notifFloatTimer){
+  window._notifFloatTimer=setInterval(function(){ try{ _notifFloatRefresh(); }catch(e){} },5000);
+}
+function _notifAutoReturn(){
+  if(!window._notifReturnPending) return;
+  window._notifReturnPending=false;
+  setTimeout(function(){ try{ _notifGateShow(); }catch(e){} },600);
 }
 function _notifGateShow(){
   const all=_notifAllCache||_notifList;
@@ -12511,6 +12550,7 @@ function _notifGateShow(){
     +'</div>'
     +'<div style="font-size:12px;color:#9aa4b2;margin-bottom:6px">'+all.total+' بند. '+(_notifIsAdmin()?'للمراجعة — تقدر تقفلها وتكمل شغلك.':'لازم تبعت الإشعار لكل واحد قبل أي إدخال جديد.')+'</div>'
     +docs+techs+recs+purs+'</div>';
+  try{ _notifFloatRefresh(); }catch(e){}
   // تحديث تلقائي: أي بند بيتشال من الداتا يختفي من البوابة لوحده
   if(!_notifGateTimer){
     _notifGateTimer=setInterval(function(){
@@ -12527,6 +12567,7 @@ function _notifGateShow(){
   }
 }
 function _notifSendDoc(client,idsLen){
+  window._notifReturnPending=true;
   const all=_notifAllCache||_notifList; if(!all) return;
   const b=(all.docs||[]).find(function(x){ return x.client===client; });
   if(!b){ toast('البند اتغير','err'); return; }
@@ -12856,6 +12897,7 @@ function _trClientPhone(name){
   }catch(e){ return ''; }
 }
 function _notifSendReceiptDay(name,day){
+  window._notifReturnPending=true;
   // التجميع في البوابة بس (لكل عميل + يوم). الكارت هو كارت إشعار الحركة المالية المعتمد زي ما هو، بدون أي تعديل.
   try{
     const rows=_trRowsForDay(name,day).slice().sort(function(a,b){ return (+a.createdAt||0)-(+b.createdAt||0); });
@@ -13428,6 +13470,7 @@ function shareFinCardQuick2(fallbackName){
   toast('مفيش حركة مالية للكارت','err');
 }
 function _notifSendReceiptDay2(name,day){
+  window._notifReturnPending=true;
   try{
     const rows=_trRowsForDay(name,day).slice().sort(function(a,b){ return (+a.createdAt||0)-(+b.createdAt||0); });
     if(!rows.length){ toast('مفيش مقبوضات في اليوم ده','err'); return; }
@@ -26547,7 +26590,7 @@ function _cardPreview(blob,fileName,opts){
   var shareOk=false;
   try{ shareOk=!!(shareFile&&navigator.canShare&&navigator.canShare({files:[shareFile]})); }catch(e){ shareOk=false; }
   // مفيش أي كابشن: الصورة لوحدها
-  var close=function(){try{URL.revokeObjectURL(url);}catch(e){}d.remove();};
+  var close=function(){try{URL.revokeObjectURL(url);}catch(e){}d.remove();try{_notifFloatRefresh();_notifAutoReturn();}catch(e){}};
   // FIX #NOTIFLOG-CARD: تسجيل إرسال الكارت في سجل الإشعارات — كان بيتبعت بـnoLog
   // فمكانش بيتسجل خالص. التسجيل مرة واحدة لكل كارت، بنفس حقول باقي الإشعارات + رقم الحالة.
   var _cardLogged=false;
@@ -26593,7 +26636,7 @@ function _cardPreview(blob,fileName,opts){
     try{
       var pr=navigator.share({files:[shareFile]});
       // بعد ما المشاركة تخلص: نقفل ونلغي الـblob فورًا — مفيش أي ملف بيفضل على الجهاز
-      if(pr&&pr.then) pr.then(function(){ logCardOnce(); close(); });
+      if(pr&&pr.then) pr.then(function(){ logCardOnce(); close(); try{_notifAutoReturn();}catch(e){} });
       if(pr&&pr.catch) pr.catch(function(e){
         if(e&&e.name==='AbortError')return;
         waFallback('share rejected: '+((e&&e.name)||e));
@@ -30045,7 +30088,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-6';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-7';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
