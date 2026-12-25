@@ -953,8 +953,12 @@
     } else {
       outType = 'invoice';
       var sum = rows.reduce(function (a, r) { return a + num(r.total); }, 0);
+      // FIX #CARD-LABELS (٢٦ ديسمبر): عنوان الشريحة وليبلات بلوك الفلوس اختيارية — الافتراضي زي ما هو
+      var _ml = o.moneyLabels || [];
       data = {
         date: date,
+        headChip: o.headChip || undefined,
+        headIcon: o.headIcon || undefined,
         title: o.title || ('فواتير (%d)').replace('%d', rows.length),
         cases: rows.map(function (r) {
           return { caseNo: r.caseNo || r.no || '—', patient: r.patient || r.name || 'بدون اسم',
@@ -962,10 +966,10 @@
                    price: num(r.price), total: num(r.total) };
         }),
         money: [
-          { value: money(num(t.before)), label: 'ما قبل الفاتورة', icon: 'coin',
+          { value: money(num(t.before)), label: _ml[0] || 'ما قبل الفاتورة', icon: 'coin',
             stops: [[250, 252, 250], [206, 216, 212], [158, 172, 168]], cur: [228, 236, 232] },
-          { value: money(t.invoice != null ? num(t.invoice) : sum), label: 'إجمالي الفاتورة', icon: 'doc' },
-          { value: money(num(t.due)), label: 'إجمالي المستحق', icon: 'alert' }
+          { value: money(t.invoice != null ? num(t.invoice) : sum), label: _ml[1] || 'إجمالي الفاتورة', icon: 'doc' },
+          { value: money(num(t.due)), label: _ml[2] || 'إجمالي المستحق', icon: 'alert' }
         ]
       };
     }
