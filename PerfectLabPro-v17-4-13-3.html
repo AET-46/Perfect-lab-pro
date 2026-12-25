@@ -11231,13 +11231,24 @@ function doProofAssign(){
     const _cats=window._taCats||[],_byCat=window._taRowsByCat||{},merged={};
     for(let ci=0;ci<_cats.length;ci++){
       const _rowsC=_byCat[_cats[ci]]||[];
-      for(const s of getProofAssignStages((_rowsC[0]||{}).product||'')){
+      const _stC=getProofAssignStages((_rowsC[0]||{}).product||'');
+      // FIX #PROOF-DESIGN-LOCK: لازم اسم فني التصميم قبل النقل للبروفه
+      if(_stC.length){
+        const _desEl=document.getElementById('ta-'+ci+'-'+_stC[0]);
+        if(!(_desEl&&_desEl.value)){ flashFieldError(_desEl,'⚠️ لازم تختار «'+_stC[0]+'» قبل النقل للبروفه'); return; }
+      }
+      for(const s of _stC){
         const el=document.getElementById('ta-'+ci+'-'+s);const val=el?.value||'';
         if(val){const t=techs0.find(x=>x.name===val);if(!(t&&t.rates&&(+t.rates[s]>0))){flashFieldError(el,'⚠️ '+val+' مش مُسجَّل لمرحلة "'+s+'" — اختار فني مسعَّر لها أو راجع أسعار الفنيين');return;}}
         merged[s]=val;
       }
     }
     _moveRowsToProof(merged,document.getElementById('ta-notes').value);return;
+  }
+  // FIX #PROOF-DESIGN-LOCK: القفل اللي كان ناقص — النقل للبروفه كان بيمشي من غير اسم فني التصميم
+  if(stages.length){
+    const _desEl=document.getElementById('ta-'+stages[0]);
+    if(!(_desEl&&_desEl.value)){ flashFieldError(_desEl,'⚠️ لازم تختار «'+stages[0]+'» قبل النقل للبروفه'); return; }
   }
   // نفس شبكة الأمان بتاعت الأرشيف: الفني لازم يكون مُسعَّر للمرحلة
   for(const s of stages){
@@ -30101,7 +30112,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-9';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-11';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
