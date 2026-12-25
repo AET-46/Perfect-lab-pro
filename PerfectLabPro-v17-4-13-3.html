@@ -12532,8 +12532,7 @@ function _notifGateShow(){
   });
   const techs=_notifSection('🔧 فنيين — كارت صورة','#a855f7',all.techs,function(b){
     return '<div style="'+rowStyle+'"><div style="font-size:12.5px;line-height:1.7"><b>'+esc(b.name)+'</b><br><span style="color:#9aa4b2">'+b.cases.length+' حالة — '+esc(b.day)+'</span></div>'
-      +'<div style="display:flex;gap:6px"><button style="'+btn+'" onclick="_techCardSend(\''+esc(b.name).replace(/'/g,'')+'\',\''+esc(b.day)+'\',\'pct\')">نسبة</button>'
-      +'<button style="'+btn+'background:#3b82f6;color:#fff" onclick="_techCardSend(\''+esc(b.name).replace(/'/g,'')+'\',\''+esc(b.day)+'\',\'salary\')">راتب</button></div></div>';
+      +'<div style="display:flex;gap:6px"><button style="'+btn+'" onclick="_techCardSend(\''+esc(b.name).replace(/'/g,'')+'\',\''+esc(b.day)+'\')">كارت الفني</button></div></div>';
   });
   const recs=_notifSection('💵 مقبوضات عملاء','#22c55e',all.recs,function(b){
     return '<div style="'+rowStyle+'"><div style="font-size:12.5px;line-height:1.7"><b>'+esc(b.name)+'</b> — '+fmt(b.amount)+' ج ('+b.count+' حركة)<br><span style="color:#9aa4b2">'+esc(b.day)+'</span></div>'
@@ -12807,6 +12806,8 @@ function _techMonthUnits(name,ym){
 // (نفس الهيدر واللوجو وشبكة الصفوف وبلوك الفلوس) وبمحتوى الفني — نفس الأرقام بالحرف:
 // شغل اليوم (صفوف الحالات) · شغل الشهر · اتصرف · الباقي له / مدفوع زيادة.
 function _techCardSend(name,day,mode){
+  // FIX #TECH-ONE-BUTTON: زرار واحد — الطريقة تتحدد تلقائي: راتب لو الفني على راتب ثابت، ونسبة لو بياخد بالشغل
+  if(!mode){ var _e0=_techEmp(name)||{}; mode=((+_e0.salary||0)>0)?'salary':'pct'; }
   mode=(mode==='salary')?'salary':'pct';
   const tech=(DB.get('technicians')||[]).find(function(t){ return t&&t.name===name; })||{};
   const dd=_techDayData(name,day)||{cases:[],units:0,total:0};
