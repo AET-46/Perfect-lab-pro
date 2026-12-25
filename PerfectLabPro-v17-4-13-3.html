@@ -5389,7 +5389,7 @@ function _treasuryValToArray(v){
 // إعادة المزامنة اليدوية بيرمي "map is not a function"). الحل: نفس دالة التطبيع
 // المستخدمة للخزنة (_treasuryValToArray منطقها عام أصلاً رغم اسمها)، مطبَّقة الآن
 // على أي مفتاح مخزَّن بنفس الأسلوب الجراحي.
-const KEYED_LIST_KEYS = ['sup_payments','purchases','prospects','prospect_visits','delegatePendingNewCases','delegatePendingCollections','delegatePendingProofReturns','delegateHandoverLog','deliveryFlags','delegateLateReasons','dafter','proof'];
+const KEYED_LIST_KEYS = ['sup_payments','purchases','prospects','prospect_visits','delegatePendingNewCases','delegatePendingCollections','delegatePendingProofReturns','delegateHandoverLog','deliveryFlags','delegateLateReasons','dafter','proof','archive'];
 // ===== DB — Firebase Realtime Database + localStorage cache =====
 const DB = {
   _c: {},
@@ -5429,6 +5429,7 @@ const DB = {
     try { toast('⚠️ تم الحفظ محلياً، لكن فشلت المزامنة مع السيرفر — تحقق من الإنترنت', 'err'); } catch(e) {}
   },
   set(k, v) {
+    if(window._writeGuard && ['archive','proof','dafter','treasury','purchases','clients','settlements','sup_payments','payrollTransfers'].indexOf(k)>=0 && !window._writeGuard(k)) return;
     if(k === 'notif_log'){ _saveNotifLog(v, {wholeArray:true}); return; }
     this._c[k] = v;
     if(k==='treasury'||k==='archive'||k==='delegates'||k==='settlements'||k==='payrollTransfers'){if(typeof _pubDgStmtSoon==='function')_pubDgStmtSoon();}
@@ -5602,6 +5603,7 @@ const DB = {
     this._realtimeRef = _fbRTDB.ref('data/shared');
     const _rtErr = err => { console.warn('Firebase realtime error:', err.message); };
     const _applyIncomingKey = (k, v) => {
+      try{ window._plpLastServerSync = Date.now(); }catch(e){}
       // FIX #PENDING-WRITE-RACE: لو فيه كتابة محلية لسه في الطابور لهذا المفتاح
       // (مجدولة بالـ debounce ولسه ما اتبعتت لفايربيز) تجاهل القيمة الواردة له
       // الآن، لأنها قديمة بالضرورة (سناپشوت سابق لكتابتنا الحالية). تطبيقها هنا
@@ -6443,11 +6445,76 @@ function onColorChange(sel){
 // حقل قيمته undefined (مثال حقيقي: saveTr بتسجّل clientId:undefined لأي حركة مش من نوع
 // "عميل"). بدل ما نمنع الكتابة كلها بصمت، نحذف أي حقل undefined قبل الإرسال فقط —
 // JSON.stringify/parse بيحذف مفاتيح الـ undefined تلقائياً وبيسيب الباقي زي ما هو.
+// ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
+window._plpLastServerSync = Date.now();
+window._plpServerCounts = {};
+window._plpGuardBuild = 'u20261225-12';
+(function(){
+  var STALE_MS = 20*60*1000;
+  function bnum(b){ var m=/u(\d{8})-(\d+)/.exec(String(b||'')); return m?((+m[1])*1000+(+m[2])):0; }
+  function srvBuild(){ try{ var av=DB.get('appVersion')||{}; return av.build||window._plpServerBuild||''; }catch(e){ return ''; } }
+  function reload(b){ try{ location.replace(location.pathname+'?v='+encodeURIComponent(b||Date.now())+(location.hash||'')); }catch(e){} }
+  function refuse(reason){
+    try{ toast('⛔ مش هينفع تحفظ — النسخة قديمة أو التاب مفتوح من زمان. جاري التحديث…','err'); }catch(e){}
+    try{ console.warn('[GUARD]',reason,'| local',window._plpGuardBuild,'| server',srvBuild()); }catch(e){}
+    setTimeout(function(){ reload(srvBuild()); }, 1500);
+    return false;
+  }
+  window._writeGuard = function(key){
+    try{
+      if(window.__plpGuardBypass) return true;
+      var s=srvBuild();
+      if(s && bnum(window._plpGuardBuild) < bnum(s)) return refuse('build-outdated');
+      var last=+(window._plpLastServerSync||0);
+      if(last && (Date.now()-last) > STALE_MS) return refuse('stale-tab');
+      var sc=window._plpServerCounts||{};
+      var mem=DB._c?DB._c[key]:null;
+      if(Array.isArray(mem) && sc[key]!=null && sc[key] > mem.length) return refuse('server-has-more:'+key+' '+sc[key]+'>'+mem.length);
+      return true;
+    }catch(e){ return true; }
+  };
+  window._writeGuardCount = function(key, serverCount, memLen){
+    try{
+      if(window.__plpGuardBypass) return true;
+      var s=srvBuild();
+      if(s && bnum(window._plpGuardBuild) < bnum(s)) return refuse('build-outdated');
+      var last=+(window._plpLastServerSync||0);
+      if(last && (Date.now()-last) > STALE_MS) return refuse('stale-tab');
+      if(serverCount > memLen) return refuse('server-has-more:'+key+' '+serverCount+'>'+memLen);
+      return true;
+    }catch(e){ return true; }
+  };
+  window._plpMarkSync = function(){ window._plpLastServerSync = Date.now(); };
+  function countOf(x){
+    if(!x) return 0;
+    if(Array.isArray(x)) return x.filter(Boolean).length;
+    return Object.keys(x).filter(function(k){ return x[k]; }).length;
+  }
+  function beat(){
+    try{
+      if(typeof _fbRTDB==='undefined' || !_fbRTDB) return;
+      _fbRTDB.ref('data/shared/appVersion').get().then(function(sn){
+        var v=(sn&&sn.val&&sn.val())||null;
+        if(v&&v.build) window._plpServerBuild=v.build;
+        window._plpLastServerSync=Date.now();
+        ['archive','proof','dafter','treasury','purchases'].forEach(function(k){
+          _fbRTDB.ref('data/shared/'+k).get().then(function(s2){
+            window._plpServerCounts[k]=countOf(s2&&s2.val&&s2.val());
+          }).catch(function(){});
+        });
+      }).catch(function(){});
+    }catch(e){}
+  }
+  window._plpGuardBeat = beat;
+  setInterval(beat, 60000);
+  setTimeout(beat, 1500);
+})();
 function _sanitizeForFB(rec){
   try{ return JSON.parse(JSON.stringify(rec)); }catch(e){ return rec; }
 }
 let _trPrevSnapshot = null;
 function _saveTreasury(list){
+  if(window._writeGuard && !window._writeGuard('treasury')) return;
   const prevList = _trPrevSnapshot || [];
   const prevMap = new Map(prevList.map(r=>[r.id,r]));
   const newMap = new Map(list.map(r=>[r.id,r]));
@@ -6574,6 +6641,7 @@ function _lightSig(rec){
 // FIX #LIST-PERROW: نفس منطق _dafterRowWrite لكن لأي قايمة. بيمنع أي جهاز بكاش قديم
 // من كتابة قايمته القديمة فوق السيرفر (اللي ضيّعت حالات بروفة وأرقام حالات 24/12).
 function _listRowWrite(key, list, delIds){
+  if(window._writeGuard && !window._writeGuard(key)) return Promise.resolve();
   DB._c[key]=list;
   try{localStorage.setItem('plp_'+key, JSON.stringify(list));}catch(e){}
   window._lastLocalWrite=Date.now();
@@ -6584,17 +6652,26 @@ function _listRowWrite(key, list, delIds){
   const ref=_fbRTDB.ref('data/shared/'+key);
   return ref.once('value').then(snap=>{
     const cur=snap.val()||{};
+    const _srvN=Object.keys(cur).filter(x=>cur[x]).length;
+    if(window._writeGuardCount && !window._writeGuardCount(key,_srvN,(list||[]).length)) return;
+    // شكل التخزين الحالي محفوظ: لو السيرفر مخزّن القايمة كمصفوفة نكتبها مصفوفة،
+    // ولو مخزّنة صفوف بمفتاح id نكمل بنفس الأسلوب — مفيش تحويل شكل في نص الشغل.
+    if(Array.isArray(cur)) return ref.set(_sanitizeForFB(list||[]));
     Object.keys(cur).forEach(k=>{ if(/^\d+$/.test(k)) upd[k]=null; });
     return ref.update(upd);
   }).catch(e=>{ console.warn(key+' row write:', e.code||e); DB._notifySyncFail(); });
 }
 function _dafterRowWrite(list, delIds){
+  if(window._writeGuard && !window._writeGuard('dafter')) return Promise.resolve();
   const upd={};
   (list||[]).forEach((r,i)=>{ if(!r) return; upd[String(r.id!=null?r.id:('idx'+i))]=_sanitizeForFB(r); });
   (delIds||[]).forEach(id=>{ if(id!=null) upd[String(id)]=null; });
   const ref=_fbRTDB.ref('data/shared/dafter');
   return ref.once('value').then(snap=>{
     const cur=snap.val()||{};
+    const _srvN=Object.keys(cur).filter(x=>cur[x]).length;
+    if(window._writeGuardCount && !window._writeGuardCount('dafter',_srvN,(list||[]).length)) return;
+    if(Array.isArray(cur)) return ref.set(_sanitizeForFB(list||[]));
     Object.keys(cur).forEach(k=>{ if(/^\d+$/.test(k)) upd[k]=null; });
     return ref.update(upd);
   });
@@ -12270,7 +12347,11 @@ function _repairSaveCase(idx){
 //  fail-open: لو الأرشيف أو اللوج ما اتحملوش، مفيش حجب.
 // ════════════════════════════════════════════════════════════════
 const NOTIF_GATE_SINCE = new Date('2026-12-26T03:45:00').getTime(); // من وقت النشر
-const NOTIF_GATE_SCOPE = 'all';   // 'all' = كل الإشعارات المستنية (قرار أحمد ٢٥ ديسمبر)
+const NOTIF_GATE_SCOPE = 'all';
+// عرض تجريبي فقط (٢٥ ديسمبر ٢٠٢٦): تقدر تحدد بداية البوابة من الجلسة عبر window.PLP_GATE_DEMO_SINCE
+// من غير أي كتابة في الداتا. لو مش متحدد، البوابة بتستخدم وقت النشر زي ما هي.
+let _notifGateSince = NOTIF_GATE_SINCE;
+function _gateSinceNow(){ const o=+(window.PLP_GATE_DEMO_SINCE||0); return o>0?o:_notifGateSince; }   // 'all' = كل الإشعارات المستنية (قرار أحمد ٢٥ ديسمبر)
 // مفيش حجب في نفس اليوم — الحجب يبدأ ٧:٠٠ ص من اليوم التالي لتاريخ الأرشفة
 let _notifList=null, _notifAllCache=null;
 function _notifDayKey(ms){
@@ -12296,7 +12377,7 @@ function _notifBundles(){
   arc.forEach(function(r,i){
     if(!r) return;
     const ts=+r.archivedAt||0;
-    if(ts<NOTIF_GATE_SINCE) return;
+    if(ts<_gateSinceNow()) return;
     if(NOTIF_GATE_SCOPE==='archiver' && String(r.archivedBy||'')!==me) return;
     const day=_notifDayKey(ts);
     const key=day+'|'+String(r.client||'');
@@ -12332,15 +12413,37 @@ function _notifBundles(){
   out.sort(function(a,b){ return a.last-b.last; });
   return out;
 }
-function _notifGateHide(){ const el=document.getElementById('plp-notif-gate'); if(el) el.remove(); }
-function _notifSection(title,color,items,renderer){
-  if(!items||!items.length) return '';
-  return '<div style="margin-top:10px"><div style="font-size:13px;font-weight:800;color:'+color+';border-bottom:1px solid #333;padding-bottom:4px;margin-bottom:6px">'+title+' ('+items.length+')</div>'
-    +items.map(renderer).join('')+'</div>';
+function _notifGateHide(){ const el=document.getElementById('plp-notif-gate'); if(el) el.remove(); try{ if(_notifGateTimer){ clearInterval(_notifGateTimer); _notifGateTimer=null; } }catch(e){} }
+// ===== البوابة: بسمة حجب كامل · الأدمن شوفة بس بزر إغلاق ومن غير منع كتابة (قرار أحمد ٢٥ ديسمبر ٢٠٢٦) =====
+// الإدارة بتشوف البوابة وتقفلها من غير حجب (أحمد + مريم). الحجب لبسمة بس.
+const NOTIF_VIEWER_IDS=['u_1795861768262'];   // مريم — role: admin
+function _notifIsAdmin(){
+  const u=window._currentUser||{};
+  return u.role==='admin'||NOTIF_VIEWER_IDS.indexOf(u.id)>=0||NOTIF_VIEWER_IDS.indexOf(u.uid)>=0;
+}
+function _notifGateUser(){
+  const u=window._currentUser||{};
+  if(!u.role) return false;
+  if(_notifIsAdmin()) return true;
+  const nm=(typeof _normUserName==='function')?_normUserName(u.name):(u.name||'');
+  return REPAIR_GATE_IDS.indexOf(u.id)>=0||REPAIR_GATE_IDS.indexOf(u.uid)>=0||REPAIR_GATE_IDS.indexOf(nm)>=0;
+}
+function _notifSig(all){
+  try{
+    const k=[].concat((all&&all.docs)||[],(all&&all.techs)||[],(all&&all.recs)||[],(all&&all.purs)||[])
+      .map(function(b){ return (b.kind||'')+'|'+(b.key||b.day||'')+'|'+(b.name||b.client||''); });
+    return k.sort().join(';');
+  }catch(e){ return ''; }
+}
+let _notifGateDismissedSig=null, _notifGateTimer=null, _notifGateRenderSig=null;
+function _notifGateClose(){
+  try{ _notifGateDismissedSig=_notifSig(_notifAllCache||_notifList); }catch(e){ _notifGateDismissedSig='x'; }
+  _notifGateHide();
 }
 function _notifGateShow(){
   const all=_notifAllCache||_notifList;
   if(!all) return;
+  _notifGateRenderSig=_notifSig(all);
   let el=document.getElementById('plp-notif-gate');
   if(!el){
     el=document.createElement('div'); el.id='plp-notif-gate';
@@ -12359,17 +12462,34 @@ function _notifGateShow(){
       +'<button style="'+btn+'background:#3b82f6;color:#fff" onclick="_techCardSend(\''+esc(b.name).replace(/'/g,'')+'\',\''+esc(b.day)+'\',\'salary\')">راتب</button></div></div>';
   });
   const recs=_notifSection('💵 مقبوضات عملاء','#22c55e',all.recs,function(b){
-    return '<div style="'+rowStyle+'"><div style="font-size:12.5px;line-height:1.7"><b>'+esc(b.name)+'</b> — '+b.amount+' ج<br><span style="color:#9aa4b2">'+esc(b.day)+'</span></div>'
-      +'<button style="'+btn+'" onclick="_notifSendReceipt(\''+esc(b.id)+'\')">كارت</button></div>';
+    return '<div style="'+rowStyle+'"><div style="font-size:12.5px;line-height:1.7"><b>'+esc(b.name)+'</b> — '+fmt(b.amount)+' ج ('+b.count+' حركة)<br><span style="color:#9aa4b2">'+esc(b.day)+'</span></div>'
+      +'<button style="'+btn+'" onclick="_notifSendReceiptDay(\''+esc(b.name).replace(/'/g,'')+'\',\''+esc(b.day)+'\')">كارت</button></div>';
   });
   const purs=_notifSection('🧾 مشتريات — رسالة للمورد','#f59e0b',all.purs,function(b){
     return '<div style="'+rowStyle+'"><div style="font-size:12.5px;line-height:1.7"><b>'+esc(b.name)+'</b> — '+b.items+' صنف — '+b.total+' ج<br><span style="color:#9aa4b2">'+esc(b.day)+'</span></div>'
       +'<button style="'+btn+'" onclick="_notifSendPurchase(\''+esc(b.id)+'\')">رسالة</button></div>';
   });
   el.innerHTML='<div style="background:#12151b;border:1px solid #333;border-radius:14px;max-width:720px;width:100%;max-height:90vh;overflow:auto;padding:16px">'
-    +'<div style="font-size:15px;font-weight:800;color:#fbbf24;margin-bottom:4px">📨 إشعارات مستنية</div>'
-    +'<div style="font-size:12px;color:#9aa4b2;margin-bottom:6px">'+all.total+' بند. لازم تبعت الإشعار لكل واحد قبل أي إدخال جديد.</div>'
+    +'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px">'
+    +'<div style="font-size:15px;font-weight:800;color:#fbbf24">📨 إشعارات مستنية</div>'
+    +(_notifIsAdmin()?'<button onclick="_notifGateClose()" style="background:#1b1f27;border:1px solid #444;color:#c7cdd6;border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12px;cursor:pointer;white-space:nowrap">✕ إغلاق</button>':'')
+    +'</div>'
+    +'<div style="font-size:12px;color:#9aa4b2;margin-bottom:6px">'+all.total+' بند. '+(_notifIsAdmin()?'للمراجعة — تقدر تقفلها وتكمل شغلك.':'لازم تبعت الإشعار لكل واحد قبل أي إدخال جديد.')+'</div>'
     +docs+techs+recs+purs+'</div>';
+  // تحديث تلقائي: أي بند بيتشال من الداتا يختفي من البوابة لوحده
+  if(!_notifGateTimer){
+    _notifGateTimer=setInterval(function(){
+      try{
+        if(!document.getElementById('plp-notif-gate')){ clearInterval(_notifGateTimer); _notifGateTimer=null; return; }
+        _notifAllCache=_notifAll();
+        _notifList=(_notifAllCache&&_notifAllCache.total)?_notifAllCache:null;
+        if(_notifAllCache&&_notifAllCache.total){
+          if(_notifIsAdmin()&&_notifSig(_notifAllCache)===_notifGateDismissedSig){ _notifGateHide(); return; }
+          if(_notifSig(_notifAllCache)!==_notifGateRenderSig) _notifGateShow();
+        } else { _notifGateHide(); }
+      }catch(e){}
+    },20000);
+  }
 }
 function _notifSendDoc(client,idsLen){
   const all=_notifAllCache||_notifList; if(!all) return;
@@ -12378,7 +12498,9 @@ function _notifSendDoc(client,idsLen){
   try{ openMultiInvNotifModal([{name:b.client||'',phone:b.phone||'',ids:b.rows.map(function(x){ return x.row.id; })}]); }catch(e){ toast('تعذّر فتح نافذة الإشعار','err'); }
 }
 function _notifSendReceipt(id){
-  try{ shareTrReceiptImage(id); _ackWrite('tr',id,{}); }catch(e){ toast('تعذّر فتح الكارت','err'); }
+  const t=_plpArr(DB.get('treasury')).find(function(x){ return x&&x.id===id; });
+  if(!t){ toast('الحركة غير موجودة','err'); return; }
+  _notifSendReceiptDay(t.accName||'-',String(t.date||'').slice(0,10)||_notifDayKey(+t.createdAt||Date.now()));
 }
 function _notifSendPurchase(key){
   try{
@@ -12664,7 +12786,7 @@ function _notifTechBundles(){
   const map={};
   arc.forEach(function(r){
     if(!r) return;
-    const ts=+r.archivedAt||0; if(ts<NOTIF_GATE_SINCE) return;
+    const ts=+r.archivedAt||0; if(ts<_gateSinceNow()) return;
     const day=_notifDayKey(ts);
     const t=r.technicians||{};
     Object.keys(t).forEach(function(st){
@@ -12683,17 +12805,40 @@ function _notifTechBundles(){
 function _notifReceiptItems(){
   const trRaw=DB.get('treasury'); if(trRaw==null) return null;
   const tr=_plpArr(trRaw);
-  const out=[];
+  const map={};
   tr.forEach(function(t){
     if(!t) return;
     if(t.accType!=='client'||t.type!=='in') return;
-    const ts=+t.createdAt||0; if(ts<NOTIF_GATE_SINCE) return;
-    if(_ackHas('tr',t.id)) return;
-    const day=_notifDayKey(ts);
+    const ts=+t.createdAt||0; if(ts<_gateSinceNow()) return;
+    const day=String(t.date||'').slice(0,10)||_notifDayKey(ts);
+    const key=(t.accName||'-')+'|'+day;
+    if(_ackHas('tr',key)) return;
     if(Date.now()<_notifBlockAt(day)) return;
-    out.push({kind:'tr',key:t.id,id:t.id,name:t.accName||'',amount:+t.amount||0,day:day,last:ts});
+    const b=map[key]||(map[key]={kind:'tr',key:key,name:t.accName||'-',day:day,amount:0,count:0,ids:[],last:0});
+    b.amount+=(+t.amount||0); b.count++; b.ids.push(t.id); b.last=Math.max(b.last,ts);
   });
-  return out;
+  return Object.keys(map).map(function(k){ return map[k]; });
+}
+function _trRowsForDay(name,day){
+  return _plpArr(DB.get('treasury')).filter(function(t){
+    return t&&t.accType==='client'&&t.type==='in'&&(t.accName||'-')===name&&(String(t.date||'').slice(0,10)===String(day));
+  });
+}
+function _trClientPhone(name){
+  try{
+    const cl=(DB.get('clients')||[]).find(function(c){ return c&&c.name===name; })||{};
+    return _firstValidPhone(cl.wa,cl.phone)||'';
+  }catch(e){ return ''; }
+}
+function _notifSendReceiptDay(name,day){
+  // التجميع في البوابة بس (لكل عميل + يوم). الكارت هو كارت إشعار الحركة المالية المعتمد زي ما هو، بدون أي تعديل.
+  try{
+    const rows=_trRowsForDay(name,day).slice().sort(function(a,b){ return (+a.createdAt||0)-(+b.createdAt||0); });
+    if(!rows.length){ toast('مفيش مقبوضات في اليوم ده','err'); return; }
+    const tr=rows[rows.length-1];
+    shareTrReceiptImage(tr.id);
+    _ackWrite('tr',name+'|'+day,{amount:rows.reduce(function(s,t){ return s+(+t.amount||0); },0),count:rows.length});
+  }catch(e){ toast('تعذّر فتح الكارت','err'); }
 }
 function _notifPurchaseItems(){
   const psRaw=DB.get('purchases'); if(psRaw==null) return null;
@@ -12703,7 +12848,7 @@ function _notifPurchaseItems(){
     if(!p) return;
     const d=String(p.date||''); if(!d) return;
     const ts=new Date(d+'T10:00:00').getTime();
-    if(ts<NOTIF_GATE_SINCE) return;
+    if(ts<_gateSinceNow()) return;
     const key=String(p.masterId||p.id||'');
     if(!key) return;
     const b=map[key]||(map[key]={kind:'pur',key:key,id:key,name:p.supName||'',material:p.material||'',items:0,total:0,day:d,last:0});
@@ -12724,17 +12869,24 @@ function _notifAll(){
   return {docs:docs,techs:techs,recs:recs,purs:purs,total:docs.length+techs.length+recs.length+purs.length};
 }
 function _gatesCheck(){
-  if(!_repairGateUser()){ _repairGateHide(); _stmtHide(); _notifGateHide(); return; }
-  if(_stmtNeeded()){ _repairGateHide(); _notifGateHide(); _stmtShow(); return; }
-  _stmtHide();
-  let list=null; try{ list=_repairListBuild(); }catch(e){ list=null; }
-  _repairList=list;
-  if(list&&list.length){ _notifGateHide(); _repairGateShow(); return; }
-  _repairGateHide();
+  const _adm=_notifIsAdmin();
+  if(!_repairGateUser()&&!_adm){ _repairGateHide(); _stmtHide(); _notifGateHide(); return; }
+  if(!_adm){
+    if(_stmtNeeded()){ _repairGateHide(); _notifGateHide(); _stmtShow(); return; }
+    _stmtHide();
+    let list=null; try{ list=_repairListBuild(); }catch(e){ list=null; }
+    _repairList=list;
+    if(list&&list.length){ _notifGateHide(); _repairGateShow(); return; }
+    _repairGateHide();
+  }
   let all=null; try{ all=_notifAll(); }catch(e){ all=null; }
   _notifAllCache=all;
   _notifList=(all&&all.total)?all:null;
-  if(all&&all.total){ _notifGateShow(); return; }
+  if(all&&all.total){
+    if(_adm&&_notifSig(all)===_notifGateDismissedSig){ _notifGateHide(); return; }
+    _notifGateShow(); return;
+  }
+  _notifGateDismissedSig=null;
   _notifGateHide();
 }
 // الخط التاني: منع الكتابة لو البوابة شغالة (لو حد لعب في الواجهة)
@@ -13085,7 +13237,7 @@ function sendTrNotif(id){
   if(!phone){toast('لا يوجد رقم واتساب صحيح لهذا العميل','err');return;}
   wa(phone,msg,{client:tr.accName,type:'wa-fin',page:'الخزنة'});
   // تسجيل في notif_ack عشان بند المقبوضات يخرج من بوابة الإشعارات أوتوماتيك
-  try{ if(tr.accType==='client'&&tr.type==='in') _ackWrite('tr',tr.id,{amount:+tr.amount||0,day:String(tr.date||'').slice(0,10)}); }catch(e){}
+  try{ if(tr.accType==='client'&&tr.type==='in'){ const _d=String(tr.date||'').slice(0,10)||_notifDayKey(Date.now()); _ackWrite('tr',(tr.accName||'-')+'|'+_d,{amount:+tr.amount||0,day:_d}); } }catch(e){}
 }
 
 // ===== #FEAT-FIN-NOTICE-IMAGE: إشعار حركة مالية (تصميم بنفسجي/تركواز حيوي — نسخة v2) =====
@@ -29775,7 +29927,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261225-9';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261225-12';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
