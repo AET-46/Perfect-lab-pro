@@ -26268,7 +26268,20 @@ function _buildDocImageBlob(html,cb,pixelRatio){
         window.htmlToImage.toBlob(holder,{pixelRatio:_pr4k,backgroundColor:'#f0f2f7',type:'image/jpeg',quality:0.95}).then(function(blob){
           holder.remove();overlay.remove();
           if(!blob){toast('❌ تعذّر إنشاء الصورة','err');return;}
-          cb(blob);
+          // FIX #CARD-4K-JPEG: تحويل لـJPEG جودة عالية (حجم معقول للواتساب) — PNG 4K كان بيطلع ١١ ميجا
+          try{
+            var _iu=URL.createObjectURL(blob);
+            var _img=new Image();
+            _img.onload=function(){
+              try{
+                var _cv=document.createElement('canvas');_cv.width=_img.naturalWidth;_cv.height=_img.naturalHeight;
+                var _cx=_cv.getContext('2d');_cx.fillStyle='#f0f2f7';_cx.fillRect(0,0,_cv.width,_cv.height);_cx.drawImage(_img,0,0);
+                _cv.toBlob(function(jb){ URL.revokeObjectURL(_iu); cb(jb||blob); },'image/jpeg',0.92);
+              }catch(e){ URL.revokeObjectURL(_iu); cb(blob); }
+            };
+            _img.onerror=function(){ URL.revokeObjectURL(_iu); cb(blob); };
+            _img.src=_iu;
+          }catch(e){ cb(blob); }
         }).catch(function(e){
           if(holder.parentNode)holder.remove();
           if(overlay.parentNode)overlay.remove();
