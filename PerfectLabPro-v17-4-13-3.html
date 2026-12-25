@@ -5388,7 +5388,7 @@ function _treasuryValToArray(v){
 // إعادة المزامنة اليدوية بيرمي "map is not a function"). الحل: نفس دالة التطبيع
 // المستخدمة للخزنة (_treasuryValToArray منطقها عام أصلاً رغم اسمها)، مطبَّقة الآن
 // على أي مفتاح مخزَّن بنفس الأسلوب الجراحي.
-const KEYED_LIST_KEYS = ['sup_payments','purchases','prospects','prospect_visits','delegatePendingNewCases','delegatePendingCollections','delegatePendingProofReturns','delegateHandoverLog','deliveryFlags','delegateLateReasons'];
+const KEYED_LIST_KEYS = ['sup_payments','purchases','prospects','prospect_visits','delegatePendingNewCases','delegatePendingCollections','delegatePendingProofReturns','delegateHandoverLog','deliveryFlags','delegateLateReasons','dafter','proof'];
 // ===== DB — Firebase Realtime Database + localStorage cache =====
 const DB = {
   _c: {},
@@ -6172,7 +6172,7 @@ function _dgConfirmProofMatch(){
   const proofList=DB.get('proof')||[];
   const idSet=new Set(checkedIds);
   const updated=proofList.map(p=>idSet.has(String(p.id))?{...p,returnedFromClient:true,returnedFromClientAt:today()}:p);
-  DB.set('proof',updated);
+  _listRowWrite('proof',updated);
   if(document.getElementById('pg-proof')?.classList.contains('active'))renderProof();
   const newMatched=(r.matchedCount||0)+checkedIds.length;
   const isDone=newMatched>=(r.count||0);
@@ -6566,6 +6566,37 @@ function _lightSig(rec){
   const out={};
   for(const k in rec) out[k]=_lightSigVal(rec[k]);
   return JSON.stringify(out);
+}
+// FIX #DAFTER-PERROW: الكتابة صف صف بدل ما كل جهاز يكتب مصفوفة الدفتر كلها فوق السيرفر
+// (ده اللي مسح 8 حالات 23/12). العقدة بتتحول من array لمفاتيح id، فلازم في نفس الكتابة:
+// (أ) مسح المفاتيح الرقمية القديمة، (ب) تطبيع القراءة عبر KEYED_LIST_KEYS.
+// FIX #LIST-PERROW: نفس منطق _dafterRowWrite لكن لأي قايمة. بيمنع أي جهاز بكاش قديم
+// من كتابة قايمته القديمة فوق السيرفر (اللي ضيّعت حالات بروفة وأرقام حالات 24/12).
+function _listRowWrite(key, list, delIds){
+  DB._c[key]=list;
+  try{localStorage.setItem('plp_'+key, JSON.stringify(list));}catch(e){}
+  window._lastLocalWrite=Date.now();
+  if(!_fbRTDB) return Promise.resolve();
+  const upd={};
+  (list||[]).forEach((r,i)=>{ if(r) upd[String(r.id!=null?r.id:('idx'+i))]=_sanitizeForFB(r); });
+  (delIds||[]).forEach(id=>{ if(id!=null) upd[String(id)]=null; });
+  const ref=_fbRTDB.ref('data/shared/'+key);
+  return ref.once('value').then(snap=>{
+    const cur=snap.val()||{};
+    Object.keys(cur).forEach(k=>{ if(/^\d+$/.test(k)) upd[k]=null; });
+    return ref.update(upd);
+  }).catch(e=>{ console.warn(key+' row write:', e.code||e); DB._notifySyncFail(); });
+}
+function _dafterRowWrite(list, delIds){
+  const upd={};
+  (list||[]).forEach((r,i)=>{ if(!r) return; upd[String(r.id!=null?r.id:('idx'+i))]=_sanitizeForFB(r); });
+  (delIds||[]).forEach(id=>{ if(id!=null) upd[String(id)]=null; });
+  const ref=_fbRTDB.ref('data/shared/dafter');
+  return ref.once('value').then(snap=>{
+    const cur=snap.val()||{};
+    Object.keys(cur).forEach(k=>{ if(/^\d+$/.test(k)) upd[k]=null; });
+    return ref.update(upd);
+  });
 }
 function _saveKeyedList(key, list){
   const prevList = _keyedPrevSnapshot[key] || [];
@@ -10785,11 +10816,11 @@ function saveDafter(){
   // للسيرفر. الحل: تعقيم قبل الإرسال + تنبيه فعلي + إعادة محاولة تلقائية مرة واحدة.
   if(_fbRTDB){
     try{
-      _fbRTDB.ref('data/shared/dafter').set(_sanitizeForFB(list)).catch(e=>{
+      _dafterRowWrite(list).catch(e=>{
         console.warn('dafter write:',e.code||e);
         // إعادة محاولة تلقائية واحدة بعد ثانيتين قبل ما نعتبرها فشلت فعلاً
         setTimeout(()=>{
-          _fbRTDB.ref('data/shared/dafter').set(_sanitizeForFB(DB._c['dafter'])).catch(e2=>{
+          _dafterRowWrite(DB._c['dafter']).catch(e2=>{
             console.warn('dafter write retry failed:',e2.code||e2);
             DB._notifySyncFail();
           });
@@ -10929,7 +10960,7 @@ function delSelDafter(){
   }
   confirm2('حذف',`حذف ${ids.length}؟`,()=>{
     logActivity('dafter.delete',{count:ids.length,client:rows[0]?.client||'-',caseId:rows[0]?.caseId||'-',note:rows.map(r=>r.client+'#'+r.caseId).join(', '),before:rows.map(r=>snapshotFields(r,['client','product','qty','price','total','date','noteName','phone']))});
-    DB.set('dafter',all.filter(x=>!ids.includes(x.id)));renderDafter();updateBadges();toast('تم الحذف')
+    _dafterRowWrite(all.filter(x=>!ids.includes(x.id)),ids);renderDafter();updateBadges();toast('تم الحذف')
   })
 }
 function moveToProof(){
@@ -11043,7 +11074,7 @@ function _moveRowsToProof(assigned,notes){
     p.push(rec);
   });
   const newD=d.filter(x=>!_taIds.includes(x.id));
-  DB.set('dafter',newD);DB.set('proof',p);
+  _dafterRowWrite(newD,_taIds);_listRowWrite('proof',p);
   // FIX: update cache immediately after write
   DB._c['dafter']=newD;DB._c['proof']=p;
   const _asgNote=Object.entries(_asg).filter(([,v])=>v).map(([st,v])=>st+' ← '+v).join(' | ');
@@ -11072,7 +11103,7 @@ function toggleProofPayApproval(id){
     DB.set('tech_prepay',_techPrepayList().filter(e=>!(e.via==='proof_assign'&&e.payKey===payKey)));
   }
   const upd=list.map(x=>x.id===id?{...x,payKey,techPayApproved:next,techPayApprovedAt:next?Date.now():null,techPayApprovedBy:next?_user:''}:x);
-  DB.set('proof',upd);DB._c['proof']=upd;
+  _listRowWrite('proof',upd);
   try{logActivity('proof.techpay.approve',{client:r.client||'-',caseId:r.caseId||'-',note:(next?'تأكيد واحتساب':'إلغاء تأكيد واحتساب')+' حساب الفني: '+picks.map(p=>p.stage+' ← '+p.tech).join(' | ')});}catch(e){}
   renderProof();
   try{if(document.getElementById('tech-rep-out'))renderTechReport();}catch(_){}
@@ -11186,8 +11217,7 @@ function saveProof(){
   const data={...ex,teeth:_teethNorm(_pfTeeth),client,clientId,phone:document.getElementById('pf-phone').value,product,productId:productId||ex.productId||'',color:document.getElementById('pf-color').value,qty,price,grossTotal:qty*price,total:qty*price,date:document.getElementById('pf-date').value,notes:document.getElementById('pf-notes').value,noteName:noteNameVal,delegate:document.getElementById('pf-delegate').value,delegateId:_dgIdByName(document.getElementById('pf-delegate').value)};
   let list=DB.get('proof')||[];
   list=list.map(x=>x.id===_pfId?data:x);
-  DB.set('proof',list);
-  DB._c['proof']=list; // FIX #PROOF-CACHE: تحديث الكاش فوراً
+  _listRowWrite('proof',list); // FIX #PROOF-CACHE: تحديث الكاش فوراً
   logActivity('proof.edit',{client:data.client,caseId:data.caseId,product:data.product,before:snapshotFields(ex,['client','product','qty','price','total','date','noteName']),after:snapshotFields(data,['client','product','qty','price','total','date','noteName'])});
   closeOv('ov-proof');renderProof();updateBadges();toast('تم التعديل ✅');
 }
@@ -11703,7 +11733,7 @@ function returnToDafter(){
   const _ppA=_ppB.filter(e=>!(e.via==='proof_assign'&&_retKeys.has(e.payKey)));
   if(_ppA.length!==_ppB.length)DB.set('tech_prepay',_ppA);
   const newPf=pf.filter(x=>!ids.includes(x.id));
-  DB.set('proof',newPf);DB.set('dafter',d);
+  _listRowWrite('proof',newPf,ids);_dafterRowWrite(d);
   // FIX: update cache immediately after write
   DB._c['proof']=newPf;DB._c['dafter']=d;
   window._lastLocalWrite=Date.now();
@@ -12047,7 +12077,7 @@ function returnToProof(){
     return {...clean, returnedFrom:'archive', returnedAt:_retAt, payFactor};
   }));
   const newArc=arc.filter(x=>!ids.includes(x.id));
-  DB.set('archive',newArc);DB.set('proof',pf);
+  DB.set('archive',newArc);_listRowWrite('proof',pf,ids);
   // FIX: update cache immediately after write
   DB._c['archive']=newArc;DB._c['proof']=pf;
   window._lastLocalWrite=Date.now();
@@ -17415,7 +17445,7 @@ function savePrepay(){
   }
   if(!picks.length){toast('اختار فني لمرحلة واحدة على الأقل','err');return;}
   const res=_addPrepayEntries(r,picks,document.getElementById('pp-notes').value);
-  if(res.added)DB.set('proof',proofs.map(x=>x.id===r.id?{...x,payKey:res.payKey,techPayApproved:true,techPayApprovedAt:Date.now(),techPayApprovedBy:(window._currentUser&&(window._currentUser.name||window._currentUser.uname))||''}:x));
+  if(res.added)_listRowWrite('proof',proofs.map(x=>x.id===r.id?{...x,payKey:res.payKey,techPayApproved:true,techPayApprovedAt:Date.now(),techPayApprovedBy:(window._currentUser&&(window._currentUser.name||window._currentUser.uname))||''}:x));
   if(res.added)logActivity('tech.prepay',{client:r.client||'-',note:'احتساب مبكر: '+picks.map(p=>p.stage+' ← '+p.tech).join(' | ')});
   closeOv('ov-prepay');
   renderProof();
@@ -17435,7 +17465,7 @@ function undoPrepay(id){
         const _pf=DB.get('proof')||[];
         if(_pf.some(x=>(x.payKey||x.id)===e.payKey)){
           const _upd=_pf.map(x=>(x.payKey||x.id)===e.payKey?{...x,techPayApproved:false,techPayApprovedAt:null,techPayApprovedBy:''}:x);
-          DB.set('proof',_upd);DB._c['proof']=_upd;
+          _listRowWrite('proof',_upd);
         }
       }
     }catch(_){}
@@ -28935,7 +28965,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261223-6';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261225-1';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
