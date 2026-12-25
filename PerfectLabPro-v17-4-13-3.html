@@ -6448,7 +6448,7 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261225-15';
+window._plpGuardBuild = 'u20261225-17';
 (function(){
   var STALE_MS = 20*60*1000;
   function bnum(b){ var m=/u(\d{8})-(\d+)/.exec(String(b||'')); return m?((+m[1])*1000+(+m[2])):0; }
@@ -12251,8 +12251,17 @@ function _repairListBuild(){
   });
   return out;
 }
+// عدد بنود الإشعارات المستحقة للحجب (اللي وقت حجبها — ٧ الصبح من اليوم التالي — عدّى).
+// العرض في البوابة بيبقى فوري لكل البنود، لكن الحجب للبنود المستحقة بس ولحساب بسمة بس.
+function _notifDueCount(){
+  try{
+    const all=_notifList; if(!all||!all.total) return 0;
+    const list=[].concat(all.docs||[],all.techs||[],all.recs||[],all.purs||[]);
+    return list.filter(function(b){ return b&&b.day&&Date.now()>=_notifBlockAt(b.day); }).length;
+  }catch(e){ return 0; }
+}
 function _repairBlocked(){
-  return _repairGateUser()&&!_repairBusy&&((Array.isArray(_repairList)&&_repairList.length>0)||(Array.isArray(_notifList)&&_notifList.length>0)||_stmtNeeded());
+  return _repairGateUser()&&!_repairBusy&&((Array.isArray(_repairList)&&_repairList.length>0)||_notifDueCount()>0||_stmtNeeded());
 }
 function _repairGateCheck(){ try{ return _gatesCheck(); }catch(e){} }
 function _repairGateCheckLegacy(){
@@ -12360,7 +12369,7 @@ function _repairSaveCase(idx){
 //  مصدر الحقيقة: data/shared/notif_log (الأرقام + الوقت + مين بعت).
 //  fail-open: لو الأرشيف أو اللوج ما اتحملوش، مفيش حجب.
 // ════════════════════════════════════════════════════════════════
-const NOTIF_GATE_SINCE = new Date('2026-12-26T03:45:00').getTime(); // من وقت النشر
+const NOTIF_GATE_SINCE = new Date('2026-12-25T00:00:00').getTime(); // من بداية ٢٥ ديسمبر (شغل النهاردة يظهر فورًا)
 const NOTIF_GATE_SCOPE = 'all';
 // عرض تجريبي فقط (٢٥ ديسمبر ٢٠٢٦): تقدر تحدد بداية البوابة من الجلسة عبر window.PLP_GATE_DEMO_SINCE
 // من غير أي كتابة في الداتا. لو مش متحدد، البوابة بتستخدم وقت النشر زي ما هي.
@@ -12391,7 +12400,7 @@ function _notifBundles(){
   arc.forEach(function(r,i){
     if(!r) return;
     const ts=+r.archivedAt||0;
-    if(ts<_gateSinceNow()) return;
+    if(!_gateVisibleForAdmin() && ts<_gateSinceNow()) return;
     if(NOTIF_GATE_SCOPE==='archiver' && String(r.archivedBy||'')!==me) return;
     const day=_notifDayKey(ts);
     const key=day+'|'+String(r.client||'');
@@ -12421,7 +12430,6 @@ function _notifBundles(){
     });
     if(sent) return;
     if(_ackHas('doc',b.day+'|'+b.client)) return;   // اتبعت واتسجل في notif_ack
-    if(now<_notifBlockAt(b.day)) return;   // لسه قبل ٧ الصبح من اليوم التالي
     out.push(b);
   });
   out.sort(function(a,b){ return a.last-b.last; });
@@ -12442,6 +12450,9 @@ function _notifGateUser(){
   const nm=(typeof _normUserName==='function')?_normUserName(u.name):(u.name||'');
   return REPAIR_GATE_IDS.indexOf(u.id)>=0||REPAIR_GATE_IDS.indexOf(u.uid)>=0||REPAIR_GATE_IDS.indexOf(nm)>=0;
 }
+// الأدمن بيشوف كل البنود المستنية (شغل النهاردة كمان) للمراجعة — من غير حجب.
+// بسمة زي ما هي: البند يظهر بعد ما وقت الحجب بتاعه (٧ الصبح من اليوم التالي) يعدّي.
+function _gateVisibleForAdmin(){ try{ return _notifIsAdmin(); }catch(e){ return false; } }
 function _notifSig(all){
   try{
     const k=[].concat((all&&all.docs)||[],(all&&all.techs)||[],(all&&all.recs)||[],(all&&all.purs)||[])
@@ -12805,7 +12816,7 @@ function _notifTechBundles(){
   const map={};
   arc.forEach(function(r){
     if(!r) return;
-    const ts=+r.archivedAt||0; if(ts<_gateSinceNow()) return;
+    const ts=+r.archivedAt||0; if(!_gateVisibleForAdmin() && ts<_gateSinceNow()) return;
     const day=_notifDayKey(ts);
     const t=r.technicians||{};
     Object.keys(t).forEach(function(st){
@@ -12818,7 +12829,7 @@ function _notifTechBundles(){
   });
   return Object.keys(map).map(function(k){ return map[k]; }).filter(function(b){
     if(_ackHas('tech',b.key)) return false;
-    return Date.now()>=_notifBlockAt(b.day);
+    return true;   // العرض فورًا — الحجب لوحده اللي بيستنى ٧ الصبح
   });
 }
 function _notifReceiptItems(){
@@ -12828,11 +12839,10 @@ function _notifReceiptItems(){
   tr.forEach(function(t){
     if(!t) return;
     if(t.accType!=='client'||t.type!=='in') return;
-    const ts=+t.createdAt||0; if(ts<_gateSinceNow()) return;
+    const ts=+t.createdAt||0; if(!_gateVisibleForAdmin() && ts<_gateSinceNow()) return;
     const day=String(t.date||'').slice(0,10)||_notifDayKey(ts);
     const key=(t.accName||'-')+'|'+day;
     if(_ackHas('tr',key)) return;
-    if(Date.now()<_notifBlockAt(day)) return;
     const b=map[key]||(map[key]={kind:'tr',key:key,name:t.accName||'-',day:day,amount:0,count:0,ids:[],last:0});
     b.amount+=(+t.amount||0); b.count++; b.ids.push(t.id); b.last=Math.max(b.last,ts);
   });
@@ -12867,7 +12877,7 @@ function _notifPurchaseItems(){
     if(!p) return;
     const d=String(p.date||''); if(!d) return;
     const ts=new Date(d+'T10:00:00').getTime();
-    if(ts<_gateSinceNow()) return;
+    if(!_gateVisibleForAdmin() && ts<_gateSinceNow()) return;
     const key=String(p.masterId||p.id||'');
     if(!key) return;
     const b=map[key]||(map[key]={kind:'pur',key:key,id:key,name:p.supName||'',material:p.material||'',items:0,total:0,day:d,last:0});
@@ -12876,7 +12886,7 @@ function _notifPurchaseItems(){
   });
   return Object.keys(map).map(function(k){ return map[k]; }).filter(function(b){
     if(_ackHas('pur',b.key)) return false;
-    return Date.now()>=_notifBlockAt(b.day);
+    return true;   // العرض فورًا — الحجب لوحده اللي بيستنى ٧ الصبح
   });
 }
 function _notifAll(){
@@ -29946,7 +29956,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261225-15';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261225-17';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
