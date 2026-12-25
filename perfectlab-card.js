@@ -335,8 +335,8 @@
     return 'د ' + s;
   }
 
-  function headBlock(ctx, T, y, chipTxt, chipIcon, client, date, HEAD, x0, xw, rinset) {
-    client = dname(client);
+  function headBlock(ctx, T, y, chipTxt, chipIcon, client, date, HEAD, x0, xw, rinset, rawName) {
+    client = rawName ? String(client || '') : dname(client);
     x0 = x0 === undefined ? CX : x0;
     xw = xw === undefined ? CW : xw;
     rinset = rinset === undefined ? 36 : rinset;
@@ -667,12 +667,37 @@
     var X0 = 28, XW = W - 2 * X0;
     var HEAD = 232, CH = 50, GAP = 26, RH_S = 108, MB_H = 138, FOOT = 132;
     var sales = data.cases || [];
-    var H = X0 + HEAD + GAP + (CH + 16 + sales.length * RH_S) + GAP + MB_H + GAP + GAP + FOOT + X0;
+    // FIX #CARD-TILES-NOTE (٢٦ ديسمبر): شرائح ملخص اختيارية تحت الهيدر + سطر ملاحظة تحت بلوك الفلوس
+    var tiles = data.tiles || [];
+    var noteLines = data.note ? String(data.note).split('\n') : [];
+    var TILES_H = tiles.length ? 132 : 0;
+    var NOTE_H = noteLines.length ? (34 + noteLines.length * 34) : 0;
+    var H = X0 + HEAD + GAP + (TILES_H ? TILES_H + GAP : 0) + (CH + 16 + sales.length * RH_S) + GAP + MB_H
+          + (NOTE_H ? NOTE_H + GAP : 0) + GAP + FOOT + X0;
     var mk = makeCanvas(H, S), ctx = mk.ctx;
     baseCanvas(ctx, T, H);
 
-    headBlock(ctx, T, X0, data.headChip || 'إشعار فاتورة', data.headIcon || 'doc', client.name, data.date, HEAD, X0, XW, 40);
+    headBlock(ctx, T, X0, data.headChip || 'إشعار فاتورة', data.headIcon || 'doc', client.name, data.date, HEAD, X0, XW, 40, data.rawName);
     var y = X0 + HEAD + GAP;
+
+    if (tiles.length) {
+      var tb = [X0, y, X0 + XW, y + TILES_H - 10];
+      block(ctx, T, tb, 28, true);
+      var nseg = tiles.length, segw = (tb[2] - tb[0]) / nseg;
+      tiles.forEach(function (tl, i) {
+        var cxr = tb[2] - segw * i, cxm = cxr - segw / 2;
+        if (i) {
+          ctx.strokeStyle = rgb(T.sep); ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(cxr, tb[1] + 24); ctx.lineTo(cxr, tb[3] - 24); ctx.stroke();
+        }
+        var vs = 40, ls = 20;
+        var vw = mxw(ctx, String(tl.value), vs, true);
+        mxt(ctx, cxm - vw / 2, tb[1] + 66, String(tl.value), vs, rgb(T.ink), true);
+        var lw = mxw(ctx, String(tl.label), ls, false);
+        mxt(ctx, cxm - lw / 2, tb[1] + 102, String(tl.label), ls, rgb(T.muted), false);
+      });
+      y += TILES_H + GAP;
+    }
 
     /* شريحة القسم */
     chip(ctx, X0 + XW - 40, y, data.title || ('فواتير (%d)').replace('%d', sales.length), 'doc', T, CH);
@@ -797,6 +822,13 @@
     });
 
     y = mb[3] + GAP;
+    if (noteLines.length) {
+      noteLines.forEach(function (line, i) {
+        var ns = 21, w = mxw(ctx, line, ns, false);
+        mxt(ctx, (X0 + XW) / 2 - w / 2, y + 26 + i * 34, line, ns, rgb(T.muted), false);
+      });
+      y += NOTE_H;
+    }
     footerBlock(ctx, T, y, X0, XW);
     /* اتشالت اللمعة القطرية البيضا اللي كانت بتعدي على الكارت كله */
     return pageFloat(mk.cv, S);

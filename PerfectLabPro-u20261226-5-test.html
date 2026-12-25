@@ -12784,10 +12784,14 @@ function _techCardSend(name,day,mode){
   const spent=(+paid.total||0);
   const rest=earned-spent;
   const labels=['شغل الشهر','اتصرف',(rest<-0.005?'مدفوع زيادة':'الباقي له')];
-  const payload={type:'invoice',clientName:name,date:day,rows:rows,
+  // FIX #TECH-CARD-DETAILS: من غير بادئة «د» + شرائح ملخص (حالات/وحدات اليوم/وحدات الشهر) + سطر السلف والدفعات
+  const nm=String(name||'').replace(/^\s*(د\/|د\.|دكتور|د)\s+/,'').trim()||String(name||'');
+  const tiles=[{label:'عدد الحالات',value:(dd.cases||[]).length},{label:'وحدات اليوم',value:(+dd.units||0)},{label:'وحدات الشهر',value:(+monthUnits||0)}];
+  const note='سلف: '+fmt(paid.adv||0)+' ج · دفعات: '+fmt(paid.pay||0)+' ج';
+  const payload={type:'invoice',clientName:nm,date:day,rows:rows,
     totals:{before:earned,invoice:spent,due:Math.abs(rest)},
     title:(mode==='pct'?'كارت حساب فني — ':'كارت راتب فني — ')+day,
-    headChip:'إشعار فني',headIcon:'doc',moneyLabels:labels,scale:_CARD_SCALE};
+    headChip:'إشعار فني',headIcon:'doc',moneyLabels:labels,tiles:tiles,note:note,rawName:true,scale:_CARD_SCALE};
   _cardLoading(true);
   _loadPLCard(function(err){
     if(err||!window.PLCard){ _cardLoading(false); toast('❌ تعذّر تحميل التصميم — تأكد من الإنترنت','err'); return; }
@@ -12795,7 +12799,7 @@ function _techCardSend(name,day,mode){
       _cardLoading(false);
       try{
         var blob=_dataURLtoBlob(u);
-        _cardPreview(blob,_cardFileName('tech'),{type:'tech',clientName:name,phone:_firstValidPhone(tech.wa,tech.phone)||'',noAckIds:true});
+        _cardPreview(blob,_cardFileName('tech'),{type:'tech',clientName:nm,phone:_firstValidPhone(tech.wa,tech.phone)||'',noAckIds:true});
         _ackWrite('tech',name+'|'+day,{day:day,tech:name,mode:(mode==='salary'?'salary':'pct')});
       }catch(e){ toast('تعذّر بناء كارت الفني','err'); console.warn('tech card',e); }
     }).catch(function(e){ _cardLoading(false); toast('❌ تعذّر تجهيز الكارت','err'); console.warn('tech card',e); });
