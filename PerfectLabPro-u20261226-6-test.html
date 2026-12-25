@@ -26262,7 +26262,10 @@ function _buildDocImageBlob(html,cb,pixelRatio){
       new Promise(function(res){setTimeout(res,400);})
     ]).then(function(){
       setTimeout(function(){
-        window.htmlToImage.toBlob(holder,{pixelRatio:pr,backgroundColor:'#f0f2f7'}).then(function(blob){
+        // FIX #CARD-4K: العرض النهائي 3840 بكسل دايماً (بغض النظر عن عرض المستند) + JPEG بجودة عالية
+        var _w=Math.max(1, holder.offsetWidth||holder.getBoundingClientRect().width||1);
+        var _pr4k=Math.max(1, 3840/_w);
+        window.htmlToImage.toBlob(holder,{pixelRatio:_pr4k,backgroundColor:'#f0f2f7',type:'image/jpeg',quality:0.95}).then(function(blob){
           holder.remove();overlay.remove();
           if(!blob){toast('❌ تعذّر إنشاء الصورة','err');return;}
           cb(blob);
@@ -26291,7 +26294,7 @@ function _shareOrDownloadDocBlob(blob,fileNameBase,opts){
 // قراءة فقط: مفيش أي كتابة في الداتابيز ولا تعديل على أي سجل، ومفيش أي تنزيل.
 // ═══════════════════════════════════════════════════════════════════
 var _CARD_CAP={invoice:'إشعار فاتورة',proof:'إشعار بروفا',fin:'إشعار حركة مالية'};
-var _CARD_SCALE=3;   // دقة رسم الكارت (3× = صورة 3324 بكسل عرض — HD وسريعة)
+var _CARD_SCALE=(3840/1108);   // FIX #CARD-4K: عرض ثابت 3840 بكسل (4K) في كل الكروت
 function _cardFileName(typeKey,ext){
   var d=new Date(),p=function(n){return String(n).padStart(2,'0');};
   var t={invoice:'invoice',proof:'proof',fin:'fin'}[typeKey]||'card';
