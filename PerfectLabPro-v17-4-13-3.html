@@ -6448,7 +6448,7 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261226-2';
+window._plpGuardBuild = 'u20261226-3';
 (function(){
   var STALE_MS = 20*60*1000;
   function bnum(b){ var m=/u(\d{8})-(\d+)/.exec(String(b||'')); return m?((+m[1])*1000+(+m[2])):0; }
@@ -26485,13 +26485,17 @@ function _cardPreview(blob,fileName,opts){
       return true;
     }catch(e){ return false; }
   };
+  // FIX #CARD-FALLBACK-SYNC: التنزيل وفتح واتساب بيحصلوا جوه الضغطة نفسها (مش في setTimeout)
+  // عشان المتصفح ميمنعش النافذة الجديدة، وعشان صفحة البرنامج متتغيّرش (مفيش whatsapp:// هنا)
   var waFallback=function(reason){
     var phone=opts.phone||'';
     var saved=downloadCardImage();
-    toast(saved?'📥 الصورة اتحفظت على جهازك — ارفقها في المحادثة':'تعذّر حفظ الصورة — جرّب من متصفح تاني','ok');
+    var n='';
+    try{ n=(typeof _normalizePhone==='function')?_normalizePhone(phone):''; }catch(e){ n=''; }
+    if(n){ try{ window.open('https://wa.me/'+n,'_blank','noopener'); }catch(e){} }
+    toast(saved?(n?'📥 الصورة اتحفظت — واتساب فتح في تاب جديد، ارفقها من المعرض':'📥 الصورة اتحفظت على جهازك — ارفقها في المحادثة'):'تعذّر حفظ الصورة — جرّب من متصفح تاني','ok');
     close();
     logCardOnce();
-    if(phone){ setTimeout(function(){ wa(phone,'',{client:opts.clientName,type:'wa-card',page:getCurrentPageName()},{noLog:true}); },250); }
     if(reason) console.warn('card share fallback:',reason);
   };
   d.querySelector('#_cp_close').onclick=close;
@@ -29966,7 +29970,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-2';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-3';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
