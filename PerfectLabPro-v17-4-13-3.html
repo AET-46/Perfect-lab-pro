@@ -4584,6 +4584,7 @@ body.theme-glass .ph h2{color:var(--blue2)}
       <button class="btn btn-green" onclick="sendTrWA()">💬 إرسال واتساب</button>
       <button class="btn btn-ghost btn-sm" onclick="copyTrWAMsg()">📋 نسخ</button>
       <button class="btn btn-ghost btn-sm" onclick="shareTrWAImage()">🖼️ صورة</button>
+      <button class="btn btn-purple btn-sm" onclick="shareTrWAImage2()">📤 كارت 2</button>
       <button class="btn btn-ghost btn-sm" onclick="closeOv('ov-tr-wa')">تخطي</button>
     </div>
   </div>
@@ -6448,7 +6449,7 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261226-5';
+window._plpGuardBuild = 'u20261226-6';
 (function(){
   var STALE_MS = 20*60*1000;
   function bnum(b){ var m=/u(\d{8})-(\d+)/.exec(String(b||'')); return m?((+m[1])*1000+(+m[2])):0; }
@@ -12497,7 +12498,7 @@ function _notifGateShow(){
   });
   const recs=_notifSection('💵 مقبوضات عملاء','#22c55e',all.recs,function(b){
     return '<div style="'+rowStyle+'"><div style="font-size:12.5px;line-height:1.7"><b>'+esc(b.name)+'</b> — '+fmt(b.amount)+' ج ('+b.count+' حركة)<br><span style="color:#9aa4b2">'+esc(b.day)+'</span></div>'
-      +'<button style="'+btn+'" onclick="_notifSendReceiptDay(\''+esc(b.name).replace(/'/g,'')+'\',\''+esc(b.day)+'\')">كارت</button></div>';
+      +'<button style="'+btn+'" onclick="_notifSendReceiptDay(\''+esc(b.name).replace(/'/g,'')+'\',\''+esc(b.day)+'\')">كارت</button><button style="'+btn+';background:#8b5cf6;color:#fff;margin-right:4px" onclick="_notifSendReceiptDay2(\''+esc(b.name).replace(/'/g,'')+'\',\''+esc(b.day)+'\')">كارت 2</button></div>';
   });
   const purs=_notifSection('🧾 مشتريات — رسالة للمورد','#f59e0b',all.purs,function(b){
     return '<div style="'+rowStyle+'"><div style="font-size:12.5px;line-height:1.7"><b>'+esc(b.name)+'</b> — '+b.items+' صنف — '+b.total+' ج<br><span style="color:#9aa4b2">'+esc(b.day)+'</span></div>'
@@ -13238,7 +13239,8 @@ function renderTreasury(bypassLimit){
     <td style="display:flex;gap:4px;flex-wrap:nowrap">
       <button class="btn btn-green btn-sm" onclick="sendTrNotif('${esc(t.id)}')" title="إشعار واتساب">💬</button>
       <button class="btn btn-ghost btn-sm" onclick="printTrReceipt('${esc(t.id)}')" title="طباعة سند دفع">🖨️</button>
-      <button class="btn btn-ghost btn-sm" onclick="shareTrReceiptImage('${esc(t.id)}')" title="مشاركة كصورة">🖼️</button>
+      <button class="btn btn-ghost btn-sm" onclick="shareTrReceiptImage('${esc(t.id)}')" title="كارت الحركة المالية (التصميم الحالي)">🖼️</button>
+      <button class="btn btn-ghost btn-sm" onclick="shareTrCard2('${esc(t.id)}')" title="كارت 2 — التصميم المعتمد">كارت 2</button>
       ${t.isReversal?`<span style="font-size:10px;color:var(--text3);padding:2px 6px">↩️ تسوية</span>`:t.reversedBy?`<span style="font-size:10px;color:var(--orange);padding:2px 6px" title="تمت تسوية هذه الحركة">⚠️ مُسوَّى</span>`:`<button class="btn btn-orange btn-sm" onclick="openTrReverseModal('${esc(t.id)}')" title="تسوية عكسية (تصحيح الخطأ)">↩️</button>`}
     </td>
   </tr>`).join('');
@@ -13268,8 +13270,8 @@ function sendTrNotif(id){
 function _finInfoTile(icon,label,val,bg,iconBg,iconShadow){
   return '<div style="flex:1 1 45%;background:'+bg+';border-radius:16px;padding:14px 8px;text-align:center">'
     +'<div style="width:40px;height:40px;border-radius:12px;background:'+iconBg+';color:#fff;font-size:18px;line-height:40px;margin:0 auto 8px;box-shadow:0 4px 10px '+iconShadow+'">'+icon+'</div>'
-    +'<div style="font-size:12px;color:#5B6472;font-weight:700">'+label+'</div>'
-    +'<div style="font-size:15px;font-weight:900;color:#211C36;margin-top:2px;word-break:break-word"><bdi style="direction:ltr;unicode-bidi:isolate">'+val+'</bdi></div>'
+    +'<div style="font-size:13.5px;color:#4B5563;font-weight:800">'+label+'</div>'
+    +'<div style="font-size:17px;font-weight:900;color:#211C36;margin-top:3px;word-break:break-word"><bdi style="direction:ltr;unicode-bidi:isolate">'+val+'</bdi></div>'
     +'</div>';
 }
 function _finFooterRow(icon,val,label,bg){
@@ -13282,10 +13284,10 @@ function _finLastPaymentRow(t,isLast){
   const purple='#6D28D9';
   return '<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;'+(isLast?'':'border-bottom:1px solid #f3f0fb')+';background:'+(isLast?'#fff':'#FCFAFF')+'">'
     +'<div style="display:flex;align-items:center;gap:8px"><span style="width:24px;height:24px;border-radius:50%;background:#F0E9FA;color:'+purple+';display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0">👤</span>'
-    +'<span style="font-size:14px;color:#555;font-weight:700">('+esc(t.receiver||'—')+')</span></div>'
-    +'<span style="font-size:12.5px;color:#6B7280;font-weight:700"><bdi style="direction:ltr;unicode-bidi:isolate">'+esc(t.date||'—')+'</bdi></span>'
+    +'<span style="font-size:15.5px;color:#3F4753;font-weight:800">('+esc(t.receiver||'—')+')</span></div>'
+    +'<span style="font-size:13.5px;color:#4B5563;font-weight:800"><bdi style="direction:ltr;unicode-bidi:isolate">'+esc(t.date||'—')+'</bdi></span>'
     +'<div style="display:flex;align-items:center;gap:6px"><span style="width:22px;height:22px;border-radius:50%;background:#168A58;color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0">✓</span>'
-    +'<span style="font-size:16px;font-weight:900;color:#0F6B44"><bdi style="direction:ltr;unicode-bidi:isolate">'+fmt(t.amount)+'</bdi></span></div>'
+    +'<span style="font-size:18px;font-weight:900;color:#0F6B44"><bdi style="direction:ltr;unicode-bidi:isolate">'+fmt(t.amount)+'</bdi></span></div>'
     +'</div>';
 }
 function _finNoticeDocHTML(tr,cl,li,c){
@@ -13324,7 +13326,7 @@ function _finNoticeDocHTML(tr,cl,li,c){
     +'<div style="width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 40% 32%,#fff,'+accentBg+' 78%);display:flex;align-items:center;justify-content:center">'
     +'<span style="font-size:42px;color:'+accent+'">'+(isIn?'✔':'✕')+'</span>'
     +'</div></div></div>'
-    +'<div style="font-size:21px;font-weight:900;color:#1E1B33;margin-top:14px">'+(isIn?'تم تسجيل دفعتكم بنجاح':'تم تسجيل الصرف بنجاح')+'</div>'
+    +'<div style="font-size:24px;font-weight:900;color:#1E1B33;margin-top:14px">'+(isIn?'تم تسجيل دفعتكم بنجاح':'تم تسجيل الصرف بنجاح')+'</div>'
     +'<div style="display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;font-size:12.5px;font-weight:700;color:#6B7280;margin-top:4px">'
     +'<span>رقم الحركة</span><bdi style="direction:ltr;unicode-bidi:isolate">T-'+esc(String(tr.num||''))+'</bdi>'
     +'<span style="color:#c7cbd8">•</span>'
@@ -13334,13 +13336,13 @@ function _finNoticeDocHTML(tr,cl,li,c){
     // ===== Amount + remaining: two-tone card =====
     +'<div style="margin:14px 16px 16px;border-radius:20px;overflow:hidden;box-shadow:0 6px 20px rgba(76,29,149,.14)">'
     +'<div style="background:linear-gradient(135deg,#8B5CF6,'+purpleDark+');text-align:center;padding:18px 16px 16px">'
-    +'<div style="font-size:13px;font-weight:800;color:#EDE4FF;letter-spacing:.3px">'+(isIn?'المبلغ المدفوع':'المبلغ المصروف')+'</div>'
-    +'<div style="font-size:38px;font-weight:900;color:#fff;margin-top:4px;text-shadow:0 2px 10px rgba(0,0,0,.15)"><bdi style="direction:ltr;unicode-bidi:isolate">'+fmt(tr.amount)+'</bdi> <span style="font-size:20px;font-weight:800;color:#EDE4FF">'+c+'</span></div>'
+    +'<div style="font-size:15px;font-weight:800;color:#EDE4FF;letter-spacing:.3px">'+(isIn?'المبلغ المدفوع':'المبلغ المصروف')+'</div>'
+    +'<div style="font-size:44px;font-weight:900;color:#fff;margin-top:6px;text-shadow:0 2px 10px rgba(0,0,0,.15)"><bdi style="direction:ltr;unicode-bidi:isolate">'+fmt(tr.amount)+'</bdi> <span style="font-size:23px;font-weight:800;color:#EDE4FF">'+c+'</span></div>'
     +'</div>'
     +'<div style="background:'+(remaining>0?'#FDF3F3':'#F3FBF7')+';text-align:center;padding:12px 16px;display:flex;align-items:center;justify-content:center;gap:8px">'
-    +'<span style="font-size:13px;font-weight:800;color:'+(remaining>0?'#B31B1B':'#0E9F5C')+'">'+_balWord(_balAfter)+'</span>'
-    +'<bdi style="direction:ltr;unicode-bidi:isolate;font-size:19px;font-weight:900;color:'+(remaining>0?'#B31B1B':'#0E9F5C')+'">'+fmt(Math.abs(_balAfter))+'</bdi>'
-    +'<span style="font-size:19px;font-weight:900;color:'+(remaining>0?'#B31B1B':'#0E9F5C')+'">'+c+'</span>'
+    +'<span style="font-size:15.5px;font-weight:800;color:'+(remaining>0?'#B31B1B':'#0E9F5C')+'">'+_balWord(_balAfter)+'</span>'
+    +'<bdi style="direction:ltr;unicode-bidi:isolate;font-size:22px;font-weight:900;color:'+(remaining>0?'#B31B1B':'#0E9F5C')+'">'+fmt(Math.abs(_balAfter))+'</bdi>'
+    +'<span style="font-size:22px;font-weight:900;color:'+(remaining>0?'#B31B1B':'#0E9F5C')+'">'+c+'</span>'
     +(remaining>0?'':'<span style="font-size:15px">🎉</span>')
     +'</div></div>'
     // ===== Info grid: soft colored tiles =====
@@ -13349,14 +13351,14 @@ function _finNoticeDocHTML(tr,cl,li,c){
     +_finInfoTile('🧑','المستلم',esc(tr.receiver||'—'),'#EAFBF6','linear-gradient(135deg,#2DD4BF,#0F9C8E)','rgba(15,156,142,.35)')
     +'<div style="flex:1 1 100%;background:#FBF8FF;border:1px solid #EFE7FF;border-radius:16px;padding:12px 14px;display:flex;align-items:center;gap:10px">'
     +'<div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#8B5CF6,'+purpleDark+');color:#fff;font-size:17px;display:flex;align-items:center;justify-content:center;flex-shrink:0">👤</div>'
-    +'<div><div style="font-size:11.5px;color:#5B6472;font-weight:700">العميل</div>'
-    +'<div style="font-size:15px;font-weight:900;color:#211C36">'+esc(tr.accName||'—')+'</div></div>'
+    +'<div><div style="font-size:13px;color:#4B5563;font-weight:800">العميل</div>'
+    +'<div style="font-size:17.5px;font-weight:900;color:#211C36">'+esc(tr.accName||'—')+'</div></div>'
     +'</div>'
     +'</div>'
     // ===== Recent payments =====
     +(recentTrs.length?(
       '<div style="margin:0 16px 18px">'
-      +'<div style="text-align:center;margin-bottom:10px;display:flex;align-items:center;gap:8px"><span style="flex:1;height:1px;background:linear-gradient(to left,transparent,#DCC9FF)"></span><span style="font-size:13.5px;font-weight:800;color:'+purpleDark+';white-space:nowrap">⏱ آخر المدفوعات</span><span style="flex:1;height:1px;background:linear-gradient(to right,transparent,#DCC9FF)"></span></div>'
+      +'<div style="text-align:center;margin-bottom:10px;display:flex;align-items:center;gap:8px"><span style="flex:1;height:1px;background:linear-gradient(to left,transparent,#DCC9FF)"></span><span style="font-size:15.5px;font-weight:900;color:'+purpleDark+';white-space:nowrap">⏱ آخر المدفوعات</span><span style="flex:1;height:1px;background:linear-gradient(to right,transparent,#DCC9FF)"></span></div>'
       +'<div style="border:1px solid #EFE7FF;border-radius:16px;overflow:hidden">'
       +recentTrs.map((t,i)=>_finLastPaymentRow(t,i===recentTrs.length-1)).join('')
       +'</div></div>'
@@ -13368,6 +13370,69 @@ function _finNoticeDocHTML(tr,cl,li,c){
     +(li.ph1?_finFooterRow('📞',li.ph1,'الحسابات','rgba(139,92,246,.28)'):'')
     +'</div>'
     +'</div>';
+}
+// FIX #FIN-CARD2 (٢٦ ديسمبر): «كارت 2» = التصميم المعتمد للحركة المالية — نفس هيئة كارت الفاتورة
+// (هيدر + لوجو في بلوك أبيض + شبكة صفوف + بلوك فلوس) بلون بنفسجي، وفوقه: طريقة الدفع · المستحق قبل ·
+// المدفوع · الباقي، وبعده آخر ٥ حركات بالمستلم وطريقة الدفع. نفس الأرقام بالحرف.
+function _finCardSend(tr){
+  if(!tr){ toast('مفيش حركة','err'); return; }
+  const ts=DB.get('trSetup')||{}, c=ts.cur||'ج.م';
+  const boxLabel={cash:ts.cash||'كاش',net:ts.net||'شبكة',bank:ts.bank||'بنكي'};
+  const clients=DB.get('clients')||[];
+  const cl=clients.find(function(x){return x.id===tr.clientId;})||clients.find(function(x){return x.name===tr.accName;})||{};
+  const isIn=(tr.type==='in');
+  const amt=+tr.amount||0;
+  let after=0; try{ after=_clientAccountSummary(cl.id||tr.accName,'',tr.date||'').totalDebt; }catch(e){}
+  const before=isIn?(after+amt):(after-amt);
+  const recent=(DB.get('treasury')||[]).filter(function(t){ return t&&!t.isTransfer&&_matchClientTreasury(t,cl.id||tr.accName,tr.accName); })
+    .sort(function(a,b){ return (b.date||'').localeCompare(a.date||'')||(+b.num||0)-(+a.num||0); }).slice(0,5);
+  const rows=recent.map(function(t){
+    const box=boxLabel[t.box]||t.box||'كاش';
+    return {caseNo:'T-'+String(t.num||''), patient:(t.receiver||t.accName||'—'),
+      product:(t.type==='in'?'قبض':'صرف')+' · '+box, qty:1, price:+t.amount||0, total:+t.amount||0};
+  });
+  const tiles=[{label:'طريقة الدفع',value:(boxLabel[tr.box]||tr.box||'كاش')},
+               {label:'المستحق قبل',value:fmt(Math.abs(before))+' '+c},
+               {label:'المدفوع',value:fmt(amt)+' '+c},
+               {label:(after<-0.005?'مدفوع زيادة':'الباقي'),value:fmt(Math.abs(after))+' '+c}];
+  const payload={type:'invoice',themeKey:'fin',clientName:tr.accName||cl.name||'',date:tr.date||today(),
+    rows:rows,totals:{before:Math.abs(before),invoice:amt,due:Math.abs(after)},
+    title:'آخر ٥ حركات مالية',headChip:(isIn?'إشعار قبض':'إشعار صرف'),headIcon:'coin',
+    moneyLabels:['المستحق قبل','المدفوع',(after<-0.005?'مدفوع زيادة':'الباقي')],
+    tiles:tiles,rawName:true,scale:_CARD_SCALE};
+  _cardLoading(true);
+  _loadPLCard(function(err){
+    if(err||!window.PLCard){ _cardLoading(false); toast('❌ تعذّر تحميل التصميم — تأكد من الإنترنت','err'); return; }
+    PLCard.renderNoticeCard(payload).then(function(u){
+      _cardLoading(false);
+      try{
+        const blob=_dataURLtoBlob(u);
+        _cardPreview(blob,_cardFileName('fin'),{type:'fin',clientName:tr.accName||'',phone:cl.phone||cl.wa||''});
+      }catch(e){ toast('تعذّر بناء الكارت','err'); console.warn('fin card',e); }
+    }).catch(function(e){ _cardLoading(false); toast('❌ تعذّر تجهيز الكارت','err'); console.warn('fin card',e); });
+  });
+}
+function shareTrCard2(id){
+  const tr=(DB.get('treasury')||[]).find(t=>t.id===id);
+  if(!tr){toast('حركة غير موجودة','err');return;}
+  _finCardSend(tr);
+}
+function shareTrWAImage2(){ if(_trWAData) _finCardSend(_trWAData.tr); }
+function shareFinCardQuick2(fallbackName){
+  var tr=(_trWAData&&_trWAData.tr)||null;
+  if(tr){ _finCardSend(tr); return; }
+  var nm=fallbackName||(_trWAData&&_trWAData.accName)||'';
+  var trs=(DB.get('treasury')||[]).filter(function(t){return t&&!t.isReversal&&(t.accName===nm||_matchClientTreasury(t,null,nm));})
+    .sort(function(a,b){return (+b.createdAt||0)-(+a.createdAt||0);});
+  if(trs.length){ _finCardSend(trs[0]); return; }
+  toast('مفيش حركة مالية للكارت','err');
+}
+function _notifSendReceiptDay2(name,day){
+  try{
+    const rows=_trRowsForDay(name,day).slice().sort(function(a,b){ return (+a.createdAt||0)-(+b.createdAt||0); });
+    if(!rows.length){ toast('مفيش مقبوضات في اليوم ده','err'); return; }
+    _finCardSend(rows[rows.length-1]);
+  }catch(e){ toast('تعذّر فتح الكارت','err'); }
 }
 // زر "🖼️" في صف الخزنة — يحوّل الحركة المالية لصورة بنفس تصميم الإشعار الجديد وينزّلها/يشاركها
 function shareTrReceiptImage(id){
@@ -17056,6 +17121,8 @@ function openFinQuickNotif(clientName,amount){
   if(waBtn)waBtn.onclick=()=>wa(phone,msg,{client:clientName,type:'wa-fin',page:'الخزنة'});
   if(cpBtn)cpBtn.onclick=()=>copyTxt(msg);
   if(cardBtn)cardBtn.onclick=()=>shareFinCardQuick(clientName);
+  const card2Btn=document.getElementById('fin-quick-card2-btn');
+  if(card2Btn)card2Btn.onclick=()=>shareFinCardQuick2(clientName);
 
   openOv('ov-fin-quick');
 }
@@ -22766,6 +22833,7 @@ setTimeout(()=>{renderEmployees();},1000);
     <div class="mf">
       <button class="btn btn-green" id="fin-quick-wa-btn">💬 إرسال واتساب</button>
       <button class="btn btn-purple" id="fin-quick-card-btn">📤 كارت</button>
+      <button class="btn btn-purple" id="fin-quick-card2-btn">📤 كارت 2</button>
       <button class="btn btn-ghost" id="fin-quick-copy-btn">📋 نسخ</button>
       <button class="btn btn-ghost" onclick="closeFinQuickAndOpenTrWA()">تخطي ›</button>
     </div>
@@ -25706,11 +25774,25 @@ function _buildClientCardImage(cb,pixelRatio){
     document.body.appendChild(holder);
     document.body.appendChild(overlay);
     setTimeout(function(){
-      window.htmlToImage.toBlob(holder,{pixelRatio:pr,backgroundColor:'#ffffff'}).then(function(blob){
+      // FIX #CARD-4K: كارت العميل التفصيلي بعرض 3840 بكسل + JPEG جودة عالية (التصميم زي ما هو)
+      const _w=Math.max(1, holder.offsetWidth||holder.getBoundingClientRect().width||1);
+      const _pr4k=Math.max(1, 3840/_w);
+      window.htmlToImage.toBlob(holder,{pixelRatio:_pr4k,backgroundColor:'#ffffff',type:'image/jpeg',quality:0.95}).then(function(blob){
         holder.remove();overlay.remove();
-        const fileName='كارت-'+clientName.replace(/[^ء-ي0-9a-zA-Z]/g,'_')+'-'+today()+'.png';
+        const fileName='كارت-'+clientName.replace(/[^ء-ي0-9a-zA-Z]/g,'_')+'-'+today()+'.jpg';
         if(!blob){toast('❌ تعذّر إنشاء الصورة','err');return;}
-        cb(blob,fileName,clientName);
+        try{
+          const _iu=URL.createObjectURL(blob), _img=new Image();
+          _img.onload=function(){
+            try{
+              const _cv=document.createElement('canvas');_cv.width=_img.naturalWidth;_cv.height=_img.naturalHeight;
+              const _cx=_cv.getContext('2d');_cx.fillStyle='#ffffff';_cx.fillRect(0,0,_cv.width,_cv.height);_cx.drawImage(_img,0,0);
+              _cv.toBlob(function(jb){ URL.revokeObjectURL(_iu); cb(jb||blob,fileName,clientName); },'image/jpeg',0.92);
+            }catch(e){ URL.revokeObjectURL(_iu); cb(blob,fileName,clientName); }
+          };
+          _img.onerror=function(){ URL.revokeObjectURL(_iu); cb(blob,fileName,clientName); };
+          _img.src=_iu;
+        }catch(e){ cb(blob,fileName,clientName); }
       }).catch(function(e){
         if(holder.parentNode)holder.remove();
         if(overlay.parentNode)overlay.remove();
@@ -26194,10 +26276,26 @@ function _buildDocImageBlob(html,cb,pixelRatio){
       new Promise(function(res){setTimeout(res,400);})
     ]).then(function(){
       setTimeout(function(){
-        window.htmlToImage.toBlob(holder,{pixelRatio:pr,backgroundColor:'#f0f2f7'}).then(function(blob){
+        // FIX #CARD-4K: العرض النهائي 3840 بكسل دايماً (بغض النظر عن عرض المستند) + JPEG بجودة عالية
+        var _w=Math.max(1, holder.offsetWidth||holder.getBoundingClientRect().width||1);
+        var _pr4k=Math.max(1, 3840/_w);
+        window.htmlToImage.toBlob(holder,{pixelRatio:_pr4k,backgroundColor:'#f0f2f7',type:'image/jpeg',quality:0.95}).then(function(blob){
           holder.remove();overlay.remove();
           if(!blob){toast('❌ تعذّر إنشاء الصورة','err');return;}
-          cb(blob);
+          // FIX #CARD-4K-JPEG: تحويل لـJPEG جودة عالية (حجم معقول للواتساب) — PNG 4K كان بيطلع ١١ ميجا
+          try{
+            var _iu=URL.createObjectURL(blob);
+            var _img=new Image();
+            _img.onload=function(){
+              try{
+                var _cv=document.createElement('canvas');_cv.width=_img.naturalWidth;_cv.height=_img.naturalHeight;
+                var _cx=_cv.getContext('2d');_cx.fillStyle='#f0f2f7';_cx.fillRect(0,0,_cv.width,_cv.height);_cx.drawImage(_img,0,0);
+                _cv.toBlob(function(jb){ URL.revokeObjectURL(_iu); cb(jb||blob); },'image/jpeg',0.92);
+              }catch(e){ URL.revokeObjectURL(_iu); cb(blob); }
+            };
+            _img.onerror=function(){ URL.revokeObjectURL(_iu); cb(blob); };
+            _img.src=_iu;
+          }catch(e){ cb(blob); }
         }).catch(function(e){
           if(holder.parentNode)holder.remove();
           if(overlay.parentNode)overlay.remove();
@@ -26223,7 +26321,7 @@ function _shareOrDownloadDocBlob(blob,fileNameBase,opts){
 // قراءة فقط: مفيش أي كتابة في الداتابيز ولا تعديل على أي سجل، ومفيش أي تنزيل.
 // ═══════════════════════════════════════════════════════════════════
 var _CARD_CAP={invoice:'إشعار فاتورة',proof:'إشعار بروفا',fin:'إشعار حركة مالية'};
-var _CARD_SCALE=3;   // دقة رسم الكارت (3× = صورة 3324 بكسل عرض — HD وسريعة)
+var _CARD_SCALE=(3840/1108);   // FIX #CARD-4K: عرض ثابت 3840 بكسل (4K) في كل الكروت
 function _cardFileName(typeKey,ext){
   var d=new Date(),p=function(n){return String(n).padStart(2,'0');};
   var t={invoice:'invoice',proof:'proof',fin:'fin'}[typeKey]||'card';
@@ -29947,7 +30045,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-5';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-6';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
