@@ -1814,6 +1814,7 @@ body.theme-glass .ph h2{color:var(--blue2)}
             <button class="btn btn-green btn-sm" onclick="sendTechReportWA()">💬 واتساب</button>
             <button class="btn btn-teal btn-sm" onclick="copyReportSummary('tech')">📋 نسخ</button>
             <button class="btn btn-ghost btn-sm" onclick="exportTechReportCSV()">📥 تصدير Excel</button>
+            <button class="btn btn-gold btn-sm" onclick="_techCardPicker()" title="ابعت كارت الفني كصورة على واتساب">📤 ابعت كارت الفني</button>
           </div>
         </div>
       </div>
@@ -2033,7 +2034,7 @@ body.theme-glass .ph h2{color:var(--blue2)}
 
   <!-- ===================== PURCHASES ===================== -->
   <div class="page" id="pg-purchases">
-    <div class="ph"><h2>🛒 فواتير الشراء</h2><div class="btn-row"><button class="btn btn-gold" onclick="openPurchaseModal()">+ فاتورة شراء</button><button class="btn btn-ghost" onclick="window.print()">طباعة</button></div></div>
+    <div class="ph"><h2>🛒 فواتير الشراء</h2><div class="btn-row"><button class="btn btn-gold" onclick="openPurchaseModal()">+ فاتورة شراء</button><button class="btn btn-teal btn-sm" onclick="_purMsgPicker()" title="رسالة واتساب للمورد">📤 رسالة مورد</button><button class="btn btn-ghost" onclick="window.print()">طباعة</button></div></div>
     <div class="stats" id="pur-stats"></div>
     <div class="card">
       <div class="card-head"><h3>سجل المشتريات</h3>
@@ -12324,6 +12325,7 @@ function _notifBundles(){
       return (l.caseIds||[]).some(function(c){ return b.caseIds.indexOf(String(c))>=0; });
     });
     if(sent) return;
+    if(_ackHas('doc',b.day+'|'+b.client)) return;   // اتبعت واتسجل في notif_ack
     if(now<_notifBlockAt(b.day)) return;   // لسه قبل ٧ الصبح من اليوم التالي
     out.push(b);
   });
@@ -12404,6 +12406,53 @@ function _notifSendPurchase(key){
 function _supInvoiceRows(key){
   const ps=DB.get('purchases')||[];
   return ps.filter(function(p){ return p&&(String(p.masterId||'')===String(key)||String(p.id)===String(key)); });
+}
+// ─────────────────────────────────────────────────────────────
+//  أزرار الإرسال اليدوي (٢٥ ديسمبر ٢٠٢٦): كارت فني · كارت مقبوضات · رسالة مورد
+//  كلها بتسجّل في notif_ack بنفس مفاتيح البوابة
+// ─────────────────────────────────────────────────────────────
+function _plpToday(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function _pickOv(id,title,bodyHtml){
+  let el=document.getElementById(id);
+  if(el) el.remove();
+  el=document.createElement('div'); el.id=id;
+  el.style.cssText='position:fixed;inset:0;z-index:2147483400;background:rgba(6,8,12,.88);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl';
+  el.innerHTML='<div style="background:#12151b;border:1px solid #333;border-radius:14px;width:100%;max-width:520px;padding:16px;font-family:Cairo,sans-serif;color:#e5e7eb">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:15px;color:#fbbf24">'+title+'</b>'
+    +'<button onclick="document.getElementById(\''+id+'\').remove()" style="background:#1f2937;color:#cbd5e1;border:1px solid #374151;border-radius:7px;width:28px;height:28px;cursor:pointer">✕</button></div>'
+    +bodyHtml+'</div>';
+  document.body.appendChild(el);
+  return el;
+}
+function _pickSel(id,opts,sel){
+  return '<select id="'+id+'" style="width:100%;background:#1b1f27;border:1px solid #374151;color:#e5e7eb;border-radius:8px;padding:9px;font-family:inherit;font-size:13px;margin-bottom:8px">'
+    +opts.map(function(o){ return '<option value="'+esc(o.v)+'"'+(String(o.v)===String(sel)?' selected':'')+'>'+esc(o.t)+'</option>'; }).join('')+'</select>';
+}
+function _pickBtn(label,fn){
+  return '<button onclick="'+fn+'" style="width:100%;background:#c9a84c;color:#111;border:0;border-radius:9px;padding:11px;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer">'+label+'</button>';
+}
+// ١) كارت الفني — من صفحة/تقرير الفنيين
+function _techCardPicker(){
+  const techs=(DB.get('technicians')||[]).filter(function(t){ return t&&t.name&&!_techExcluded(t.name); }).map(function(t){ return t.name; });
+  if(!techs.length){ toast('مفيش فنيين في القائمة','err'); return; }
+  const today=_plpToday();
+  _pickOv('plp-pick-tech','📤 ابعت كارت الفني',
+    '<div style="font-size:12px;color:#9aa4b2;margin-bottom:8px">الفني</div>'+_pickSel('pk-tech',techs.map(function(n){return {v:n,t:n};}),techs[0])
+    +'<div style="font-size:12px;color:#9aa4b2;margin-bottom:8px">اليوم</div><input id="pk-day" type="date" value="'+today+'" style="width:100%;background:#1b1f27;border:1px solid #374151;color:#e5e7eb;border-radius:8px;padding:9px;font-family:inherit;font-size:13px;margin-bottom:8px">'
+    +'<div style="font-size:12px;color:#9aa4b2;margin-bottom:8px">نوع الكارت</div>'+_pickSel('pk-mode',[{v:'pct',t:'نسبة (وحدات × سعر)'},{v:'salary',t:'راتب (الراتب − اتصرف)'}],'pct')
+    +_pickBtn('👁️ اعرض الكارت',"_techCardSend(document.getElementById('pk-tech').value,document.getElementById('pk-day').value,document.getElementById('pk-mode').value);document.getElementById('plp-pick-tech').remove();"));
+}
+// ٣) رسالة المورد — من صفحة المشتريات
+function _purMsgPicker(){
+  const ps=_plpArr(DB.get('purchases')).filter(function(p){ return p&&(p.masterId||p.id); });
+  const seen={}, list=[];
+  ps.sort(function(a,b){ return String(b.date||'').localeCompare(String(a.date||'')); });
+  ps.forEach(function(p){ const k=String(p.masterId||p.id); if(seen[k]) return; seen[k]=1; list.push(p); });
+  if(!list.length){ toast('مفيش فواتير شراء','err'); return; }
+  const opts=list.slice(0,40).map(function(p){ return {v:String(p.masterId||p.id), t:(p.supName||'-')+' — '+(p.material||'')+' — '+(+p.total||0)+' ج — '+(p.date||'')}; });
+  _pickOv('plp-pick-pur','📤 ابعت رسالة للمورد',
+    '<div style="font-size:12px;color:#9aa4b2;margin-bottom:8px">اختر فاتورة الشراء</div>'+_pickSel('pk-pur',opts,opts[0].v)
+    +_pickBtn('💬 رسالة واتساب',"_notifSendPurchase(document.getElementById('pk-pur').value);document.getElementById('plp-pick-pur').remove();"));
 }
 function _notifGateShowOld(){
   let el=document.getElementById('plp-notif-gate');
@@ -13035,6 +13084,8 @@ function sendTrNotif(id){
   const phone=_firstValidPhone(matchedClient?.wa,matchedClient?.phone);
   if(!phone){toast('لا يوجد رقم واتساب صحيح لهذا العميل','err');return;}
   wa(phone,msg,{client:tr.accName,type:'wa-fin',page:'الخزنة'});
+  // تسجيل في notif_ack عشان بند المقبوضات يخرج من بوابة الإشعارات أوتوماتيك
+  try{ if(tr.accType==='client'&&tr.type==='in') _ackWrite('tr',tr.id,{amount:+tr.amount||0,day:String(tr.date||'').slice(0,10)}); }catch(e){}
 }
 
 // ===== #FEAT-FIN-NOTICE-IMAGE: إشعار حركة مالية (تصميم بنفسجي/تركواز حيوي — نسخة v2) =====
@@ -16372,7 +16423,22 @@ function openMultiInvNotifModal(clients){
     const cpBtn=document.getElementById(`ivcp-${i}`);
     const imBtn=document.getElementById(`ivim-${i}`);
     const hdBtn=document.getElementById(`ivhd-${i}`);
-    if(waBtn)waBtn.onclick=()=>wa(cl.phone,msg,{client:cl.name,type:'wa-inv',page:'الأرشيف',caseIds:_caseNumsByIds(cl.ids||[])});
+    if(waBtn)waBtn.onclick=()=>{
+      wa(cl.phone,msg,{client:cl.name,type:'wa-inv',page:'الأرشيف',caseIds:_caseNumsByIds(cl.ids||[])});
+      // تسجيل في notif_ack عشان البند يخرج من بوابة الإشعارات أوتوماتيك
+      try{
+        const arc0=DB.get('archive')||[];
+        const days={};
+        arc0.forEach(function(r){
+          if(!r||!(cl.ids||[]).includes(r.id)) return;
+          const ts=+r.archivedAt||0; if(!ts) return;
+          days[_notifDayKey(ts)]=1;
+        });
+        const dk=Object.keys(days);
+        if(!dk.length) dk.push(_notifDayKey(Date.now()));
+        dk.forEach(function(d){ _ackWrite('doc',d+'|'+cl.name,{client:cl.name,day:d,caseIds:_caseNumsByIds(cl.ids||[])}); });
+      }catch(e){}
+    };
     if(cpBtn)cpBtn.onclick=()=>copyTxt(msg);
     if(imBtn)imBtn.onclick=()=>shareInvoiceNoticeImage(cl.name,cl.ids||null);
     if(hdBtn)hdBtn.onclick=()=>downloadInvoiceNoticeImageHD(cl.name,cl.ids||null);
@@ -29709,7 +29775,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261225-7';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261225-9';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
