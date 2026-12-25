@@ -991,6 +991,9 @@
         date: date,
         headChip: o.headChip || undefined,
         headIcon: o.headIcon || undefined,
+        tiles: o.tiles || [],
+        note: o.note || '',
+        rawName: !!o.rawName,
         title: o.title || ('فواتير (%d)').replace('%d', rows.length),
         cases: rows.map(function (r) {
           return { caseNo: r.caseNo || r.no || '—', patient: r.patient || r.name || 'بدون اسم',
