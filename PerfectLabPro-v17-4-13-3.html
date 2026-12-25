@@ -12496,11 +12496,13 @@ function _techPaidMonth(name, ym){
   const list=_plpArr(DB.get('treasury'));
   list.forEach(function(t){
     if(!t||typeof t!=='object') return;
-    const d=String(t.date||'').slice(0,7);
-    if(ym&&d!==ym) return;
     const same=emp&&String(t.linkedId||'')===String(emp.id);
     if(!same) return;
-    if(t.linkedType==='employee_advance') adv+=(+t.amount||0);
+    const isAdv=(t.linkedType==='employee_advance');
+    // السلفة بتتحسب على الشهر اللي هي عليه (chargeYm) لو متسجل، مش على تاريخ الصرف
+    const d=String((isAdv?(t.chargeYm||t.date):t.date)||'').slice(0,7);
+    if(ym&&d!==ym) return;
+    if(isAdv) adv+=(+t.amount||0);
     else if(t.linkedType==='employee_salary'){ pay+=(+t.amount||0); trSum+=(+t.amount||0); }
   });
   // تحويلات الرواتب المسجلة (payrollTransfers) — من غير ما نعدّها مرتين
@@ -29706,7 +29708,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261225-5';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261225-6';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
