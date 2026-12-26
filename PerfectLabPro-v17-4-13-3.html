@@ -17078,6 +17078,31 @@ function shareInvDocImageHD(){
 
 // ---- FINANCIAL NOTIF FROM TREASURY ----
 // Fixed saveTr - enhanced with archive/purchase/supplier/other linking
+function _trInConfirmDialog(amt,supId){
+  var old=document.getElementById('ov-tr-in-confirm'); if(old) old.remove();
+  var sup=(DB.get('suppliers')||[]).find(function(x){ return x&&x.id===supId; })||{};
+  var d=document.createElement('div');
+  d.id='ov-tr-in-confirm';
+  d.style.cssText='position:fixed;inset:0;z-index:2147483500;background:rgba(6,8,12,.9);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl';
+  d.innerHTML='<div style="background:#12151b;border:1px solid #f59e0b;border-radius:16px;max-width:460px;width:100%;padding:18px;font-family:Cairo,sans-serif;color:#e5e7eb;text-align:center">'
+    +'<div style="font-size:40px;margin-bottom:6px">⚠️</div>'
+    +'<div style="font-size:16px;font-weight:900;color:#fbbf24;margin-bottom:8px">متأكد إنك داخل «مقبوضات» من مورد؟</div>'
+    +'<div style="font-size:12.5px;line-height:1.95;color:#c2cad6;margin-bottom:14px">'
+      +'<b style="color:#fff">'+esc(sup.name||'المورد')+'</b> — مبلغ <b style="color:#fff">'+fmt(amt)+' '+cur()+'</b><br>'
+      +'<span style="color:#22c55e">مقبوضات من مورد</span> = الفلوس دي بتزيد اللي <b>عليك</b> للمورد.<br>'
+      +'<span style="color:#60a5fa">مدفوعات لمورد</span> = بتنقّص اللي عليك.<br>'
+      +'لو انت دفعتله، اضغط «إلغاء» واختار «مدفوعات».'
+    +'</div>'
+    +'<button onclick="_trInConfirmYes()" style="display:block;width:100%;background:#f59e0b;color:#111;border:0;border-radius:10px;padding:13px;font-family:inherit;font-size:14px;font-weight:900;cursor:pointer;margin-bottom:8px">أيوه، دي مقبوضات من المورد</button>'
+    +'<button onclick="document.getElementById(\'ov-tr-in-confirm\').remove()" style="display:block;width:100%;background:transparent;color:#c7cdd6;border:1px solid #444;border-radius:10px;padding:12px;font-family:inherit;font-size:13px;cursor:pointer">إلغاء — هختار مدفوعات</button>'
+  +'</div>';
+  document.body.appendChild(d);
+}
+function _trInConfirmYes(){
+  var el=document.getElementById('ov-tr-in-confirm'); if(el) el.remove();
+  window._trInConfirmed=true;
+  try{ saveTr(); }catch(e){ window._trInConfirmed=false; }
+}
 function saveTr(){
   if(!can('treasury.add') && !can('treasury.collect')){toast('ليس لديك صلاحية إضافة حركات مالية','err');return;}
   const amt=+document.getElementById('tr-amount').value;
@@ -17096,6 +17121,12 @@ function saveTr(){
     if(!clId){toast('يرجى اختيار العميل','err');return;}
     linkedId=clId; linkedType='client';
   } else if(accType==='supplier'){
+    // FIX #SUP-IN-CONFIRM (قرار أحمد ٢٦ ديسمبر): تنبيه تأكيد قبل حفظ «مقبوضات من مورد»
+    if(type==='in'&&!window._trInConfirmed){
+      try{ _trInConfirmDialog(amt, (document.getElementById('tr-acc-name')||{}).value||''); }catch(e){}
+      return;
+    }
+    window._trInConfirmed=false;
     const supSel=document.getElementById('tr-acc-name');
     const supId=supSel?.value||'';
     const sups=DB.get('suppliers')||[];
@@ -30261,7 +30292,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-24';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-25';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
