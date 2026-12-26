@@ -198,6 +198,19 @@
     render();
   }
 
+  // وضع اللقطة الكبيرة: ?only=1|2|3 → الشات لوحده على خلفية ماجنتا (للقص)
+  var _q=null; try{ _q=new URLSearchParams(location.search).get('only'); }catch(e){}
+  if(_q){
+    var _i=parseInt(_q,10)-1;
+    document.querySelectorAll('.col').forEach(function(c,j){ if(j!==_i) c.style.display='none'; });
+    var _h=document.querySelector('h1'); if(_h) _h.style.display='none';
+    var _s=document.querySelector('.sub'); if(_s) _s.style.display='none';
+    document.querySelectorAll('.cap').forEach(function(x){ x.style.display='none'; });
+    document.body.style.cssText='margin:0;padding:0;background:#ff00ff;overflow-x:hidden';
+    var _r=document.querySelector('.row'); _r.style.cssText='display:block;margin:0;padding:0';
+    var _p=document.querySelectorAll('.col')[_i].querySelector('.phone');
+    _p.style.zoom='2'; _p.style.border='none'; _p.style.borderRadius='0'; _p.style.boxShadow='none'; _p.style.margin='0';
+  }
   document.querySelectorAll('.phone[data-t=light],.phone[data-t=dark]').forEach(function(p){ build(p,{compact:false}); });
   build(document.getElementById('mini-panel'),{compact:true});
 })();
