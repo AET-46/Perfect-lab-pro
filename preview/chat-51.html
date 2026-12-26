@@ -31482,14 +31482,11 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     }catch(e){}
     var u=window._currentUser;
     if(!u) return;
+    if(!window._fbRTDB) return;          // لسه فايربيز ماجاش — نستنى الدورة الجاية
     me=u; myKey=safe(u.id||u.uid||u.uname||u.name||'me');
     threadKey=isAdmin()?'u_admin_room':myKey;   // الأدمن يقدر يكتب على طول في غرفة الإدارة
     inited=true;
-    try{
-      if(!isAdmin()) _fbRTDB.ref(ROOT+'/'+myKey+'/meta').update({name:(u.name||u.uname||''),role:(u.role||''),lastSeen:Date.now()});
-    }catch(e){}
-    if(isAdmin()){ $('sup-title').textContent='الدعم — غرفة الإدارة'; loadThread(); }
-    else { loadThread(); }
+    // الأزرار بتتربط الأول — أي فشل في الشبكة بعد كده مايمنعش الإرسال
     $('sup-fab').onclick=openPanel;
     $('sup-close').onclick=closePanel;
     $('sup-thr-btn').onclick=function(){ $('sup-threads').classList.toggle('show'); };
@@ -31498,6 +31495,11 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     $('sup-img').onclick=function(){ $('sup-file').click(); };
     $('sup-file').onchange=function(){ afterImage(this.files&&this.files[0]); this.value=''; };
     $('sup-rec').onclick=toggleRec;
+    try{
+      if(!isAdmin()) _fbRTDB.ref(ROOT+'/'+myKey+'/meta').update({name:(u.name||u.uname||''),role:(u.role||''),lastSeen:Date.now()});
+    }catch(e){}
+    if(isAdmin()) $('sup-title').textContent='الدعم — غرفة الإدارة';
+    try{ loadThread(); }catch(e){ console.warn('chat loadThread:',e); }
   }
   var tries=0;
   var iv=setInterval(function(){ init(); if(inited||++tries>240) clearInterval(iv); },500);
