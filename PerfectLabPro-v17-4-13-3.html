@@ -8370,6 +8370,7 @@ const PERM_SCHEMA = [
       {id:'masterdata.clients',      label:'إدارة العملاء',               hint:'إضافة / تعديل / حذف العملاء'},
       {id:'masterdata.clients.view_debt',label:'رؤية ديون العملاء في الإدارة',hint:'رؤية رصيد الدين في قائمة العملاء'},
       {id:'masterdata.clients.opening_balance',label:'تعديل الرصيد الافتتاحي للعميل',hint:'⚠️ حساس — تغيير رصيد العميل الافتتاحي بيأثر على مديونيته'},
+      {id:'masterdata.suppliers.opening_balance',label:'تعديل الرصيد الافتتاحي للمورد',hint:'⚠️ حساس — تغيير رصيد المورد الافتتاحي بيأثر على حسابه'},
       {id:'masterdata.prices',       label:'إدارة الأسعار',               hint:'إضافة / تعديل / حذف قوائم الأسعار'},
       {id:'masterdata.tech',         label:'إدارة الفنيين',               hint:'إضافة / تعديل / حذف الفنيين'},
       {id:'masterdata.delegates',    label:'إدارة المناديب',              hint:'إضافة / تعديل / حذف المناديب'},
@@ -8652,7 +8653,7 @@ function _syncLegacyPerms(allPerms){
 //  طبقتين: قفل على الدور (supervisor) + قفل على حساب بعينه (بالمعرّف أو الاسم).
 //  الأدمن (role==='admin') مستثنى دايماً — can() بترجع true قبل أي فحص.
 // ════════════════════════════════════════════════════════════════
-const LOCKED_PERMS_SUPERVISOR=['masterdata.clients.opening_balance','archive.delete','dafter.delete','treasury.delete','treasury.transfer','masterdata.employees.pay_salary'];
+const LOCKED_PERMS_SUPERVISOR=['masterdata.clients.opening_balance','masterdata.suppliers.opening_balance','archive.delete','dafter.delete','treasury.delete','treasury.transfer','masterdata.employees.pay_salary'];   // FIX #SUP-OB-LOCK (٢٦ ديسمبر): قفل الرصيد الافتتاحي للموردين زي العميل
 const USER_PERM_DENY={'u_1781071526934':LOCKED_PERMS_SUPERVISOR,'بسمه':LOCKED_PERMS_SUPERVISOR};
 const ROLE_PERM_DENY={supervisor:LOCKED_PERMS_SUPERVISOR};
 function _normUserName(n){return (n||'').replace(/[\u200e\u200f\s]/g,'').replace(/^(أ|ا)\//,'').trim();}
@@ -19372,6 +19373,14 @@ function saveSupplier(){
   const supOpeningBalance=supBalType&&supBalAmount?{type:supBalType,amount:supBalAmount,note:supBalNote,date:today()}:null;
   const data={name,phone:document.getElementById('sup-phone').value.trim(),wa:document.getElementById('sup-wa').value.trim(),materials:document.getElementById('sup-materials').value.trim(),addr:document.getElementById('sup-addr').value.trim(),email:document.getElementById('sup-email').value.trim(),notes:document.getElementById('sup-notes').value.trim(),openingBalance:supOpeningBalance};
   const oldSup=_editSupId?sups.find(x=>x.id===_editSupId):null;
+  // FIX #SUP-OB-LOCK: تعديل الرصيد الافتتاحي للمورد صلاحية مقفولة (زي العميل بالظبط)
+  if(oldSup){
+    const _obOld=JSON.stringify((oldSup&&oldSup.openingBalance)||null);
+    const _obNew=JSON.stringify(supOpeningBalance||null);
+    if(_obOld!==_obNew && !can('masterdata.suppliers.opening_balance')){
+      toast('⛔ ليس لديك صلاحية تعديل الرصيد الافتتاحي للمورد','err'); return;
+    }
+  }
   // FIX #SUPPLIER-NOOP-SAVE: نفس علة saveClient بالظبط — كان الحفظ والتسجيل في سجل
   // النشاط بيتم دايماً حتى لو مفيش أي تغيير حقيقي في بيانات المورد.
   if(oldSup && JSON.stringify({...oldSup,...data})===JSON.stringify(oldSup)){
@@ -30305,7 +30314,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-26';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-27';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
