@@ -31355,11 +31355,13 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     markRead();
   }
   function markRead(){
-    if(!isAdmin()||true){
-      var upd={};
-      msgs.forEach(function(m){ if(m && m.from!=='user' && !(m.readBy&&m.readBy[myKey])) upd['messages/'+m.id+'/readBy/'+myKey]=Date.now(); });
-      if(Object.keys(upd).length){ try{ threadOf().update(upd); }catch(e){} }
-    }
+    var upd={};
+    msgs.forEach(function(m){
+      if(!m) return;
+      var mine = isAdmin() ? (m.from==='admin') : (m.from==='user');
+      if(!mine && !(m.readBy&&m.readBy[myKey])) upd['messages/'+m.id+'/readBy/'+myKey]=Date.now();
+    });
+    if(Object.keys(upd).length){ try{ threadOf().update(upd); }catch(e){} }
   }
   var adminUnread=0;
   function refreshBadge(){
