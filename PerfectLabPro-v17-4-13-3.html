@@ -12816,6 +12816,87 @@ function _techMonthUnits(name,ym){
 // FIX #TECH-CARD-APPROVED (٢٦ ديسمبر): كارت الفني بقى بنفس تصميم الكارت المعتمد
 // (نفس الهيدر واللوجو وشبكة الصفوف وبلوك الفلوس) وبمحتوى الفني — نفس الأرقام بالحرف:
 // شغل اليوم (صفوف الحالات) · شغل الشهر · اتصرف · الباقي له / مدفوع زيادة.
+
+// ═══ FIX #TECH-CARD-REF (٢٦ ديسمبر): كارت الفني بنفس تصميم الكارت اليومي المرجعي ═══
+// لون ثابت لكل فني (محمد علاء ذهبي · احمد محمد أزرق · مؤمن بنفسجي · احمد علاء أخضر)
+function _techPalette(name){
+  var n=String(name||'');
+  try{ if(typeof _normPersonName==='function') n=_normPersonName(n); }catch(e){}
+  if(/احمد\s*محمد|أحمد\s*محمد/.test(n)) return {main:'#1e3a8a',dark:'#1e3a8a',grad:'linear-gradient(135deg,#1d4ed8,#1e3a8a)',light:'#eef2fb',chip:'#dfe7f7'};
+  if(/مؤمن/.test(n)) return {main:'#6d28d9',dark:'#5b21b6',grad:'linear-gradient(135deg,#7c3aed,#5b21b6)',light:'#f3eefb',chip:'#e9dffb'};
+  if(/احمد\s*علاء|أحمد\s*علاء/.test(n)) return {main:'#15803d',dark:'#166534',grad:'linear-gradient(135deg,#16a34a,#15803d)',light:'#eef7f0',chip:'#dcefe2'};
+  return {main:'#8a6520',dark:'#7a5a1c',grad:'linear-gradient(135deg,#9a7326,#6f4f14)',light:'#f5f2e8',chip:'#efe9dc'};
+}
+function _arDayLabel(day){
+  try{ var d=new Date(String(day)+'T12:00:00'); return d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'}); }catch(e){ return String(day||''); }
+}
+function _techCardRefHTML(name,day,mode){
+  const li=DB.get('labinfo')||{};
+  const cur=(DB.get('trSetup')||{}).cur||'ج';
+  const dd=_techDayData(name,day)||{cases:[],units:0,total:0};
+  const ym=String(day).slice(0,7);
+  const paid=_techPaidMonth(name,ym)||{total:0,adv:0,pay:0};
+  const emp=_techEmp(name)||{};
+  let bal={earned:0}; try{ bal=_techBalance(name, ym+'-01', day)||bal; }catch(e){}
+  const _mode=(mode==='salary')?'salary':(((+emp.salary||0)>0)?'salary':'pct');
+  const earned=(_mode==='pct')?(+bal.earned||0):(+emp.salary||0);
+  const spent=(+paid.total||0);
+  const rest=earned-spent;
+  const monthUnits=(typeof _techMonthUnits==='function')?(_techMonthUnits(name,ym)||0):0;
+  const pal=_techPalette(name);
+  const nm=String(name||'').replace(/^\s*(د\/|د\.|دكتور|د)\s+/,'').trim();
+  const dayLabel=_arDayLabel(day);
+  const logo=li.logo?'<img src="'+li.logo+'" style="height:46px;object-fit:contain;background:#fff;border-radius:8px;padding:4px">':'<div style="font-size:26px">🦷</div>';
+  const chipsOf=function(cs){
+    return (cs.stages||[]).map(function(st){
+      return '<span style="display:inline-block;background:'+pal.chip+';color:#5a4a2a;border-radius:6px;padding:2px 7px;font-size:10.5px;font-weight:800;margin:0 3px 2px 0">'+esc(st[0])+' × '+esc(st[1])+'</span>';
+    }).join('');
+  };
+  const rowsHtml=(dd.cases||[]).map(function(cs){
+    return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff;border-radius:10px;padding:9px 12px;margin-bottom:6px">'
+      +'<div style="text-align:right;flex:1;min-width:0">'
+        +'<div style="font-size:12.5px;font-weight:900;color:#141414;line-height:1.6">'+esc(cs.num)+' · '+esc(cs.patient||'—')+(cs.doctor?' <span style="color:#8a8375;font-weight:800">· '+esc(cs.doctor)+'</span>':'')+'</div>'
+        +'<div style="margin-top:4px">'+(cs.product?'<span style="font-size:10.5px;font-weight:900;color:'+pal.dark+';margin-left:4px">'+esc(cs.product)+'</span>':'')+chipsOf(cs)+'</div>'
+      +'</div>'
+      +'<div style="font-size:15px;font-weight:900;color:'+pal.dark+';white-space:nowrap">'+fmt(cs.amount||0)+' '+cur+'</div>'
+    +'</div>';
+  }).join('') || '<div style="background:#fff;border-radius:10px;padding:14px;text-align:center;color:#8a8375;font-size:12px">مفيش حالات في اليوم ده</div>';
+  return '<div style="width:420px;background:'+pal.light+';font-family:Cairo,sans-serif;direction:rtl">'
+    +'<div style="background:'+pal.grad+';padding:16px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px">'
+      +'<div style="display:flex;align-items:center">'+logo+'</div>'
+      +'<div style="text-align:left;color:#fff"><div style="font-size:19px;font-weight:900;letter-spacing:.3px">'+esc(nm)+'</div>'
+      +'<div style="font-size:11px;opacity:.92;margin-top:2px">'+esc(dayLabel)+'</div></div>'
+    +'</div>'
+    +'<div style="height:5px;background:#c9a84c"></div>'
+    +'<div style="background:#fff;display:flex;align-items:stretch;border-bottom:1px solid #e8e2d4">'
+      +'<div style="flex:1;text-align:center;padding:12px 6px"><div style="font-size:20px;font-weight:900;color:#141414">'+(dd.cases||[]).length+'</div><div style="font-size:11px;color:#8a8375;margin-top:2px">حالة</div></div>'
+      +'<div style="width:1px;background:#e8e2d4;margin:8px 0"></div>'
+      +'<div style="flex:1;text-align:center;padding:12px 6px"><div style="font-size:20px;font-weight:900;color:#141414">'+(+dd.units||0)+'</div><div style="font-size:11px;color:#8a8375;margin-top:2px">وحدة</div></div>'
+      +'<div style="width:1px;background:#e8e2d4;margin:8px 0"></div>'
+      +'<div style="flex:1;text-align:center;padding:12px 6px"><div style="font-size:20px;font-weight:900;color:'+pal.dark+'">'+fmt(dd.total||0)+' '+cur+'</div><div style="font-size:11px;color:#8a8375;margin-top:2px">المستحق</div></div>'
+    +'</div>'
+    +'<div style="padding:12px 14px">'
+      +'<div style="background:'+pal.grad+';border-radius:10px;padding:9px 12px;display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">'
+        +'<div style="color:#fff;font-size:12.5px;font-weight:900">'+esc(dayLabel)+'</div>'
+        +'<div style="color:#fff;font-size:12px;font-weight:800">'+(dd.cases||[]).length+' حالة، '+(+dd.units||0)+' وحدة، '+fmt(dd.total||0)+' '+cur+'</div>'
+      +'</div>'
+      +rowsHtml
+      +'<div style="background:#1c1c1c;border-radius:12px;padding:12px 14px;margin-top:10px;color:#fff">'
+        +'<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #333"><span style="font-size:12px;color:#c9c9c9">شغل الشهر ('+esc(ym)+')</span><span style="font-size:15px;font-weight:900">'+fmt(earned)+' '+cur+'</span></div>'
+        +'<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #333"><span style="font-size:12px;color:#c9c9c9">اتصرف</span><span style="font-size:15px;font-weight:900">'+fmt(spent)+' '+cur+'</span></div>'
+        +'<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0 2px"><span style="font-size:12.5px;color:#e8c96a;font-weight:900">'+(rest<-0.005?'مدفوع زيادة':'الباقي له')+'</span><span style="font-size:19px;font-weight:900;color:#e8c96a">'+fmt(Math.abs(rest))+' '+cur+'</span></div>'
+      +'</div>'
+      +'<div style="background:#fff;border-radius:12px;padding:10px 14px;margin-top:8px;text-align:center">'
+        +'<div style="font-size:11.5px;color:#8a8375">سلف: '+fmt(paid.adv||0)+' '+cur+' · دفعات: '+fmt(paid.pay||0)+' '+cur+' · وحدات الشهر: '+(+monthUnits||0)+'</div>'
+      +'</div>'
+    +'</div>'
+    +'<div style="background:#fff;border-top:1px solid #e8e2d4;padding:10px 14px;display:flex;align-items:center;justify-content:space-between">'
+      +'<div style="font-size:10px;color:#8a8375;font-weight:800">PERFECT DENTAL LAB</div>'
+      +'<div style="font-size:11px;color:#141414;font-weight:900;direction:ltr">'+esc(li.ph1||'')+(li.ph2?' · '+esc(li.ph2):'')+'</div>'
+    +'</div>'
+  +'</div>';
+}
+
 function _techCardSend(name,day,mode){
   // FIX #TECH-ONE-BUTTON: زرار واحد — الطريقة تتحدد تلقائي: راتب لو الفني على راتب ثابت، ونسبة لو بياخد بالشغل
   if(!mode){ var _e0=_techEmp(name)||{}; mode=((+_e0.salary||0)>0)?'salary':'pct'; }
@@ -12847,17 +12928,11 @@ function _techCardSend(name,day,mode){
     totals:{before:earned,invoice:spent,due:Math.abs(rest)},
     title:(mode==='pct'?'كارت حساب فني — ':'كارت راتب فني — ')+day,
     headChip:'إشعار فني',headIcon:'doc',moneyLabels:labels,tiles:tiles,note:note,rawName:true,scale:_CARD_SCALE};
-  _cardLoading(true);
-  _loadPLCard(function(err){
-    if(err||!window.PLCard){ _cardLoading(false); toast('❌ تعذّر تحميل التصميم — تأكد من الإنترنت','err'); return; }
-    PLCard.renderNoticeCard(payload).then(function(u){
-      _cardLoading(false);
-      try{
-        var blob=_dataURLtoBlob(u);
-        _cardPreview(blob,_cardFileName('tech'),{type:'tech',clientName:nm,phone:_firstValidPhone(tech.wa,tech.phone)||'',noAckIds:true});
-        _ackWrite('tech',name+'|'+day,{day:day,tech:name,mode:(mode==='salary'?'salary':'pct')});
-      }catch(e){ toast('تعذّر بناء كارت الفني','err'); console.warn('tech card',e); }
-    }).catch(function(e){ _cardLoading(false); toast('❌ تعذّر تجهيز الكارت','err'); console.warn('tech card',e); });
+  // FIX #TECH-CARD-REF: التصميم المرجعي اليومي (HTML → صورة) بدل تصميم PLCard
+  var html=_techCardRefHTML(name,day,mode);
+  _buildDocImageBlob(html,function(blob){
+    _cardPreview(blob,_cardFileName('tech'),{type:'tech',clientName:nm,phone:_firstValidPhone(tech.wa,tech.phone)||'',noAckIds:true});
+    _ackWrite('tech',name+'|'+day,{day:day,tech:name,mode:(mode==='salary'?'salary':'pct')});
   });
 }
 function _notifTechBundles(){
@@ -30121,7 +30196,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-14';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-15';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
