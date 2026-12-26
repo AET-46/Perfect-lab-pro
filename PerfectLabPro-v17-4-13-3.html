@@ -12603,7 +12603,12 @@ function _notifSendPurchase(key){
     const grand=(+p.grandTotal||0)||rows.reduce(function(s,x){ return s+(+x.total||0); },0);
     lines.push('','الإجمالي: '+fmt(grand)+' '+c);
     if(p.paid!=null) lines.push('المدفوع: '+fmt(+p.paid||0)+' '+c);
-    if(p.remain!=null) lines.push('المتبقي: '+fmt(+p.remain||0)+' '+c);
+    // FIX #SUP-MSG-OWED (٢٦ ديسمبر): الرسالة من ناحية المورد — ده فلوس له عندنا مش عليه
+    if(p.remain!=null){
+      var _rem=+p.remain||0;
+      if(_rem>0.005){ lines.push('الباقي له عندنا: '+fmt(_rem)+' '+c); lines.push('(المبلغ ده مستحق للمورد علينا)'); }
+      else { lines.push('الحساب مسدد بالكامل ✅'); }
+    }
     lines.push('المورد: '+(p.supName||'-'),'التاريخ: '+(p.date||'-'),'',_sep(),_labLine());
     const msg=lines.join('\n');
     if(!phone){ toast('لا يوجد رقم للمورد — انسخ الرسالة وابعتها','err'); try{ copyTxt(msg); }catch(e){} }
@@ -19597,7 +19602,7 @@ function savePurchase(){
     const qty=Number(document.getElementById('pqty-'+item.id)?.value||0);
     const price=Number(document.getElementById('pprice-'+item.id)?.value||0);
     const itype=document.getElementById('ptype-'+item.id)?.value||'';
-    if(!mat){toast('أدخل اسم الخامة لكل صنف','err');return;}
+    if(!mat){toast('⚠️ الخامة مطلوبة — اكتب اسم الخامة لكل صنف قبل الحفظ','err');return;}
     if(!qty||qty<=0){toast(`أدخل الكمية للصنف: ${mat}`,'err');return;}
     if(!price){toast(`أدخل سعر الوحدة للصنف: ${mat}`,'err');return;}
     items.push({
@@ -30196,7 +30201,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-16';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-17';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
