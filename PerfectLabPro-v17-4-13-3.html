@@ -12471,7 +12471,7 @@ function _notifGateUser(){
 function _gateVisibleForAdmin(){ try{ return _notifIsAdmin(); }catch(e){ return false; } }
 function _notifSig(all){
   try{
-    const k=[].concat((all&&all.docs)||[],(all&&all.proofs)||[],(all&&all.techs)||[],(all&&all.recs)||[],(all&&all.purs)||[])
+    const k=[].concat((all&&all.docs)||[],(all&&all.techs)||[],(all&&all.recs)||[],(all&&all.purs)||[])
       .map(function(b){ return (b.kind||'')+'|'+(b.key||b.day||'')+'|'+(b.name||b.client||''); });
     return k.sort().join(';');
   }catch(e){ return ''; }
@@ -12545,10 +12545,6 @@ function _notifGateShow(){
     return '<div style="'+rowStyle+'"><div style="font-size:13.5px;line-height:1.75"><b style="color:#ffffff;font-weight:800;font-size:14px">'+esc(b.name)+'</b><br><span style="color:#c2cad6">'+b.cases.length+' حالة — '+esc(b.day)+'</span></div>'
       +'<div style="display:flex;gap:6px"><button style="'+btn+'" onclick="_techCardSend(\''+esc(b.name).replace(/'/g,'')+'\',\''+esc(b.day)+'\')">كارت الفني</button></div></div>';
   });
-  const proofs=_notifSection('🟤 بروفة — إشعار بروفة','#b45309',all.proofs,function(b){
-    return '<div style="'+rowStyle+'"><div style="font-size:13.5px;line-height:1.75"><b style="color:#ffffff;font-weight:800;font-size:14px">'+esc(b.client)+'</b><br><span style="color:#c2cad6">'+b.cases.length+' حالة بروفة — '+esc(b.day)+'</span><br><span style="color:#9aa6b8;font-size:11px">'+esc(b.caseIds.join(' · '))+'</span></div>'
-      +'<button style="'+btn+'" onclick="_notifSendProof(\''+esc(b.client).replace(/'/g,'')+'\')">إشعار بروفة</button></div>';
-  });
   const recs=_notifSection('💵 مقبوضات عملاء','#22c55e',all.recs,function(b){
     return '<div style="'+rowStyle+'"><div style="font-size:13.5px;line-height:1.75"><b style="color:#ffffff;font-weight:800;font-size:14px">'+esc(b.name)+'</b> — '+fmt(b.amount)+' ج ('+b.count+' حركة)<br><span style="color:#c2cad6">'+esc(b.day)+'</span></div>'
       +'<button style="'+btn+'" onclick="_notifSendReceiptDay(\''+esc(b.name).replace(/'/g,'')+'\',\''+esc(b.day)+'\')">كارت</button><button style="'+btn+';background:#8b5cf6;color:#fff;margin-right:4px" onclick="_notifSendReceiptDay2(\''+esc(b.name).replace(/'/g,'')+'\',\''+esc(b.day)+'\')">كارت 2</button></div>';
@@ -12563,7 +12559,7 @@ function _notifGateShow(){
     +(_notifIsAdmin()?'<button onclick="_notifGateClose()" style="background:#1b1f27;border:1px solid #444;color:#c7cdd6;border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12px;cursor:pointer;white-space:nowrap">✕ إغلاق</button>':'')
     +'</div>'
     +'<div style="font-size:12px;color:#c2cad6;margin-bottom:6px">'+all.total+' بند. '+(_notifIsAdmin()?'للمراجعة — تقدر تقفلها وتكمل شغلك.':'لازم تبعت الإشعار لكل واحد قبل أي إدخال جديد.')+'</div>'
-    +docs+proofs+techs+recs+purs+'</div>';
+    +docs+techs+recs+purs+'</div>';
   try{ _notifFloatRefresh(); }catch(e){}
   // تحديث تلقائي: أي بند بيتشال من الداتا يختفي من البوابة لوحده
   if(!_notifGateTimer){
@@ -12586,16 +12582,6 @@ function _notifSendDoc(client,idsLen){
   const b=(all.docs||[]).find(function(x){ return x.client===client; });
   if(!b){ toast('البند اتغير','err'); return; }
   try{ openMultiInvNotifModal([{name:b.client||'',phone:b.phone||'',ids:b.rows.map(function(x){ return x.row.id; })}]); }catch(e){ toast('تعذّر فتح نافذة الإشعار','err'); }
-}
-function _notifSendProof(client){
-  window._notifReturnPending=true;
-  const all=_notifAllCache||_notifList; if(!all) return;
-  const b=(all.proofs||[]).find(function(x){ return x.client===client; });
-  if(!b){ toast('البند اتغير','err'); return; }
-  // الـack بيتكتب بعد نجاح المشاركة (نفس مسار الكارت) — راجع _cardPreview
-  window._pendingAck={kind:'proof',key:b.day+'|'+b.client,meta:{client:b.client,day:b.day,cases:(b.caseIds||[]).length}};
-  try{ shareProofNoticeImage(b.client, (b.ids||[]).slice()); }
-  catch(e){ window._pendingAck=null; toast('تعذّر فتح إشعار البروفة','err'); }
 }
 function _notifSendReceipt(id){
   const t=_plpArr(DB.get('treasury')).find(function(x){ return x&&x.id===id; });
@@ -12953,42 +12939,13 @@ function _notifPurchaseItems(){
     return true;   // العرض فورًا — الحجب لوحده اللي بيستنى ٧ الصبح
   });
 }
-function _notifProofBundles(){
-  // FIX #PROOF-NOTIF: بند البروفة في بوابة الإشعارات — لكل عميل + يوم، بوقت النقل للبروفة (movedAt)
-  const pf=DB.get('proof'); if(!Array.isArray(pf)) return null;
-  const log=DB.get('notif_log')||[];
-  const map={};
-  pf.forEach(function(r){
-    if(!r) return;
-    const ts=+r.movedAt||0;
-    if(!ts||ts<_gateSinceNow()) return;
-    const day=_notifDayKey(ts);
-    const key=day+'|'+String(r.client||'');
-    const b=map[key]||(map[key]={kind:'proof',key:key,client:r.client||'',phone:r.phone||'',day:day,caseIds:[],ids:[],last:0});
-    if(r.caseId!=null&&r.caseId!==''){ const cn=String(r.caseId); if(b.caseIds.indexOf(cn)<0) b.caseIds.push(cn); }
-    if(r.id) b.ids.push(r.id);
-    if(!b.phone&&r.phone) b.phone=r.phone;
-    b.last=Math.max(b.last,ts);
-  });
-  return Object.keys(map).map(function(k){ return map[k]; }).filter(function(b){
-    if(_ackHas('proof',b.day+'|'+b.client)) return false;
-    const sent=(log||[]).some(function(l){
-      if(!l) return false;
-      if((+l.ts||0)<b.last) return false;
-      if(l.caseId&&b.caseIds.indexOf(String(l.caseId))>=0) return true;
-      return (l.caseIds||[]).some(function(c){ return b.caseIds.indexOf(String(c))>=0; });
-    });
-    return !sent;
-  });
-}
 function _notifAll(){
   const docs=_notifBundles();
   const techs=_notifTechBundles();
   const recs=_notifReceiptItems();
   const purs=_notifPurchaseItems();
-  const proofs=_notifProofBundles();
-  if(docs===null||techs===null||recs===null||purs===null||proofs===null) return null;
-  return {docs:docs,techs:techs,recs:recs,purs:purs,proofs:proofs,total:docs.length+techs.length+recs.length+purs.length+proofs.length};
+  if(docs===null||techs===null||recs===null||purs===null) return null;
+  return {docs:docs,techs:techs,recs:recs,purs:purs,total:docs.length+techs.length+recs.length+purs.length};
 }
 function _gatesCheck(){
   const _adm=_notifIsAdmin();
@@ -26694,7 +26651,6 @@ function _cardPreview(blob,fileName,opts){
     toast(saved?(n?'📥 الصورة اتحفظت — واتساب فتح في تاب جديد، ارفقها من المعرض':'📥 الصورة اتحفظت على جهازك — ارفقها في المحادثة'):'تعذّر حفظ الصورة — جرّب من متصفح تاني','ok');
     close();
     logCardOnce();
-    try{ if(window._pendingAck){ _ackWrite(window._pendingAck.kind,window._pendingAck.key,window._pendingAck.meta||{}); window._pendingAck=null; } }catch(e){}
     if(reason) console.warn('card share fallback:',reason);
   };
   d.querySelector('#_cp_close').onclick=close;
@@ -26704,7 +26660,7 @@ function _cardPreview(blob,fileName,opts){
     try{
       var pr=navigator.share({files:[shareFile]});
       // بعد ما المشاركة تخلص: نقفل ونلغي الـblob فورًا — مفيش أي ملف بيفضل على الجهاز
-      if(pr&&pr.then) pr.then(function(){ logCardOnce(); close(); try{ if(window._pendingAck){ _ackWrite(window._pendingAck.kind,window._pendingAck.key,window._pendingAck.meta||{}); window._pendingAck=null; } }catch(e){} try{_notifAutoReturn();}catch(e){} });
+      if(pr&&pr.then) pr.then(function(){ logCardOnce(); close(); try{_notifAutoReturn();}catch(e){} });
       if(pr&&pr.catch) pr.catch(function(e){
         if(e&&e.name==='AbortError')return;
         waFallback('share rejected: '+((e&&e.name)||e));
@@ -30156,7 +30112,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-13';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-12';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
