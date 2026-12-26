@@ -17244,7 +17244,14 @@ function sendTrWA(){
   const li=DB.get('labinfo')||{};
   // Try to get client phone
   let phone='';
-  if(_trWAData.accName){
+  // FIX #SUP-PHONE (٢٦ ديسمبر): دفعة مورد كانت بتدوّر على الرقم في العملاء بس،
+  // فمكانت بتلاقي رقم المورد وتطلع رسالة «رقم غير صحيح». بندوّر في الموردين الأول.
+  if(_trWAData.tr&&_trWAData.tr.accType==='supplier'){
+    const _sups=DB.get('suppliers')||[];
+    const _sp=_sups.find(function(x){ return x&&(x.id===_trWAData.tr.linkedId||_normPersonName(x.name)===_normPersonName(_trWAData.accName)); });
+    phone=_firstValidPhone(_sp&&_sp.wa,_sp&&_sp.phone);
+    if(!phone){ toast('⚠️ رقم المورد ناقص — سجّل رقمه في بيانات الموردين','err'); }
+  } else if(_trWAData.accName){
     const cl=(DB.get('clients')||[]).find(c=>c.name===_trWAData.accName);
     phone=_firstValidPhone(cl?.wa,cl?.phone,li.wa,li.ph1);
   }
@@ -30254,7 +30261,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-23';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-24';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
