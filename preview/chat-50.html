@@ -31312,7 +31312,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var ROOT='support/threads';
+  var ROOT='data/shared/_support_preview/threads';   // معاينة مؤقتة: قواعد فايربيز الحالية بتمنع support/ — مسار تجريبي للعرض بس
   var MAX_IMG=700*1024, MAX_AUD=500*1024, MAX_SEC=90;
   var me=null, myKey=null, threadKey=null, msgs=[], unread=0, curRec=null, recChunks=[], recTimer=null, inited=false;
   function $(id){ return document.getElementById(id); }
@@ -31466,6 +31466,15 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 
   function init(){
     if(inited) return;
+    try{
+      if(!document.getElementById('sup-prev-note')){
+        var nb=document.createElement('div');
+        nb.id='sup-prev-note';
+        nb.style.cssText='position:fixed;left:18px;bottom:610px;z-index:9602;max-width:344px;background:#7a4a00;color:#ffe7c2;font-family:Cairo,sans-serif;font-size:11px;padding:6px 10px;border-radius:8px;direction:rtl';
+        nb.textContent='نسخة معاينة — الشات شغال على مسار تجريبي تحت data/shared لأن قواعد فايربيز بتمنع support/ لحد ما تتعدل';
+        document.body.appendChild(nb);
+      }
+    }catch(e){}
     var u=window._currentUser;
     if(!u) return;
     me=u; myKey=safe(u.id||u.uid||u.uname||u.name||'me');
