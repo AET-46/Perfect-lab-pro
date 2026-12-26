@@ -31439,6 +31439,10 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     }).catch(function(){ try{toast('محتاج إذن الميكروفون','err');}catch(e){} });
   }
 
+  function gateOpen(){
+    // u20261226-53: أي بوابة (إشعارات/إصلاح/بيان) بتبقى طبقة فوق الشاشة — زرار الشات لازم يختفي وقتها
+    return !!(document.getElementById('plp-notif-gate')||document.getElementById('plp-repair-gate')||document.getElementById('plp-stmt-gate'));
+  }
   function placeFab(){
     // u20261226-52: زرار الشات يقف فوق زرار الملاحظات (📝) بالظبط، وبعده عن زرار الـAI
     try{
@@ -31448,6 +31452,12 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
       var r=nb.getBoundingClientRect();
       if(!r.width||!r.height) return;
       var gap=12;
+      if(gateOpen()){
+        if($('sup-panel').classList.contains('open')) closePanel();
+        fab.style.display='none';
+        return;
+      }
+      if(!$('sup-panel').classList.contains('open')) fab.style.display='flex';
       fab.style.left=Math.round(r.left)+'px';
       fab.style.bottom=Math.round(window.innerHeight-r.top+gap)+'px';
       var pn=$('sup-panel');
