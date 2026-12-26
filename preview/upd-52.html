@@ -31048,7 +31048,13 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
         setTimeout(function(){ try{ a.n=0; _attSet(remote,a); location.replace(nonceUrl(remote)); }catch(e){} }, 60000);
         return;
       }
-      if (a.last && (Date.now() - a.last) < MIN_TRY_GAP_MS){ log('skip reload — أقل من دقيقة من آخر محاولة'); return; }
+      if (a.last && (Date.now() - a.last) < MIN_TRY_GAP_MS){
+        // u20261227-52b: لو فات أقل من دقيقة، منسيبش الشاشة معلقة — نعيد المحاولة لوحدنا بعد ما الوقت يعدي
+        var wait = MIN_TRY_GAP_MS - (Date.now() - a.last) + 800;
+        log('skip reload — retry in', wait);
+        setTimeout(function(){ try{ doReload(remote); }catch(e){} }, Math.max(2000, wait));
+        return;
+      }
       a.n++; a.last = Date.now(); _attSet(remote, a);
       markDone(remote);
       log('إعادة تحميل على الإصدار', remote, 'محاولة', a.n);
