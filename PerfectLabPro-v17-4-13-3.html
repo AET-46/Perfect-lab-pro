@@ -5695,11 +5695,14 @@ const DB = {
       // FIX #KEYEDLIST-OBJECT-SHAPE-BUG: نفس التطبيع هنا كمان — المستمع اللحظي
       // كان بيستقبل sup_payments/purchases كـ object لو جهاز تاني حفظها بالشكل
       // الجراحي، فيتحول الكاش المحلي لـ object فجأة أثناء الاستخدام العادي.
-      const val = KEYED_LIST_KEYS.includes(k) ? _treasuryValToArray(v) : v;
+      let val = KEYED_LIST_KEYS.includes(k) ? _treasuryValToArray(v) : v;
+      // u20261226-48: لو جهاز تاني بعت الصف المحذوف تاني، شاهد القبر بيمنعه
+      try{ if(_TOMB[k] && Array.isArray(val)) val=_tombFilterList(k,val); }catch(e){}
       this._c[k] = val;
       try { localStorage.setItem('plp_' + k, JSON.stringify(val)); } catch(e) {}
       this._scheduleRealtimeRender();
     };
+    try{ _tombLoad(); }catch(e){}
     this._realtimeRef.on('child_changed', snap => _applyIncomingKey(snap.key, snap.val()), _rtErr);
     this._realtimeRef.on('child_added',   snap => _applyIncomingKey(snap.key, snap.val()), _rtErr);
     // child_removed: نادر الحدوث (لا يوجد حذف فعلي لمعظم الجداول)، لكن نتعامل معه
@@ -6448,7 +6451,7 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261226-44';
+window._plpGuardBuild = 'u20261226-48';
   // FIX #GUARDBUILD (u20261226-44): الرقم ده كان مكتوب بالإيد وثابت على u20261226-7 — لو رقم إصدار السيرفر
   // بقى object فيه build، كل كتابة على كل جهاز كانت هتترفض «النسخة قديمة». دلوقتي بياخد الرقم الحقيقي من الملف.
   function _guardBuild(){
@@ -6713,8 +6716,125 @@ function _moveRowsSafe(fromKey, toKey, destList, srcList, ids, label){
     return false;
   });
 }
+
+// ═══════════════════════════════════════════════════════════════════
+// u20261226-48 · تسجيل كل حذف + منع رجوع الصف المحذوف (باتش ٣٥ مدمج)
+// ١) أي صف بيتشال من الدفتر/البروفة/الأرشيف/الخزنة/دفعات الموردين/فواتير الشراء
+//    بيتكتب له سطر في سجل النشاط: نوع الصف، رقم الحالة، العميل، المبلغ، المستخدم، الوقت.
+// ٢) وبيتحط له "شاهد قبر" في فايربيز على data/shared/_tomb/<store>/<id> — فأي تاب قديم
+//    يكتب المصفوفة كلها تاني، الصف المحذوف بيتشال قبل الكتابة ومش بيرجع.
+// ٣) أي صف موجود على السيرفر ومش في القايمة الجديدة (ضاع بدون طلب حذف) بيتسجل
+//    كـ row.disappeared ويتحط له شاهد قبر كمان — فالحذف مبيعديش من غير سطر.
+// ═══════════════════════════════════════════════════════════════════
+var _TOMB = {};
+var _TOMB_MAX_AUTO = 50;   // حماية: لو أكتر من كده "ضاع" في كتابة واحدة، نسجل ومش بنقبر
+function _tombKey(id){ return String(id==null?'':id).replace(/[.#$\[\]\/]/g,'_'); }
+function _rowBrief(r){
+  try{
+    const amt=(r.total!=null?r.total:(r.amount!=null?r.amount:(r.price!=null?r.price:'')));
+    return {id:(r.id!=null?r.id:''), caseId:(r.caseId!=null?r.caseId:''), client:(r.client||r.name||r.supName||''),
+            product:(r.product||r.type||''), amount:amt, date:(r.date||''), invId:(r.invId||r.caseInvNo||'')};
+  }catch(e){ return {id:(r&&r.id)||''}; }
+}
+function _tombHas(store,id){
+  try{ const s=_TOMB[store]; return !!(s && id!=null && s[_tombKey(id)]); }catch(e){ return false; }
+}
+function _tombFilterList(store,list){
+  try{
+    const s=_TOMB[store];
+    if(!s || !Array.isArray(list)) return list;
+    const out=list.filter(function(r){ return !(r && r.id!=null && s[_tombKey(r.id)]); });
+    return out;
+  }catch(e){ return list; }
+}
+function _tombRecord(store, rows, meta){
+  try{
+    const u=window._currentUser||{};
+    const by=u.name||u.uname||'مجهول';
+    const upd={};
+    (rows||[]).forEach(function(r){
+      if(!r || r.id==null) return;
+      const k=_tombKey(r.id);
+      const e=Object.assign({ts:Date.now(), by:by}, _rowBrief(r), meta||{});
+      _TOMB[store]=_TOMB[store]||{};
+      _TOMB[store][k]=e;
+      upd[k]=_sanitizeForFB(e);
+    });
+    if(_fbRTDB && Object.keys(upd).length){
+      _fbRTDB.ref('data/shared/_tomb/'+store).update(upd).catch(function(e){ console.warn('tomb write:',e&&e.code); });
+    }
+  }catch(e){ console.warn('tombRecord:',e); }
+}
+var _DEL_LABELS={dafter:'الدفتر',proof:'البروفه',archive:'الأرشيف',treasury:'الخزنة',sup_payments:'دفعات الموردين',purchases:'فواتير الشراء',clients:'العملاء',suppliers:'الموردين',technicians:'الفنيين',inventory:'المخزون',users:'المستخدمين',delegates:'المناديب',prices:'الأسعار',settlements:'التسويات'};
+function _logDelete(store, rows, extra){
+  try{
+    const list=(rows||[]).filter(Boolean);
+    if(!list.length) return;
+    const brief=list.map(_rowBrief);
+    const totalAmt=brief.reduce(function(s,b){ const n=parseFloat(b.amount); return s+(isNaN(n)?0:n); },0);
+    const action=store+'.delete';
+    logActivity(action, Object.assign({
+      count:list.length,
+      store:store,
+      client:(brief[0]&&brief[0].client)||'-',
+      caseId:(list.length===1?(brief[0]&&brief[0].caseId):'-'),
+      amount:totalAmt,
+      note:(_DEL_LABELS[store]||store)+': حذف '+list.length+' صف — '+brief.map(function(b){ return (b.client||'-')+'#'+(b.caseId||'-')+' '+(b.amount!==''?b.amount:'')+' ج'; }).join(' | '),
+      ids:brief.map(function(b){ return b.id; }),
+      before:list.map(function(r){ return snapshotFields(r,['caseId','client','product','qty','price','total','amount','paid','remaining','date','phone','noteName','invId','caseInvNo','supId','supName','status']); })
+    }, extra||{}));
+    _tombRecord(store, list, {action:action});
+  }catch(e){ console.warn('logDelete:',e); }
+}
+function _lostRows(store, serverObj, newList, delIds){
+  try{
+    const keep={}; (newList||[]).forEach(function(r){ if(r&&r.id!=null) keep[_tombKey(r.id)]=1; });
+    const del={}; (delIds||[]).forEach(function(id){ if(id!=null) del[_tombKey(id)]=1; });
+    const vals=Array.isArray(serverObj)? serverObj.filter(Boolean)
+      : Object.keys(serverObj||{}).map(function(k){ return serverObj[k]; }).filter(function(r){ return r && typeof r==='object'; });
+    return vals.filter(function(r){
+      const k=_tombKey(r.id!=null?r.id:'');
+      if(!k) return false;
+      if(_tombHas(store,r.id)) return false;
+      return !keep[k] && !del[k];
+    });
+  }catch(e){ return []; }
+}
+function _tombApplyAll(){
+  try{
+    Object.keys(_TOMB).forEach(function(store){
+      const cur=DB._c?DB._c[store]:null;
+      if(!Array.isArray(cur)) return;
+      const f=_tombFilterList(store,cur);
+      if(f.length!==cur.length){
+        DB._c[store]=f;
+        try{ localStorage.setItem('plp_'+store, JSON.stringify(f)); }catch(e){}
+      }
+    });
+  }catch(e){}
+}
+function _tombLoad(){
+  if(!_fbRTDB) return Promise.resolve();
+  return _fbRTDB.ref('data/shared/_tomb').get().then(function(snap){
+    _TOMB=snap.val()||{};
+    _tombApplyAll();
+    try{ console.log('[TOMB]', Object.keys(_TOMB).map(function(k){ return k+':'+Object.keys(_TOMB[k]||{}).length; }).join(' ')); }catch(e){}
+  }).catch(function(e){ try{ console.warn('tomb load:',e&&e.code); }catch(_){} });
+}
+function _tombGuardList(store, list){
+  // فلترة + تسجيل محاولة إرجاع صف محذوف
+  try{
+    const f=_tombFilterList(store,list);
+    const dropped=(Array.isArray(list)?list.length:0)-(Array.isArray(f)?f.length:0);
+    if(dropped>0){ try{ logActivity('resurrect.blocked',{store:store,note:store+': منع رجوع '+dropped+' صف محذوف'}); }catch(e){} }
+    return f;
+  }catch(e){ return list; }
+}
+
 function _listRowWrite(key, list, delIds){
   if(window._writeGuard && !window._writeGuard(key)) return Promise.resolve();
+  // u20261226-48: الصفوف اللي عليها شاهد قبر مبتترجعش مهما كان التاب قديم
+  list=_tombGuardList(key, list||[]);
   DB._c[key]=list;
   try{localStorage.setItem('plp_'+key, JSON.stringify(list));}catch(e){}
   window._lastLocalWrite=Date.now();
@@ -6725,6 +6845,17 @@ function _listRowWrite(key, list, delIds){
   const ref=_fbRTDB.ref('data/shared/'+key);
   return ref.once('value').then(snap=>{
     const cur=snap.val()||{};
+    // u20261226-48: أي صف على السيرفر ومش في القايمة الجديدة ومش مطلوب حذفه = ضاع، وبيتسجل فورًا
+    try{
+      const _lost=_lostRows(key,cur,list,delIds);
+      if(_lost.length){
+        if(_lost.length>_TOMB_MAX_AUTO){
+          try{ logActivity('row.disappeared',{store:key,count:_lost.length,note:'كتابة كانت هتمسح '+_lost.length+' صف مرة واحدة — اتسجلت ومقبرتش',ids:_lost.map(r=>r.id)}); }catch(e){}
+        } else {
+          _logDelete(key,_lost,{auto:true,note2:'اختفى أثناء حفظ القايمة'});
+        }
+      }
+    }catch(e){}
     const _srvN=Object.keys(cur).filter(x=>cur[x]).length;
     // العدد المتوقع = الصفوف الجديدة + الصفوف اللي بتتحذف في نفس الكتابة
     if(window._writeGuardCount && !window._writeGuardCount(key,_srvN,(list||[]).length+(delIds||[]).length)) return;
@@ -6737,12 +6868,25 @@ function _listRowWrite(key, list, delIds){
 }
 function _dafterRowWrite(list, delIds){
   if(window._writeGuard && !window._writeGuard('dafter')) return Promise.resolve();
+  // u20261226-48: الصفوف اللي عليها شاهد قبر مبتترجعش
+  list=_tombGuardList('dafter', list||[]);
   const upd={};
   (list||[]).forEach((r,i)=>{ if(!r) return; upd[String(r.id!=null?r.id:('idx'+i))]=_sanitizeForFB(r); });
   (delIds||[]).forEach(id=>{ if(id!=null) upd[String(id)]=null; });
   const ref=_fbRTDB.ref('data/shared/dafter');
   return ref.once('value').then(snap=>{
     const cur=snap.val()||{};
+    // u20261226-48: صفوف الدفتر اللي هتضيع في الكتابة دي بتتسجل قبل الكتابة
+    try{
+      const _lost=_lostRows('dafter',cur,list,delIds);
+      if(_lost.length){
+        if(_lost.length>_TOMB_MAX_AUTO){
+          try{ logActivity('row.disappeared',{store:'dafter',count:_lost.length,note:'كتابة كانت هتمسح '+_lost.length+' صف مرة واحدة — اتسجلت ومقبرتش',ids:_lost.map(r=>r.id)}); }catch(e){}
+        } else {
+          _logDelete('dafter',_lost,{auto:true,note2:'اختفى أثناء حفظ الدفتر'});
+        }
+      }
+    }catch(e){}
     const _srvN=Object.keys(cur).filter(x=>cur[x]).length;
     if(window._writeGuardCount && !window._writeGuardCount('dafter',_srvN,(list||[]).length+(delIds||[]).length)) return;
     if(Array.isArray(cur)) return ref.set(_sanitizeForFB(list||[]));
@@ -6751,6 +6895,8 @@ function _dafterRowWrite(list, delIds){
   });
 }
 function _saveKeyedList(key, list){
+  // u20261226-48: الصفوف اللي عليها شاهد قبر مبتترجعش + تسجيل أي صف هيختفي من القايمة
+  list=_tombGuardList(key, list||[]);
   const prevList = _keyedPrevSnapshot[key] || [];
   const prevMap = new Map(prevList.map(r=>[r.id,r]));
   const newMap = new Map(list.map(r=>[r.id,r]));
@@ -6767,9 +6913,19 @@ function _saveKeyedList(key, list){
     const prev=prevMap.get(id);
     if(!prev || _lightSig(prev)!==_lightSig(rec)){ updates[id]=_sanitizeForFB(rec); hasChanges=true; }
   });
+  const _gone=[];
   prevMap.forEach((rec,id)=>{
-    if(!newMap.has(id)){ updates[id]=null; hasChanges=true; }
+    if(!newMap.has(id)){ updates[id]=null; hasChanges=true; _gone.push(rec); }
   });
+  if(_gone.length){
+    try{
+      if(_gone.length>_TOMB_MAX_AUTO){
+        logActivity('row.disappeared',{store:key,count:_gone.length,note:'كتابة كانت هتمسح '+_gone.length+' صف مرة واحدة — اتسجلت ومقبرتش',ids:_gone.map(r=>r&&r.id)});
+      } else {
+        _logDelete(key,_gone,{auto:true,note2:'اختفى من قايمة '+key});
+      }
+    }catch(e){}
+  }
   _keyedPrevSnapshot[key] = list.map(r=>({...r}));
   if(!hasChanges) return;
   try{
@@ -9395,6 +9551,7 @@ if(totalRecords>0){
 }
 confirm2('حذف العملاء',`حذف ${ids.length} عميل (لا توجد لهم سجلات)؟`,()=>{
   logActivity('client.delete',{count:toDelete.length,note:names.join(', '),before:toDelete.map(c=>snapshotFields(c,['name','phone']))});
+  try{ _tombRecord('clients',toDelete,{action:'client.delete'}); }catch(e){}
   DB.set('clients',(DB.get('clients')||[]).filter(x=>!ids.includes(x.id)));
   renderClients();updateBadges();toast('تم الحذف');
 })}
@@ -9584,6 +9741,7 @@ if(totalRecords>0){
 }
 confirm2('حذف الأسعار',`حذف ${ids.length} سعر (لا توجد له سجلات)؟`,()=>{
   logActivity('price.delete',{count:toDelete.length,note:pNames.join(', '),before:toDelete.map(p=>snapshotFields(p,['name','price']))});
+  try{ _tombRecord('prices',toDelete,{action:'price.delete'}); }catch(e){}
   DB.set('prices',(DB.get('prices')||[]).filter(x=>!ids.includes(x.id)));renderPrices();toast('تم الحذف')
 })}
 
@@ -9670,7 +9828,7 @@ function saveTech(){
   closeOv('ov-tech');renderTechList();toast(_tcId?'تم التعديل':'تمت الإضافة');
 }
 function editSelTech(){const ids=getSel('tech-tb');if(ids.length!==1){toast('اختر فنياً واحداً','err');return}openTechModal(ids[0])}
-function delSelTech(){const ids=getSel('tech-tb');if(!ids.length){toast('اختر فنياً أولاً','err');return}confirm2('حذف الفنيين',`حذف ${ids.length}؟`,()=>{DB.set('technicians',(DB.get('technicians')||[]).filter(x=>!ids.includes(x.id)));renderTechList();toast('تم الحذف')})}
+function delSelTech(){const ids=getSel('tech-tb');if(!ids.length){toast('اختر فنياً أولاً','err');return}confirm2('حذف الفنيين',`حذف ${ids.length}؟`,()=>{_logDelete('technicians',(DB.get('technicians')||[]).filter(x=>ids.includes(x.id)));DB.set('technicians',(DB.get('technicians')||[]).filter(x=>!ids.includes(x.id)));renderTechList();toast('تم الحذف')})}
 
 // DELEGATES
 let _dgId=null;let _dgDocs=[];
@@ -9810,6 +9968,7 @@ function delSelDelegate(){const ids=getSel('delegates-tb');if(!ids.length){toast
 const toDelete=(DB.get('delegates')||[]).filter(x=>ids.includes(x.id));
 confirm2('حذف',`حذف ${ids.length}؟`,()=>{
   logActivity('delegate.delete',{count:toDelete.length,note:toDelete.map(d=>d.name).join(', '),before:toDelete.map(d=>snapshotFields(d,['name','salary','comm']))});
+  try{ _tombRecord('delegates',toDelete,{action:'delegate.delete'}); }catch(e){}
   DB.set('delegates',(DB.get('delegates')||[]).filter(x=>!ids.includes(x.id)));renderDelegates();toast('تم الحذف')
 })}
 function fillDgSel(selId){
@@ -10362,7 +10521,7 @@ async function saveUser(){
     toast('✅ تمت إضافة المستخدم');
   }
 }
-function delSelUser(){const ids=getSel('users-tb');if(!ids.length){toast('اختر مستخدماً أولاً','err');return}confirm2('حذف',`حذف ${ids.length}؟`,()=>{const newList=(DB.get('users')||[]).filter(x=>!ids.includes(x.id));DB.set('users',newList);renderUsers();toast('تم الحذف')})}
+function delSelUser(){const ids=getSel('users-tb');if(!ids.length){toast('اختر مستخدماً أولاً','err');return}confirm2('حذف',`حذف ${ids.length}؟`,()=>{_logDelete('users',(DB.get('users')||[]).filter(x=>ids.includes(x.id)));const newList=(DB.get('users')||[]).filter(x=>!ids.includes(x.id));DB.set('users',newList);renderUsers();toast('تم الحذف')})}
 
 // INVENTORY
 let _ivId=null;
@@ -10465,7 +10624,7 @@ function saveInv(){
   closeOv('ov-inv');renderInventory();renderInvTb('md-inv-tb','md-inv-empty');renderBatches?.();
 }
 function editSelInv(tbId='inv-tb'){const ids=getSel(tbId);if(ids.length!==1){toast('اختر صنفاً واحداً','err');return}openInvModal(ids[0])}
-function delSelInv(tbId='inv-tb'){const ids=getSel(tbId);if(!ids.length){toast('اختر صنفاً أولاً','err');return}confirm2('حذف',`حذف ${ids.length}؟`,()=>{DB.set('inventory',(DB.get('inventory')||[]).filter(x=>!ids.includes(x.id)));renderInventory();renderInvTb('md-inv-tb','md-inv-empty');toast('تم الحذف')})}
+function delSelInv(tbId='inv-tb'){const ids=getSel(tbId);if(!ids.length){toast('اختر صنفاً أولاً','err');return}confirm2('حذف',`حذف ${ids.length}؟`,()=>{_logDelete('inventory',(DB.get('inventory')||[]).filter(x=>ids.includes(x.id)));DB.set('inventory',(DB.get('inventory')||[]).filter(x=>!ids.includes(x.id)));renderInventory();renderInvTb('md-inv-tb','md-inv-empty');toast('تم الحذف')})}
 
 // DAFTER
 let _dfId=null;
@@ -11242,7 +11401,8 @@ function delSelDafter(){
     toast('ليس لديك صلاحية الحذف','err');return;
   }
   confirm2('حذف',`حذف ${ids.length}؟`,()=>{
-    logActivity('dafter.delete',{count:ids.length,client:rows[0]?.client||'-',caseId:rows[0]?.caseId||'-',note:rows.map(r=>r.client+'#'+r.caseId).join(', '),before:rows.map(r=>snapshotFields(r,['client','product','qty','price','total','date','noteName','phone']))});
+    // u20261226-48: سطر الحذف الموحّد (نوع الصف + رقم الحالة + العميل + المبلغ + المستخدم + الوقت) + شاهد قبر
+    _logDelete('dafter', rows, {note3:rows.map(r=>r.client+'#'+r.caseId).join(', ')});
     _dafterRowWrite(all.filter(x=>!ids.includes(x.id)),ids);renderDafter();updateBadges();toast('تم الحذف')
   })
 }
@@ -19818,6 +19978,9 @@ const payCount=(DB.get('sup_payments')||[]).filter(x=>ids.includes(x.supId)).len
 confirm2('حذف الموردين',`حذف ${ids.length} مورد وكل بياناته (${purCount} فاتورة شراء، ${payCount} دفعة)؟`,()=>{
   // ===== تتبع: تسجيل حذف مورد كامل مع كل بياناته المالية (حذف خطير) =====
   logActivity('supplier.delete',{count:toDelete.length,note:supNames.join(', ')+` — شملت ${purCount} فاتورة شراء و${payCount} دفعة`,before:toDelete.map(s=>snapshotFields(s,['name','phone']))});
+  try{ _tombRecord('suppliers',toDelete,{action:'supplier.delete'});
+       _tombRecord('purchases',(DB.get('purchases')||[]).filter(x=>ids.includes(x.supId)),{action:'supplier.delete'});
+       _tombRecord('sup_payments',(DB.get('sup_payments')||[]).filter(x=>ids.includes(x.supId)),{action:'supplier.delete'}); }catch(e){}
   DB.set('suppliers',(DB.get('suppliers')||[]).filter(x=>!ids.includes(x.id)));_saveKeyedList('purchases',(DB.get('purchases')||[]).filter(x=>!ids.includes(x.supId)));_saveKeyedList('sup_payments',(DB.get('sup_payments')||[]).filter(x=>!ids.includes(x.supId)));DB.set('batches',(DB.get('batches')||[]).filter(x=>!ids.includes(x.supId)));DB.set('sup_material_sales',(DB.get('sup_material_sales')||[]).filter(x=>!ids.includes(x.supId)));renderSuppliers();toast('تم الحذف مع كل بيانات المورد');});}
 function sendSupWA(id){
   const s=(DB.get('suppliers')||[]).find(x=>x.id===id);if(!s?.wa&&!s?.phone){toast('لا يوجد رقم واتساب','err');return;}
@@ -30769,7 +30932,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-47';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-48';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
