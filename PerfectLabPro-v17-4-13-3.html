@@ -12631,6 +12631,16 @@ function _notifSendPurchase(key){
       if(_rem>0.005){ lines.push('الباقي له عندنا: '+fmt(_rem)+' '+c); lines.push('(المبلغ ده مستحق للمورد علينا)'); }
       else { lines.push('الحساب مسدد بالكامل ✅'); }
     }
+    // FIX #SUP-MSG-TOTAL (٢٦ ديسمبر): رصيد المورد الكلي من نفس مصدر حساب السيستم (_supAccount)
+    try{
+      if(sup&&sup.id&&typeof _supAccount==='function'){
+        const _acc=_supAccount(sup.id);
+        const _tot=+(_acc&&_acc.total)||0;
+        const _unpaid=((_acc&&_acc.purs)||[]).filter(function(x){ return ((+x.total||0)-(+x.paid||0))>0.005; }).length;
+        if(_tot>0.005) lines.push('', 'إجمالي المستحق له: '+fmt(_tot)+' '+c+(_unpaid?(' ('+_unpaid+' فاتورة غير مسددة)'):''));
+        else lines.push('', 'الحساب مسدد بالكامل ✅');
+      }
+    }catch(e){}
     lines.push('المورد: '+(p.supName||'-'),'التاريخ: '+(p.date||'-'),'',_sep(),_labLine());
     const msg=lines.join('\n');
     if(!phone){ toast('لا يوجد رقم للمورد — انسخ الرسالة وابعتها','err'); try{ copyTxt(msg); }catch(e){} }
@@ -30233,7 +30243,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-18';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-19';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
