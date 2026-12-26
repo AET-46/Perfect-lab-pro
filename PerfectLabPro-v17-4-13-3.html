@@ -12554,13 +12554,14 @@ function _notifGateShow(){
     return '<div style="'+rowStyle+'"><div style="font-size:13.5px;line-height:1.75"><b style="color:#ffffff;font-weight:800;font-size:14px">'+esc(b.name)+'</b> — '+_t+'<br><span style="color:#c2cad6">'+esc(b.day)+'</span></div>'
       +'<button style="'+btn+'" onclick="_notifSendPurchase(\''+esc(b.id)+'\')">رسالة</button></div>';
   });
+  const _empty=!all.total;   // FIX #GATE-EMPTY: مفيش بنود → رسالة هادية بدون عدّاد
   el.innerHTML='<div style="background:#12151b;border:1px solid #333;border-radius:14px;max-width:720px;width:100%;max-height:90vh;overflow:auto;padding:16px">'
     +'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px">'
-    +'<div style="font-size:15px;font-weight:800;color:#fbbf24">📨 إشعارات مستنية</div>'
+    +'<div style="font-size:15px;font-weight:800;color:'+(_empty?'#22c55e':'#fbbf24')+'">'+(_empty?'✅ مفيش إشعارات مستنية':'📨 إشعارات مستنية')+'</div>'
     +(_notifIsAdmin()?'<button onclick="_notifGateClose()" style="background:#1b1f27;border:1px solid #444;color:#c7cdd6;border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12px;cursor:pointer;white-space:nowrap">✕ إغلاق</button>':'')
     +'</div>'
-    +'<div style="font-size:12px;color:#c2cad6;margin-bottom:6px">'+all.total+' بند. '+(_notifIsAdmin()?'للمراجعة — تقدر تقفلها وتكمل شغلك.':'لازم تبعت الإشعار لكل واحد قبل أي إدخال جديد.')+'</div>'
-    +docs+techs+recs+purs+'</div>';
+    +(_empty?'':('<div style="font-size:12px;color:#c2cad6;margin-bottom:6px">'+all.total+' بند. '+(_notifIsAdmin()?'للمراجعة — تقدر تقفلها وتكمل شغلك.':'لازم تبعت الإشعار لكل واحد قبل أي إدخال جديد.')+'</div>'))
+    +(_empty?('<div style="text-align:center;padding:26px 10px 14px"><div style="font-size:46px;margin-bottom:10px">✅</div><div style="font-size:15px;font-weight:900;color:#22c55e;margin-bottom:6px">كله تمام — مفيش إشعارات مستنية</div><div style="font-size:12.5px;color:#c2cad6;line-height:1.9">مفيش حالات أو حركات محتاجة إرسال دلوقتي.<br>أي حاجة جديدة هتظهر هنا لوحدها.</div></div>'):(docs+techs+recs+purs))+'</div>';
   try{ _notifFloatRefresh(); }catch(e){}
   // تحديث تلقائي: أي بند بيتشال من الداتا يختفي من البوابة لوحده
   if(!_notifGateTimer){
@@ -30238,7 +30239,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-20';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-21';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
