@@ -7205,6 +7205,29 @@ function _sendIsBlankName(n){ var v=String(n==null?'':n).replace(/\s+/g,' ').tri
 function _sendNoClient(){ try{ toast('مفيش عميل محدد على الحالة — اختار العميل الأول','err'); }catch(e){} return false; }
 function _sendNoPhone(){ try{ toast('مفيش رقم للعميل — ضيف الرقم الأول','err'); }catch(e){} return false; }
 function _sendNoTech(){ try{ toast('مفيش فني محدد — اختار الفني الأول','err'); }catch(e){} return false; }
+function _sendFindPhone(name, ids, phone){
+  try{
+    var p=_firstValidPhone(phone); if(p) return p;
+    var idl=(Array.isArray(ids)?ids:[]);
+    var stages=['proof','dafter','archive'];
+    for(var s=0;s<stages.length;s++){
+      var rs=DB.get(stages[s])||[];
+      for(var i=0;i<rs.length;i++){ var r=rs[i]; if(!r) continue;
+        if(idl.length && idl.indexOf(r.id)>=0){ var p1=_firstValidPhone(r.phone); if(p1) return p1; }
+      }
+    }
+    var nm=String(name==null?'':name).replace(/\s+/g,' ').trim();
+    if(nm){
+      var cl=(DB.get('clients')||[]).find(function(c){ return c&&String(c.name||'').trim()===nm; })||{};
+      var p2=_firstValidPhone(cl.wa,cl.phone); if(p2) return p2;
+      for(var s2=0;s2<stages.length;s2++){
+        var rs2=DB.get(stages[s2])||[];
+        for(var j=0;j<rs2.length;j++){ var r2=rs2[j]; if(r2&&String(r2.client||'').trim()===nm){ var p3=_firstValidPhone(r2.phone); if(p3) return p3; } }
+      }
+    }
+  }catch(e){}
+  return '';
+}
 function _sendDupBlock(key){
   try{
     var k=String(key||''); if(!k) return false;
@@ -7222,7 +7245,7 @@ function _cardDedupeKey(o){
 function wa(phone,text,meta,opts){
   meta=meta||{};
   var _wt=String(meta.type||'');
-  if(_SEND_CLIENT_TYPES.indexOf(_wt)>=0){ if(_sendIsBlankName(meta.client)) return _sendNoClient(); if(!_firstValidPhone(phone)) return _sendNoPhone(); }
+  if(_SEND_CLIENT_TYPES.indexOf(_wt)>=0){ if(_sendIsBlankName(meta.client)) return _sendNoClient(); phone=_sendFindPhone(meta.client,[],phone); if(!_firstValidPhone(phone)) return _sendNoPhone(); }
   let n=(phone||'').replace(/[\s\-()]/g,'');
   if(!n){toast('لا يوجد رقم هاتف','err');return}
   n=n.replace(/^\+/,'');
@@ -26831,7 +26854,7 @@ function sendNoticeCardWA(opts){
 function _cardPreview(blob,fileName,opts){
   var _ct=String((opts&&opts.type)||'');
   if(_ct==='tech'){ if(_sendIsBlankName(opts&&opts.clientName)) return _sendNoTech(); }
-  else if(_ct==='invoice'||_ct==='proof'||_ct==='fin'){ if(_sendIsBlankName(opts&&opts.clientName)) return _sendNoClient(); if(!_firstValidPhone(opts&&opts.phone)) return _sendNoPhone(); }
+  else if(_ct==='invoice'||_ct==='proof'||_ct==='fin'){ if(_sendIsBlankName(opts&&opts.clientName)) return _sendNoClient(); var _phR=_sendFindPhone(opts&&opts.clientName,opts&&opts.ids,opts&&opts.phone); if(!_firstValidPhone(_phR)) return _sendNoPhone(); opts.phone=_phR; }
   opts=opts||{};
   var old=document.getElementById('_card_prev');if(old){try{URL.revokeObjectURL(old.dataset.url);}catch(e){}old.remove();}
   var url=URL.createObjectURL(blob);
@@ -30358,7 +30381,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-30';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-31';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
