@@ -12367,16 +12367,78 @@ function _repairGateShow(){
   }
   const rows=_repairList.map(it=>{
     const r=it.row||{};
-    return '<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;background:#1b1f27;border:1px solid #333;border-radius:8px;padding:8px 10px;margin-bottom:6px">'
-      +'<div style="font-size:12px;line-height:1.6"><b>#'+esc(String(r.caseId||'-'))+'</b> — '+esc(r.client||'-')
-      +'<br><span style="color:#9aa4b2">'+esc(r.product||'-')+'</span> <span style="color:#f87171">• ناقص: '+esc(it.miss.missing.join(' + '))+'</span></div>'
-      +'<button onclick="_repairOpenCase('+it.idx+')" style="background:#c9a84c;color:#111;border:0;border-radius:6px;padding:7px 12px;font-family:inherit;font-size:12px;cursor:pointer">افتح الحالة</button>'
-      +'</div>';
+    const _st=_repairStageOf(r);
+    const _dt=(r.archivedAt?new Date(+r.archivedAt):null);
+    const _dts=_dt?(_dt.toLocaleDateString('ar-EG')+' '+_dt.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})):'';
+    return '<div style="background:#1b1f27;border:1px solid #333;border-radius:8px;padding:9px 11px;margin-bottom:7px">'
+      +'<div style="font-size:12.5px;line-height:1.7;color:#e7e9ee">'
+      +'<b style="color:#c9a84c">#'+esc(String(r.caseId||'-'))+'</b> · '+esc(_repairPatientOf(r))+' · '+esc(r.client||'-')
+      +'<br><span style="color:#9aa4b2">'+esc(r.product||'-')+' · '+esc(String(r.qty||1))+' وحدة × '+esc(String(r.price||0))+' = '+esc(String(r.total||0))+' ج'+(r.invId?' · فاتورة '+esc(String(r.invId)):'')+'</span>'
+      +'<br><span style="color:#7dd3fc">المرحلة: '+esc(_repairStageLabel(_st))+(_dts?' · '+esc(_dts):'')+'</span>'
+      +'<br><span style="color:#f87171">• ناقص: '+esc(it.miss.missing.join(' + '))+'</span></div>'
+      +'<div style="display:flex;gap:8px;margin-top:7px">'
+      +'<button onclick="_repairGotoCase('+it.idx+')" style="flex:1;background:#c9a84c;color:#111;border:0;border-radius:6px;padding:8px 10px;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer">افتح الحالة</button>'
+      +'<button onclick="_repairOpenCase('+it.idx+')" style="flex:1;background:#232733;color:#e7e9ee;border:1px solid #3a4150;border-radius:6px;padding:8px 10px;font-family:inherit;font-size:12px;cursor:pointer">تعيين الفنيين</button>'
+      +'</div></div>';
   }).join('');
   el.innerHTML='<div style="background:#12151b;border:1px solid #333;border-radius:14px;max-width:640px;width:100%;max-height:88vh;overflow:auto;padding:16px">'
     +'<div style="font-size:15px;font-weight:800;color:#f87171;margin-bottom:4px">⚠️ حالات أرشيف ناقصة فنيين</div>'
     +'<div style="font-size:12px;color:#9aa4b2;margin-bottom:10px">'+_repairList.length+' حالة لازم تتظبط قبل أي إدخال جديد. البوابة بتقفل لوحدها أول ما القايمة تفضى.</div>'
     +rows+'</div>';
+}
+function _repairPatientOf(r){
+  try{
+    var t=String((r&&r.noteName)||'');
+    t=t.replace(/[\d\u0660-\u0669]+\s*\/\s*[\d\u0660-\u0669]+/g,' ');
+    t=t.split('+')[0];
+    t=t.replace(/كاست|زرعه|زرعة|بدون/g,' ').replace(/[\s*\-_\/\\]+/g,' ').trim();
+    if(!t || /^[\d\u0660-\u0669\s]+$/.test(t)) return 'بدون اسم';
+    return t;
+  }catch(e){ return 'بدون اسم'; }
+}
+function _repairStageOf(r){
+  try{
+    if(!r||!r.id) return 'archive';
+    if((DB.get('archive')||[]).some(function(x){return x&&x.id===r.id;})) return 'archive';
+    if((DB.get('proof')||[]).some(function(x){return x&&x.id===r.id;})) return 'proof';
+    if((DB.get('dafter')||[]).some(function(x){return x&&x.id===r.id;})) return 'dafter';
+  }catch(e){}
+  return 'archive';
+}
+function _repairStageLabel(s){ return s==='proof'?'البروفة':(s==='dafter'?'الدفتر':'الأرشيف'); }
+function _repairGotoCase(idx){
+  try{
+    var it=(_repairList||[]).find(function(x){return x.idx===idx;});
+    if(!it){ toast('الحالة اتغيرت — أعد المحاولة','err'); return; }
+    var r=it.row||{};
+    var st=_repairStageOf(r);
+    var page={archive:'archive',proof:'proof',dafter:'dafter'}[st]||'archive';
+    var tb={archive:'archive-tb',proof:'proof-tb',dafter:'dafter-tb'}[page];
+    var g=document.getElementById('plp-repair-gate'); if(g) g.style.display='none';
+    try{ goPage(page); }catch(e){}
+    setTimeout(function(){
+      try{
+        var lim=document.getElementById(page==='archive'?'arc-limit':(page==='proof'?'proof-limit':'dafter-limit'));
+        if(lim && lim.value!=='all') lim.value='all';
+      }catch(e){}
+      try{
+        if(page==='archive' && typeof renderArchive==='function') renderArchive(true);
+        else if(page==='proof' && typeof renderProof==='function') renderProof(true);
+        else if(page==='dafter' && typeof renderDafter==='function') renderDafter(true);
+      }catch(e){}
+      setTimeout(function(){
+        var host=document.getElementById(tb);
+        if(!host){ toast('مش لاقي جدول '+_repairStageLabel(st),'err'); return; }
+        var trs=host.querySelectorAll('tr'), hit=null;
+        for(var i=0;i<trs.length;i++){ if((trs[i].innerText||'').indexOf(String(r.caseId))>=0){ hit=trs[i]; break; } }
+        if(!hit){ toast('الحالة مش ظاهرة في '+_repairStageLabel(st)+' — شيل الفلاتر وجرب','err'); return; }
+        try{ hit.scrollIntoView({block:'center'}); }catch(e){ hit.scrollIntoView(); }
+        hit.style.outline='3px solid #c9a84c'; hit.style.outlineOffset='-3px';
+        setTimeout(function(){ hit.style.outline=''; },8000);
+        toast('الحالة #'+r.caseId+' في '+_repairStageLabel(st)+' — معلّمة بالأصفر','ok');
+      },300);
+    },150);
+  }catch(e){ toast('تعذّر فتح الحالة','err'); }
 }
 function _repairOpenCase(idx){
   const it=(_repairList||[]).find(x=>x.idx===idx);
@@ -30381,7 +30443,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-31';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-33';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
