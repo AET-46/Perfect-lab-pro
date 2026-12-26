@@ -12549,8 +12549,9 @@ function _notifGateShow(){
     return '<div style="'+rowStyle+'"><div style="font-size:13.5px;line-height:1.75"><b style="color:#ffffff;font-weight:800;font-size:14px">'+esc(b.name)+'</b> — '+fmt(b.amount)+' ج ('+b.count+' حركة)<br><span style="color:#c2cad6">'+esc(b.day)+'</span></div>'
       +'<button style="'+btn+'" onclick="_notifSendReceiptDay(\''+esc(b.name).replace(/'/g,'')+'\',\''+esc(b.day)+'\')">كارت</button><button style="'+btn+';background:#8b5cf6;color:#fff;margin-right:4px" onclick="_notifSendReceiptDay2(\''+esc(b.name).replace(/'/g,'')+'\',\''+esc(b.day)+'\')">كارت 2</button></div>';
   });
-  const purs=_notifSection('🧾 مشتريات — رسالة للمورد','#f59e0b',all.purs,function(b){
-    return '<div style="'+rowStyle+'"><div style="font-size:13.5px;line-height:1.75"><b style="color:#ffffff;font-weight:800;font-size:14px">'+esc(b.name)+'</b> — '+b.items+' صنف — '+b.total+' ج<br><span style="color:#c2cad6">'+esc(b.day)+'</span></div>'
+  const purs=_notifSection('🧾 مشتريات ودفعات موردين — رسالة للمورد','#f59e0b',all.purs,function(b){
+    const _t=b.pay?('دفعة — '+fmt(b.total)+' ج'):(b.items+' صنف — '+fmt(b.total)+' ج');
+    return '<div style="'+rowStyle+'"><div style="font-size:13.5px;line-height:1.75"><b style="color:#ffffff;font-weight:800;font-size:14px">'+esc(b.name)+'</b> — '+_t+'<br><span style="color:#c2cad6">'+esc(b.day)+'</span></div>'
       +'<button style="'+btn+'" onclick="_notifSendPurchase(\''+esc(b.id)+'\')">رسالة</button></div>';
   });
   el.innerHTML='<div style="background:#12151b;border:1px solid #333;border-radius:14px;max-width:720px;width:100%;max-height:90vh;overflow:auto;padding:16px">'
@@ -12592,7 +12593,28 @@ function _notifSendPurchase(key){
   try{
     const rows=_supInvoiceRows(key);
     const p=rows.find(function(x){ return x&&x.isPrimary; })||rows[0];
-    if(!p){ toast('الفاتورة غير موجودة','err'); return; }
+    if(!p){
+      // FIX #SUP-PAY-NOTIF: مفتاح دفعة مورد (SPY-…) — رسالة دفعة للمورد
+      const pay=_plpArr(DB.get('sup_payments')).find(function(x){ return x&&String(x.id)===String(key); });
+      if(pay){
+        const sup0=(DB.get('suppliers')||[]).find(function(s){ return s&&(s.id===pay.supId||_normPersonName(s.name)===_normPersonName(pay.supName)); })||{};
+        const ph0=_firstValidPhone(sup0.wa,sup0.phone)||'';
+        const cc=cur();
+        const acc0=(typeof _supAccount==='function'&&sup0.id)?_supAccount(sup0.id):null;
+        const L=['🧾 دفعة لمورد — '+_labLine(),'',
+          '• المبلغ المدفوع: '+fmt(+pay.amount||0)+' '+cc,
+          '• طريقة الدفع: '+({cash:'كاش',net:'شبكة',bank:'بنكي'}[pay.method]||pay.method||'-'),
+          '• التاريخ: '+(pay.date||'-')];
+        if(acc0){ const _bal=+acc0.total||0; L.push('',(_bal>0.005?('الباقي له عندنا: '+fmt(_bal)+' '+cc):'الحساب مسدد بالكامل ✅')); }
+        L.push('','المورد: '+(pay.supName||'-'),'',_sep(),_labLine());
+        const msg0=L.join('\n');
+        if(!ph0){ toast('لا يوجد رقم للمورد — انسخ الرسالة وابعتها','err'); try{ copyTxt(msg0); }catch(e){} }
+        else wa(ph0,msg0,{client:pay.supName||'',type:'wa-pur',page:'الخزنة'});
+        _ackWrite('pur',key,{sup:pay.supName||'',day:String(pay.date||'').slice(0,10)});
+        return;
+      }
+      toast('الفاتورة غير موجودة','err'); return;
+    }
     const sup=(DB.get('suppliers')||[]).find(function(s){ return s&&(s.id===p.supId||_normPersonName(s.name)===_normPersonName(p.supName)); })||{};
     const phone=_firstValidPhone(sup.wa,sup.phone)||'';
     const c=cur();
@@ -13013,6 +13035,16 @@ function _notifPurchaseItems(){
     const b=map[key]||(map[key]={kind:'pur',key:key,id:key,name:p.supName||'',material:p.material||'',items:0,total:0,day:d,last:0});
     b.items++; b.total+=(+p.total||0); b.last=Math.max(b.last,ts);
     if(!b.name&&p.supName) b.name=p.supName;
+  });
+  // FIX #SUP-PAY-NOTIF (٢٦ ديسمبر): دفعات الموردين من الخزنة بتدخل نفس البوابة (مفتاح مستقل لكل دفعة)
+  const pays=_plpArr(DB.get('sup_payments'));
+  pays.forEach(function(x){
+    if(!x) return;
+    const d=String(x.date||'').slice(0,10); if(!d) return;
+    const ts=new Date(d+'T10:00:00').getTime();
+    if(ts<_gateSinceNow()) return;
+    const key=String(x.id||''); if(!key) return;
+    map[key]={kind:'pur',key:key,id:key,name:x.supName||'',material:'',items:1,total:(+x.amount||0),day:d,last:ts,pay:true};
   });
   return Object.keys(map).map(function(k){ return map[k]; }).filter(function(b){
     if(_ackHas('pur',b.key)) return false;
@@ -30201,7 +30233,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-17';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-18';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
