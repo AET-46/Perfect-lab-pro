@@ -30494,7 +30494,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-37';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-38';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -30571,8 +30571,29 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     log('STALE LOCK', remote);
   }
   try{ window._plpShowStale=showStaleLock; window._plpCheck=null; }catch(e){}
+  var _updReqSince = 0;
+  function startAutoCountdown(remote){
+    if (_cdTimer) return;
+    var left = COUNTDOWN_SEC;
+    _cdTimer = setInterval(function(){
+      left--;
+      var el = document.getElementById('plp-update-txt');
+      if (left <= 0){
+        clearInterval(_cdTimer); _cdTimer = null;
+        var forced = _updReqSince && (Date.now() - _updReqSince) > 240000;
+        if (!forced && (isBusy() || !isIdle())){
+          if (el) el.textContent = '⬆️ فيه نسخة جديدة من البرنامج — احفظ شغلك وهيتم التحديث لوحده';
+          scheduleRetry();
+          return;
+        }
+        doReload(remote);
+        return;
+      }
+      if (el) el.textContent = '⬆️ فيه نسخة جديدة — هيتحدّث لوحده خلال ' + left + ' ثانية';
+    }, 1000);
+  }
   function showBanner(remote, auto){
-    if (_banner) return;
+    if (_banner){ if (auto) startAutoCountdown(remote); return; }
     try{
       var d = document.createElement('div');
       d.id = 'plp-update-banner';
@@ -30589,24 +30610,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
       document.body.appendChild(d);
       _banner = d;
       lsSet(KEY_SEEN + remote);   // FIX #UPD-ONCE: الشريط يظهر مرة واحدة بس لكل نسخة
-      if (auto){
-        var left = COUNTDOWN_SEC;
-        _cdTimer = setInterval(function(){
-          left--;
-          var el = document.getElementById('plp-update-txt');
-          if (left <= 0){
-            clearInterval(_cdTimer); _cdTimer = null;
-            if (isBusy() || !isIdle()){
-              if (el) el.textContent = '⬆️ فيه نسخة جديدة من البرنامج — احفظ شغلك وهيتم التحديث لوحده';
-              scheduleRetry();
-              return;
-            }
-            doReload(remote);
-            return;
-          }
-          if (el) el.textContent = '⬆️ فيه نسخة جديدة — هيتحدّث لوحده خلال ' + left + ' ثانية';
-        }, 1000);
-      }
+      if (auto) startAutoCountdown(remote);
     }catch(e){ log('banner error', e && e.message); }
   }
 
@@ -30639,16 +30643,16 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     try{
       var remote = await remoteVersion();
       if (!remote){ log('مفيش رقم إصدار منشور — لا حاجة لتحديث'); return null; }
-      if (remote === PLP_BUILD){ try{ window._plpUpdateRequired = false; }catch(e){} hideStaleLock(); removeBanner(); return remote; }
+      if (remote === PLP_BUILD){ try{ window._plpUpdateRequired = false; _updReqSince = 0; }catch(e){} hideStaleLock(); removeBanner(); return remote; }
       if (_vNum(remote) > _vNum(PLP_BUILD)){   // النسخة اللي عندنا أقدم → تحديث إجباري
-        try{ window._plpUpdateRequired = true; }catch(e){}
+        try{ window._plpUpdateRequired = true; if(!_updReqSince) _updReqSince = Date.now(); }catch(e){}
         if (isBusy() || !isIdle()){ showBanner(remote, false); scheduleRetry(); return remote; }
         showBanner(remote, true);
         return remote;
       }
       if (_vNum(remote) < _vNum(PLP_BUILD)){ return remote; }                          // النسخة المنشورة أقدم → مفيش حجب ومفيش شريط
       log('فيه إصدار جديد:', remote, '— الحالي:', PLP_BUILD);
-      try{ window._plpUpdateRequired = true; }catch(e){}
+      try{ window._plpUpdateRequired = true; if(!_updReqSince) _updReqSince = Date.now(); }catch(e){}
       // FIX #UPD-ONCE: لو النسخة دي اتشافت أو اتقالت «مش دلوقتي» أو اتجرب لها reload في التاب ده
       // → مفيش شريط تاني خالص. بنحدّث في الخلفية بصمت لما يكون الجهاز سايب ولو مفيش فورم مفتوح.
       if (!triedVer(remote) && !isBusy() && isIdle()) doReload(remote); else scheduleRetry();
