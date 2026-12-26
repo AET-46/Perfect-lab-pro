@@ -12414,7 +12414,7 @@ function _repairGateShow(){
   if(!el){
     el=document.createElement('div');
     el.id='plp-repair-gate';
-    el.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(8,10,14,.94);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl';
+    el.style.cssText='position:fixed;inset:0;z-index:150;background:rgba(8,10,14,.94);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl';
     document.body.appendChild(el);
   }
   const rows=_repairList.map(it=>{
@@ -12759,7 +12759,7 @@ function _notifGateShow(){
   let el=document.getElementById('plp-notif-gate');
   if(!el){
     el=document.createElement('div'); el.id='plp-notif-gate';
-    el.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(8,10,14,.95);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;color:#eef2f7';
+    el.style.cssText='position:fixed;inset:0;z-index:150;background:rgba(8,10,14,.95);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;color:#eef2f7';
     document.body.appendChild(el);
   }
   const rowStyle='display:flex;gap:10px;align-items:center;justify-content:space-between;background:#1b1f27;border:1px solid #3d4654;border-radius:8px;padding:8px 10px;margin-bottom:6px;color:#eef2f7';
@@ -12939,7 +12939,7 @@ function _notifGateShowOld(){
   let el=document.getElementById('plp-notif-gate');
   if(!el){
     el=document.createElement('div'); el.id='plp-notif-gate';
-    el.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(8,10,14,.94);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl';
+    el.style.cssText='position:fixed;inset:0;z-index:150;background:rgba(8,10,14,.94);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl';
     document.body.appendChild(el);
   }
   const rows=_notifList.map(function(b,bi){
@@ -17055,9 +17055,25 @@ function sendArcInvOnly(){
 function sendInvNotif(){
   sendArcNotifOnly();
 }
+// FIX #MODAL-ESC (u20261226-42): Esc يقفل مودالات الإشعار — عشان محدش يتحبس في شاشة
+try{
+  if(!window._plpEscBound){
+    window._plpEscBound=true;
+    document.addEventListener('keydown',function(ev){
+      if(!ev||!(ev.key==='Escape'||ev.key==='Esc')) return;
+      ['ov-inv-notif','ov-fin-quick','ov-parts','ov-ta'].forEach(function(id){
+        try{ var el=document.getElementById(id); if(el&&el.classList.contains('open')) closeOv(id); }catch(e){}
+      });
+      try{ var cp=document.getElementById('_card_prev'); if(cp){ var b=cp.querySelector('#_cp_close'); if(b) b.click(); } }catch(e){}
+    });
+  }
+}catch(e){}
 function openMultiInvNotifModal(clients){
   clients=clients||[];
   if(!clients.length||_sendIsBlankName(clients[0].name)){ _sendNoClient(); return; }
+  // FIX #GATE-UNDER-MODAL (u20261226-42): البوابة كانت فوق المودال فالمودال كان بيفتح وراها
+  // والشاشة تبان واقفة. بنخفي البوابة قبل فتح المودال (بترجع لوحدها بعد كده).
+  try{ _notifGateHide(); }catch(e){}
   let html='';
   clients.forEach((cl,i)=>{
     const msg=buildInvoiceMsg(cl.name,0,{},cl.ids||null);
@@ -27027,6 +27043,25 @@ function _cardPreview(blob,fileName,opts){
   if(_ct==='tech'){ if(_sendIsBlankName(opts&&opts.clientName)) return _sendNoTech(); }
   else if(_ct==='invoice'||_ct==='proof'||_ct==='fin'){ if(_sendIsBlankName(opts&&opts.clientName)) return _sendNoClient(); var _phR=_sendFindPhone(opts&&opts.clientName,opts&&opts.ids,opts&&opts.phone); if(!_firstValidPhone(_phR)) return _sendNoPhone(); opts.phone=_phR; }
   opts=opts||{};
+  // FIX #NO-MODAL-WHEN-NO-SHARE (u20261226-42): لو المتصفح مش بيدعم مشاركة الملفات، منفتحش
+  // معاينة خالص. بنحفظ الصورة ونفتح واتساب ورسالة قصيرة — بدل مودال بيتحبس ورا البوابة.
+  var _imgName0=fileName||_cardFileName(opts.type);
+  var _sf0=null; try{ _sf0=new File([blob],_imgName0,{type:(blob&&blob.type)||'image/jpeg'}); }catch(e){ _sf0=null; }
+  var _ok0=false; try{ _ok0=!!(_sf0&&navigator.canShare&&navigator.canShare({files:[_sf0]})); }catch(e){ _ok0=false; }
+  if(!_ok0){
+    var _u0=''; try{ _u0=URL.createObjectURL(blob); }catch(e){}
+    var _saved0=false;
+    var _mob0=(function(){ try{ return (('ontouchstart' in window)||(navigator.maxTouchPoints>0)) && Math.min(window.innerWidth||9999,window.innerHeight||9999)<=820; }catch(e){ return false; } })();
+    if(_mob0){ try{ window.open(_u0,'_blank','noopener'); _saved0=true; }catch(e){ _saved0=false; } }
+    if(!_saved0){ try{ var _a0=document.createElement('a'); _a0.href=_u0; _a0.download=_imgName0; _a0.rel='noopener'; document.body.appendChild(_a0); _a0.click(); _a0.remove(); _saved0=true; }catch(e){} }
+    var _n0=''; try{ _n0=(typeof _normalizePhone==='function')?_normalizePhone(opts.phone||''):''; }catch(e){}
+    if(_n0){ try{ window.open('https://wa.me/'+_n0,'_blank','noopener'); }catch(e){} }
+    try{ toast(_saved0?'📥 الصورة اتحفظت في المعرض — ارفعيها في واتساب':'⚠️ المتصفح مش بيدعم إرسال الكارت — جرّبي من كروم','err'); }catch(e){}
+    try{ logWaNotif({phone:_noticeImgPhone(opts.phone||''),client:opts.clientName||'',type:'wa-card',page:getCurrentPageName(),text:'📥 كارت — الصورة اتحفظت (إرفاق يدوي) — '+(opts.clientName||''),caseIds:_caseNumsByIds(opts.ids||[])}); }catch(e){}
+    setTimeout(function(){ try{ URL.revokeObjectURL(_u0); }catch(e){} },60000);
+    try{ _notifFloatRefresh(); _notifAutoReturn(); }catch(e){}
+    return;
+  }
   var old=document.getElementById('_card_prev');if(old){try{URL.revokeObjectURL(old.dataset.url);}catch(e){}old.remove();}
   var url=URL.createObjectURL(blob);
   var d=document.createElement('div');
@@ -30576,7 +30611,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-41';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-42';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
