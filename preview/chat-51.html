@@ -31290,6 +31290,8 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 .sup-ib.rec{background:#e53935;color:#fff;animation:supp 1s infinite}
 @keyframes supp{0%,100%{opacity:1}50%{opacity:.55}}
 .sup-note{padding:4px 10px;font-size:10px;color:var(--text3,#9aa1ad);text-align:center;background:var(--bg,#12141a)}
+body.gate-open #sup-fab,body.gate-open #note-fab,body.gate-open #ai-fab{display:none!important}
+body.gate-open #ai-panel.open,body.gate-open #note-quick-panel.open{display:none!important}
 </style>
 <div id="sup-fab" title="الدعم">💬<span id="sup-badge">0</span></div>
 <div id="sup-panel">
@@ -31443,6 +31445,15 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     // u20261226-53: أي بوابة (إشعارات/إصلاح/بيان) بتبقى طبقة فوق الشاشة — زرار الشات لازم يختفي وقتها
     return !!(document.getElementById('plp-notif-gate')||document.getElementById('plp-repair-gate')||document.getElementById('plp-stmt-gate'));
   }
+  function syncGate(){
+    try{
+      var on=gateOpen();
+      if(document.body.classList.contains('gate-open')!==on){
+        document.body.classList.toggle('gate-open',on);
+        if(on && $('sup-panel').classList.contains('open')) closePanel();
+      }
+    }catch(e){}
+  }
   function placeFab(){
     // u20261226-52: زرار الشات يقف فوق زرار الملاحظات (📝) بالظبط، وبعده عن زرار الـAI
     try{
@@ -31452,11 +31463,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
       var r=nb.getBoundingClientRect();
       if(!r.width||!r.height) return;
       var gap=12;
-      if(gateOpen()){
-        if($('sup-panel').classList.contains('open')) closePanel();
-        fab.style.display='none';
-        return;
-      }
+      if(gateOpen()){ return; }   // الطبقة بتخفي الزراير كلها (body.gate-open)
       if(!$('sup-panel').classList.contains('open')) fab.style.display='flex';
       fab.style.left=Math.round(r.left)+'px';
       fab.style.bottom=Math.round(window.innerHeight-r.top+gap)+'px';
@@ -31529,6 +31536,11 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     placeFab();
     window.addEventListener('resize',placeFab);
     setInterval(placeFab,2000);
+    // u20261226-54: أي بوابة تفتح → الزراير العائمة كلها تختفي (شات + ملاحظات + AI)
+    try{
+      new MutationObserver(function(){ syncGate(); }).observe(document.body,{childList:true});
+    }catch(e){}
+    setInterval(syncGate,800);
   }
   var tries=0;
   var iv=setInterval(function(){ init(); if(inited||++tries>240) clearInterval(iv); },500);
