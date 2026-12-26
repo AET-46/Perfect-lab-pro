@@ -12377,7 +12377,7 @@ function _repairGateShow(){
       +'<br><span style="color:#7dd3fc">المرحلة: '+esc(_repairStageLabel(_st))+(_dts?' · '+esc(_dts):'')+'</span>'
       +'<br><span style="color:#f87171">• ناقص: '+esc(it.miss.missing.join(' + '))+'</span></div>'
       +'<div style="display:flex;gap:8px;margin-top:7px">'
-      +'<button onclick="_repairGotoCase('+it.idx+')" style="flex:1;background:#c9a84c;color:#111;border:0;border-radius:6px;padding:8px 10px;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer">افتح الحالة</button>'
+      +'<button onclick="_repairGotoCase('+it.idx+',\''+esc(String(r.id||''))+'\')" style="flex:1;background:#c9a84c;color:#111;border:0;border-radius:6px;padding:8px 10px;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer">افتح الحالة</button>'
       +'<button onclick="_repairOpenCase('+it.idx+')" style="flex:1;background:#232733;color:#e7e9ee;border:1px solid #3a4150;border-radius:6px;padding:8px 10px;font-family:inherit;font-size:12px;cursor:pointer">تعيين الفنيين</button>'
       +'</div></div>';
   }).join('');
@@ -12406,15 +12406,44 @@ function _repairStageOf(r){
   return 'archive';
 }
 function _repairStageLabel(s){ return s==='proof'?'البروفة':(s==='dafter'?'الدفتر':'الأرشيف'); }
-function _repairGotoCase(idx){
+function _repairReturnBtn(show){
   try{
-    var it=(_repairList||[]).find(function(x){return x.idx===idx;});
-    if(!it){ toast('الحالة اتغيرت — أعد المحاولة','err'); return; }
-    var r=it.row||{};
-    var st=_repairStageOf(r);
+    var b=document.getElementById('plp-repair-return');
+    if(!show){ if(b) b.remove(); return; }
+    if(!b){
+      b=document.createElement('button');
+      b.id='plp-repair-return';
+      b.onclick=function(){ var g=document.getElementById('plp-repair-gate'); if(g) g.style.display='flex'; b.remove(); };
+      document.body.appendChild(b);
+    }
+    b.textContent='↩ رجوع للست حالات';
+    b.style.cssText='position:fixed;bottom:18px;left:18px;z-index:2147483650;background:#c9a84c;color:#111;border:0;border-radius:10px;padding:11px 16px;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.45)';
+  }catch(e){}
+}
+function _repairRowById(id){
+  try{
+    var stores=['archive','proof','dafter'];
+    for(var i=0;i<stores.length;i++){
+      var arr=DB.get(stores[i])||[];
+      for(var j=0;j<arr.length;j++){ if(arr[j] && String(arr[j].id)===String(id)) return {row:arr[j],stage:stores[i]}; }
+    }
+  }catch(e){}
+  return null;
+}
+function _repairGotoCase(idx, rowId){
+  try{
+    var found=_repairRowById(rowId);
+    if(!found){
+      var it=(_repairList||[]).find(function(x){return String(x.idx)===String(idx);});
+      if(it && it.row) found={row:it.row,stage:_repairStageOf(it.row)};
+    }
+    if(!found){ toast('الحالة اتغيرت — اقفل البوب أب وافتحه تاني','err'); return; }
+    var r=found.row||{};
+    var st=found.stage||_repairStageOf(r);
     var page={archive:'archive',proof:'proof',dafter:'dafter'}[st]||'archive';
     var tb={archive:'archive-tb',proof:'proof-tb',dafter:'dafter-tb'}[page];
     var g=document.getElementById('plp-repair-gate'); if(g) g.style.display='none';
+    _repairReturnBtn(true);
     try{ goPage(page); }catch(e){}
     setTimeout(function(){
       try{
@@ -12434,10 +12463,10 @@ function _repairGotoCase(idx){
         if(!hit){ toast('الحالة مش ظاهرة في '+_repairStageLabel(st)+' — شيل الفلاتر وجرب','err'); return; }
         try{ hit.scrollIntoView({block:'center'}); }catch(e){ hit.scrollIntoView(); }
         hit.style.outline='3px solid #c9a84c'; hit.style.outlineOffset='-3px';
-        setTimeout(function(){ hit.style.outline=''; },8000);
+        setTimeout(function(){ hit.style.outline=''; },10000);
         toast('الحالة #'+r.caseId+' في '+_repairStageLabel(st)+' — معلّمة بالأصفر','ok');
-      },300);
-    },150);
+      },350);
+    },180);
   }catch(e){ toast('تعذّر فتح الحالة','err'); }
 }
 function _repairOpenCase(idx){
@@ -30443,7 +30472,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-33';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-34';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
