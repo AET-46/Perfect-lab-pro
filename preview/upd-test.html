@@ -1294,6 +1294,7 @@ body.theme-glass .ph h2{color:var(--blue2)}
     <div class="user-chip" tabindex="0">
       <div class="ua" id="top-avatar">م</div><span style="font-size:12px;font-weight:600" id="top-uname">المدير</span>
       <div class="user-menu">
+        <div class="user-menu-item" onclick="openFreshVersion()" title="فتح أحدث نسخة من البرنامج في تاب جديد" style="background:linear-gradient(135deg,#c9a84c,#e6cb77);color:#1a1405;font-weight:900;justify-content:center;margin-bottom:4px">🔄 النسخة الجديدة</div>
         <div style="padding:8px 12px;border-bottom:1px solid var(--border);margin-bottom:4px">
           <div style="font-size:12px;font-weight:700;color:var(--text)" id="menu-uname">المدير</div>
           <div class="user-role-badge" id="menu-role">مدير</div>
@@ -6458,7 +6459,7 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261227-56';
+window._plpGuardBuild = 'u20261227-57';
   // FIX #GUARDBUILD (u20261226-44): الرقم ده كان مكتوب بالإيد وثابت على u20261226-7 — لو رقم إصدار السيرفر
   // بقى object فيه build، كل كتابة على كل جهاز كانت هتترفض «النسخة قديمة». دلوقتي بياخد الرقم الحقيقي من الملف.
   function _guardBuild(){
@@ -30992,7 +30993,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-56';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-57';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -31214,6 +31215,16 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     window.addEventListener('online', function(){ check(); });
     log('جاهز — إصدار الملف:', PLP_BUILD);
   }
+
+  // u20261227-57: زرار «النسخة الجديدة» — يفتح أحدث نسخة في تاب جديد لأي مستخدم
+  window.openFreshVersion = async function(){
+    var v=null;
+    try{ v=await remoteVersion(); }catch(e){}
+    var url=location.pathname+'?v='+encodeURIComponent(v||String(Date.now()))+'&n='+Date.now()+(location.hash||'');
+    var w=null;
+    try{ w=window.open(url,'_blank','noopener'); }catch(e){}
+    if(!w){ try{ location.href=url; }catch(e2){} }
+  };
 
   window.plpCheckUpdate = check;   // للاختبار اليدوي
   window.plpBuild = PLP_BUILD;
@@ -31444,7 +31455,7 @@ window._plpShareImg=function(dataUrl, name, phone){
 
   function loadThread(){
     if(!threadKey) return;
-    threadOf().child('messages').limitToLast(300).on('value',function(s){
+    threadOf().child('messages').limitToLast(30).on('value',function(s){
       var v=s.val()||{}; var arr=[];
       Object.keys(v).forEach(function(k){ var m=v[k]; if(m&&typeof m==='object'){ m.id=m.id||k; arr.push(m); } });
       arr.sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
@@ -31460,6 +31471,13 @@ window._plpShareImg=function(dataUrl, name, phone){
     else msg.media=payload||'';
     msgRef(id).set(msg).then(function(){ try{ $('sup-note').textContent=''; }catch(e){} })
       .catch(function(e){ try{ toast('مش قادر أبعت: '+(e&&e.code||''),'err'); }catch(_){} });
+    // u20261227-57: فهرس خفيف للمحادثات (اسم + وقت + أول 60 حرف) — الأدمن يتابع منه بدل سحب كل الرسائل
+    try{
+      _fbRTDB.ref('support/index/'+threadKey).set({
+        name:(me.name||me.uname||'مستخدم'), ts:Date.now(), from:(isAdmin()?'admin':'user'),
+        kind:(type||'text'), text:(type==='text'? String(payload||'').slice(0,60) : (type==='image'?'صورة':'رسالة صوتية'))
+      }).catch(function(){});
+    }catch(e){}
   }
 
   function afterImage(file){
@@ -31563,9 +31581,40 @@ window._plpShareImg=function(dataUrl, name, phone){
         return '<div class="sup-thr" data-k="'+esc2(r.key)+'"><span class="n">'+esc2(r.name)+'</span>'+(r.un?'<span class="u">'+r.un+'</span>':'')+'</div>';
       }).join('');
       Array.prototype.forEach.call(el.querySelectorAll('.sup-thr[data-k]'),function(n){
-        n.onclick=function(){ threadKey=n.getAttribute('data-k'); $('sup-title').textContent='الدعم — '+(rows.filter(function(x){return x.key===threadKey;})[0]||{}).name; msgs=[]; loadThread(); $('sup-threads').classList.remove('show'); };
+        n.onclick=function(){ threadKey=n.getAttribute('data-k'); try{ _idxSet(threadKey, Date.now()); _lastIdxUnread=Math.max(0,_lastIdxUnread-1); }catch(e){} $('sup-title').textContent='الدعم — '+(rows.filter(function(x){return x.key===threadKey;})[0]||{}).name; msgs=[]; loadThread(); $('sup-threads').classList.remove('show'); };
       });
     });
+  }
+
+  // ===== u20261227-57: متابعة لحظية خفيفة للأدمن (من غير سحب كل الرسائل) =====
+  var _lastIdxUnread=0;
+  function _idxSeen(k){ try{ return Number(localStorage.getItem('plp_sup_seen_'+k)||0)||0; }catch(e){ return 0; } }
+  function _idxSet(k,ts){ try{ localStorage.setItem('plp_sup_seen_'+k,String(ts||Date.now())); }catch(e){} }
+  function supBeep(){
+    try{
+      var c=new (window.AudioContext||window.webkitAudioContext)();
+      var o=c.createOscillator(), g=c.createGain();
+      o.type='sine'; o.frequency.value=880; g.gain.value=0.07;
+      o.connect(g); g.connect(c.destination); o.start();
+      setTimeout(function(){ try{ o.stop(); c.close(); }catch(e){} },200);
+    }catch(e){}
+  }
+  function watchIndex(){
+    if(!isAdmin()) return;
+    _fbRTDB.ref('support/index').on('value',function(s){
+      var v=s.val()||{}; var n=0; var newest=null;
+      Object.keys(v).forEach(function(k){
+        if(k===myKey) return;
+        var r=v[k]||{};
+        if(r.from!=='user') return;
+        if((r.ts||0) > _idxSeen(k)){ n++; if(!newest||(r.ts||0)>(newest.ts||0)) newest={k:k,ts:r.ts||0,name:r.name||k,text:r.text||''}; }
+      });
+      if(n>_lastIdxUnread && newest){
+        try{ supBeep(); }catch(e){}
+        try{ toast('رسالة جديدة من '+(newest.name||'موظف'),'ok'); }catch(e){}
+      }
+      _lastIdxUnread=n; adminUnread=n; try{ refreshBadge(); }catch(e){}
+    },function(e){ console.warn('chat index:',e&&e.code); });
   }
 
   function init(){
@@ -31591,6 +31640,7 @@ window._plpShareImg=function(dataUrl, name, phone){
     }catch(e){}
     if(isAdmin()) $('sup-title').textContent='الدعم — غرفة الإدارة';
     try{ loadThread(); }catch(e){ console.warn('chat loadThread:',e); }
+    try{ watchIndex(); }catch(e){ console.warn('chat watchIndex:',e); }
     placeFab();
     window.addEventListener('resize',placeFab);
     setInterval(placeFab,2000);
