@@ -7030,16 +7030,35 @@ function _nidReadBlk(t){
   return null;
 }
 // أعلى رقم وصله أي بلوك على الجهاز ده — عشان الرجوع لرقم قديم يبقى مستحيل
-function _nidHi(t){ try{ return +localStorage.getItem('plp_hi_'+t) || 0; }catch(e){ return 0; } }
-function _nidSetHi(t,n){ try{ if(n > _nidHi(t)) localStorage.setItem('plp_hi_'+t, String(n)); }catch(e){} }
+function _nidHi(t){ try{ return +localStorage.getItem('plp_hi_'+_nidCtrKey(t)) || 0; }catch(e){ return 0; } }
+function _nidSetHi(t,n){ try{ if(n > _nidHi(t)) localStorage.setItem('plp_hi_'+_nidCtrKey(t), String(n)); }catch(e){} }
 function _nidWriteBlk(t,b){
   _nidMem[t]=b;
   if(b && b.end) _nidSetHi(t, b.end);
   try{ if(b) localStorage.setItem(_nidKey(t), JSON.stringify(b)); else localStorage.removeItem(_nidKey(t)); }catch(e){}
 }
+// FIX #CASE-LETTER (u20261226-45): ترقيم الحالات بحرف السنة من 1/1/2027 — N1, N2, N3… و2028 = O، 2029 = P.
+// الرقم الداخلي بيبقى نص (N1) وبيتخزن كده في caseId، فكل الشاشات والتقارير بتعرضه زي ما هو.
+// ومعاه caseSeq (رقم التسلسل) وcaseYear — عشان الأرضية تتحسب من حالات السنة الحالية بس،
+// فأي رقم قديم كبير (زي 999041) مايأثرش على الترقيم الجديد.
+function _caseYearNow(){ try{ return new Date().getFullYear(); }catch(e){ return 2026; } }
+function _caseNumberingOn(){ return _caseYearNow()>=2027; }
+function _caseLetter(y){ try{ return String.fromCharCode(78 + ((+y||2027)-2027)); }catch(e){ return 'N'; } } // 2027=N, 2028=O, 2029=P…
+function _caseIdLabel(seq){ return _caseNumberingOnSafe() ? (_caseLetter(_caseYearNow())+String(seq)) : seq; }
+function _caseNumberingOnSafe(){ try{ return (typeof _caseNumberingOn==='function') && _caseNumberingOn(); }catch(e){ return false; } }
+// مفتاح العدّاد: من 2027 كل سنة ليها عدّادها المستقل (ctr/case_2027) — العدّاد القديم ctr/case مبيتلمسش
+function _nidCtrKey(t){ try{ return (t==='case' && _caseNumberingOnSafe()) ? ('case_'+_caseYearNow()) : t; }catch(e){ return t; } }
 // أعلى رقم مستخدم فعليًا في البيانات — أرضية أمان تمنع أي رجوع لتحت
 function _nidFloor(t){
   try{
+    if(t==='case' && (typeof _caseNumberingOnSafe==='function') && _caseNumberingOnSafe()){
+      // FIX #CASE-LETTER: الأرضية من حالات السنة الحالية بس (caseSeq) — القديمة مالهاش دعوة
+      const _y=_caseYearNow(); let m2=0;
+      ['dafter','proof','archive'].forEach(function(k){ (DB.get(k)||[]).forEach(function(r){
+        try{ if(!r || +r.caseYear!==_y) return; if(r.isTest || /اختبار|تجريب|\btest\b/i.test(String(r.client||'')+' '+String(r.noteName||'')+' '+String(r.product||''))) return; }catch(e){ return; }
+        const v=+r.caseSeq||0; if(v>m2)m2=v; }); });
+      return m2;
+    }
     if(t==='case'){ let m=0; ['dafter','proof','archive'].forEach(function(k){ (DB.get(k)||[]).forEach(function(r){
       // FIX #NID-TEST-EXCLUDE (u20261226-44): صفوف الاختبار مالهاش دعوة بأعلى رقم حالة حقيقي —
       // اختبار واحد برقم 999000 كان بيرفع الأرضية للأبد ويخلي كل الحالات الحقيقية تاخد 999xxx.
@@ -7059,7 +7078,7 @@ let _ctrSrv = {};          // آخر قيمة معروفة لعدّاد السي
 function _ctrSrvSave(){ try{ localStorage.setItem('plp_ctr_srv', JSON.stringify(_ctrSrv)); }catch(e){} }
 let _nidWarmed = false;
 let _nidWarmTimer = null;
-function _nidSrvFloor(t){ return +(_ctrSrv[t]||0)||0; }
+function _nidSrvFloor(t){ return +(_ctrSrv[_nidCtrKey(t)]||0)||0; }
 function _nidFloorOf(t){ return Math.max(_nidSrvFloor(t), _nidFloor(t), _nidHi(t)); }
 function _nidNormalize(t,strict){
   const b=_nidReadBlk(t);
@@ -7140,7 +7159,7 @@ function _nidReserve(t){
 // كل رقم جديد = max(عدّاد السيرفر, أعلى رقم موجود فعلاً في البيانات) + 1،
 // جوه معاملة (transaction) على عدّاد السيرفر — يعني مستحيل جهازين ياخدوا نفس الرقم،
 // ومستحيل الرقم ينزل تحت رقم مستخدم. مفيش بلوكات ٢٠ رقم ومفيش قفزات.
-function _nidSlotKey(t){ return 'plp_nx_' + t; }
+function _nidSlotKey(t){ return 'plp_nx_' + _nidCtrKey(t); }
 function _nidSlotRead(t){ try{ const v=+localStorage.getItem(_nidSlotKey(t)); return v>0?v:0; }catch(e){ return 0; } }
 function _nidSlotWrite(t,v){ try{ if(v>0) localStorage.setItem(_nidSlotKey(t),String(v)); else localStorage.removeItem(_nidSlotKey(t)); }catch(e){} }
 function _nidAllocate(t){
@@ -7151,7 +7170,8 @@ function _nidAllocate(t){
   // كان صف اختبار برقم 999000 بيرفع الأرضية للأبد وكل الحالات الحقيقية تاخد 999xxx.
   const CAP=200, WARN=100;
   let capped=false;
-  return _fbRTDB.ref('data/shared/ctr/'+t).transaction(function(cur){
+  const _k=_nidCtrKey(t);
+  return _fbRTDB.ref('data/shared/ctr/'+_k).transaction(function(cur){
     const base=Math.max(+cur||0, floor);
     let next=base+1;
     if(t==='case' && floor>0 && next>floor+CAP){ next=floor+1; capped=true; }
@@ -7160,7 +7180,7 @@ function _nidAllocate(t){
     if(!res || !res.committed || !res.snapshot) return null;
     const n=+res.snapshot.val()||0;
     if(!n) return null;
-    if(n>(+(_ctrSrv[t]||0))){ _ctrSrv[t]=n; _ctrSrvSave(); }
+    if(n>(+(_ctrSrv[_k]||0))){ _ctrSrv[_k]=n; _ctrSrvSave(); }
     try{
       if(capped){
         logActivity('nid.jump.blocked',{note:'العدّاد كان هيقفز لرقم بعيد — اترجع لأعلى رقم حالة موجود+1 ('+n+')'});
@@ -11044,7 +11064,14 @@ function saveDafter(){
   const discountAmount=Math.max(0,+document.getElementById('df-discount').value||0);
   const grossTotal=qty*price;
   const netPrimary=Math.max(0,grossTotal-discountAmount); // الخصم يُطرح من النوع الأول فقط، الأنواع الباقية تُحسب كاملة — يشتغل في الإضافة والتعديل معًا
-  const data={id:_dfId||('d_'+Date.now()),caseId:ex?.caseId||nid('case'),client,clientId,phone:document.getElementById('df-phone').value||((DB.get('clients')||[]).find(c=>c.id===clientId)||{}).phone||'',product,productId:productId||ex?.productId||'',color:document.getElementById('df-color').value,qty,price,grossTotal,discount:discountAmount,total:netPrimary,date:document.getElementById('df-date').value,notes:document.getElementById('df-notes').value,noteName:noteNameVal,delegate:document.getElementById('df-delegate').value,delegateId:_dgIdByName(document.getElementById('df-delegate').value),createdAt:ex?.createdAt||Date.now(),createdBy:ex?.createdBy||window._currentUser?.name||'مجهول',teeth:_teethNorm(_dfTeeth)};
+  // FIX #CASE-LETTER: من 2027 الرقم بقى حرف+تسلسل (N1) — بناخد التسلسل من عدّاد السنة
+  let _cSeq=null;
+  if(!ex){ try{ _cSeq=nid('case'); }catch(e){ _cSeq=null; } }
+  const data={id:_dfId||('d_'+Date.now()),caseId:ex?.caseId||(_caseNumberingOnSafe()&&_cSeq?(_caseIdLabel(_cSeq)):nid('case')),client,clientId,phone:document.getElementById('df-phone').value||((DB.get('clients')||[]).find(c=>c.id===clientId)||{}).phone||'',product,productId:productId||ex?.productId||'',color:document.getElementById('df-color').value,qty,price,grossTotal,discount:discountAmount,total:netPrimary,date:document.getElementById('df-date').value,notes:document.getElementById('df-notes').value,noteName:noteNameVal,delegate:document.getElementById('df-delegate').value,delegateId:_dgIdByName(document.getElementById('df-delegate').value),createdAt:ex?.createdAt||Date.now(),createdBy:ex?.createdBy||window._currentUser?.name||'مجهول',teeth:_teethNorm(_dfTeeth)};
+  try{
+    if(!ex && _caseNumberingOnSafe() && _cSeq){ data.caseSeq=_cSeq; data.caseYear=_caseYearNow(); }
+    else if(ex && ex.caseSeq){ data.caseSeq=ex.caseSeq; data.caseYear=ex.caseYear; }
+  }catch(e){}
   let list=DB.get('dafter')||[];
   if(_dfId)list=list.map(x=>x.id===_dfId?data:x);else{
     list.push(data);
@@ -12034,6 +12061,20 @@ function _baseStage(st){return String(st||'').replace(/ زراعة$/,'');}
 // نافذة النقل للبروفه: حقل تصميم واحد بس حسب فئة المنتج —
 // زيركون (وزيركون زراعة) → تصميم زيركون | بورسلين/معدن (ومعدن زراعة) → تصميم معدن.
 // مفيش "تصميم معدن" لحالة زيركون ولا العكس: الحقل التاني مش بيتولد في الصفحة أصلاً.
+// FIX #EXTERNAL-STAGES (u20261226-46): مراحل بتتحاسب في المشتريات مش في حساب الفنيين (الليزر).
+// مش بتظهر في نافذة الفنيين ولا في شروط الأرشفة، وصاحبها (سعيد الحلبي/ناجح) مش بيظهر كفني للتعيين.
+// البيانات القديمة زي ما هي — اللي متسجل ليزر على حالة قديمة بيفضل مكانه.
+const _EXTERNAL_STAGES = ['ليزر'];
+function _isExternalStage(s){ try{ return _EXTERNAL_STAGES.indexOf(s)>=0; }catch(e){ return false; } }
+function _techAssignable(t){
+  try{
+    const r=(t&&t.rates)||{};
+    const keys=Object.keys(r);
+    const anyRate=keys.some(k=>(+r[k]||0)>0);
+    if(!anyRate) return true;                       // فني من غير أي أسعار مسجلة يفضل ظاهر زي الأول
+    return keys.some(k=>!_isExternalStage(k) && (+r[k]||0)>0);
+  }catch(e){ return true; }
+}
 function getProofAssignStages(productName){
   const cat=getProductionCat(productName);
   if(cat==='removable'||cat==='orthodontic') return []; // بدون فنيين خالص
@@ -12048,10 +12089,10 @@ function getTechStagesForProduct(productName){
   const zDes=imp?'تصميم زيركون زراعة':'تصميم زيركون';
   const mDes=imp?'تصميم معدن زراعة':'تصميم معدن';
   if(cat==='zirconia') return [zDes,'خراطة','بناء زيركون','تفنيش زيركون'];
-  if(cat==='porcelain') return [mDes,'ليزر','تفنيش معدن','بناء بورسلين'];
+  if(cat==='porcelain') return [mDes,'ليزر','تفنيش معدن','بناء بورسلين'].filter(function(x){return !_isExternalStage(x);});
   if(cat==='removable'||cat==='orthodontic') return []; // بدون فنيين
   // unknown → كل المراحل
-  return [zDes,'خراطة','بناء زيركون','تفنيش زيركون',mDes,'ليزر','تفنيش معدن','بناء بورسلين'];
+  return [zDes,'خراطة','بناء زيركون','تفنيش زيركون',mDes,'ليزر','تفنيش معدن','بناء بورسلين'].filter(function(x){return !_isExternalStage(x);});
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -12066,7 +12107,7 @@ function getArchiveRequirement(productName){
   const zDes=imp?'تصميم زيركون زراعة':'تصميم زيركون';
   const mDes=imp?'تصميم معدن زراعة':'تصميم معدن';
   if(cat==='zirconia') return {label:'زيركون',groups:[[zDes,'تفنيش زيركون'],[zDes,'بناء زيركون']],hint:'«'+zDes+'» + («تفنيش زيركون» أو «بناء زيركون»)'};
-  if(cat==='porcelain') return {label:'بورسلين',groups:[[mDes,'بناء بورسلين','ليزر']],hint:'«'+mDes+'» + «بناء بورسلين» + «ليزر»'};
+  if(cat==='porcelain') return {label:'بورسلين',groups:[[mDes,'بناء بورسلين','ليزر'].filter(function(x){return !_isExternalStage(x);})],hint:'«'+mDes+'» + «بناء بورسلين»'};
   if(cat==='removable'||cat==='orthodontic') return {label:'بدون شرط',groups:[]};
   return {label:'غير محدد',groups:[],unknown:true,hint:'فئة المنتج غير محددة'};
 }
@@ -12135,7 +12176,8 @@ function openTechAssign(src,mode,preIds){
   const cat=getProductionCat(productName);
   const catLabel={'zirconia':'🔵 زيركون','porcelain':'🟤 معدن / بورسلين','removable':'🟢 متحرك','orthodontic':'🟣 تقويم','unknown':'⚪ غير محدد'}[cat]||'';
   document.getElementById('ta-info').innerHTML=`<div class="irow"><label>العميل</label><span>${esc(r?.client||'-')}</span></div><div class="irow"><label>المنتج</label><span>${esc(productName)}</span></div><div class="irow"><label>رقم الحالة</label><span>#${esc(r?.caseId||'-')}</span></div><div class="irow"><label>فئة الإنتاج</label><span style="font-weight:700">${catLabel}</span></div>${_taIds.length>1?`<div style="color:var(--orange);font-size:11px;margin-top:6px">${_taIds.length} حالات بنفس الفنيين</div>`:''}`;
-  const techs=DB.get('technicians')||[];
+  // FIX #EXTERNAL-STAGES: الفني اللي كل مهاراته على مراحل خارجية (الليزر) مش بيظهر للتعيين
+  const techs=(DB.get('technicians')||[]).filter(_techAssignable);
   if(!stages.length){
     document.getElementById('ta-fields').innerHTML=`<div style="text-align:center;padding:16px;color:var(--text3);font-size:12px">✅ هذا المنتج لا يحتاج تعيين فنيين<br><small>(متحرك / تقويم)</small></div>`;
   } else {
@@ -30720,7 +30762,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-44';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-46';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
