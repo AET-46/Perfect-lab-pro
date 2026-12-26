@@ -13321,6 +13321,12 @@ function _gatesCheck(){
   _notifList=(all&&all.total)?all:null;
   if(all&&all.total){
     if(_adm&&_notifSig(all)===_notifGateDismissedSig){ _notifGateHide(); return; }
+    // FIX #NO-LOCK-SAME-DAY (u20261226-41) — قرار أحمد ٢٦ ديسمبر بالنص: «حتى لو البوابة مليانة
+    // إشعارات، مفيش لوك. اللوك بيبقى تاني يوم ٧ الصبح لو هي ما دخلتش النهاردة.»
+    // قبل كده كانت البوابة بتتقفل على بسمة بمجرد وجود أي بند حتى لو مش مستحق — فكانت بتتحبس
+    // من أول ما حالة تتأرشف. دلوقتي بسمة تشوف البوابة بس لما يبقى فيه بند مستحق فعلاً؛
+    // الأدمن زي ما هو بيشوف كل حاجة للمراجعة.
+    if(!_adm && _notifDueCount()<=0){ _notifGateHide(); return; }
     _notifGateShow(); return;
   }
   _notifGateDismissedSig=null;
@@ -30570,7 +30576,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-40';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-41';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
