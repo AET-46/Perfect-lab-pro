@@ -12603,7 +12603,7 @@ function _notifSendPurchase(key){
         const cc=cur();
         const acc0=(typeof _supAccount==='function'&&sup0.id)?_supAccount(sup0.id):null;
         const L=['🧾 دفعة لمورد — '+_labLine(),'',
-          '• المبلغ المدفوع: '+fmt(+pay.amount||0)+' '+cc,
+          '• المبلغ المدفوع: '+fmt(Math.abs(+pay.amount||0))+' '+cc,
           '• طريقة الدفع: '+({cash:'كاش',net:'شبكة',bank:'بنكي'}[pay.method]||pay.method||'-'),
           '• التاريخ: '+(pay.date||'-')];
         if(acc0){ const _bal=+acc0.total||0; L.push('',(_bal>0.005?('الباقي له عندنا: '+fmt(_bal)+' '+cc):'الحساب مسدد بالكامل ✅')); }
@@ -12632,8 +12632,8 @@ function _notifSendPurchase(key){
       if(sup&&sup.id&&typeof _supAccount==='function'){
         const _acc=_supAccount(sup.id);
         const _tot=+(_acc&&_acc.total)||0;
-        const _unpaid=((_acc&&_acc.purs)||[]).filter(function(x){ return ((+x.total||0)-(+x.paid||0))>0.005; }).length;
-        if(_tot>0.005) lines.push('', 'إجمالي المستحق له: '+fmt(_tot)+' '+c+(_unpaid?(' ('+_unpaid+' فاتورة غير مسددة)'):''));
+        // FIX #SUP-NO-INVOICE-COUNT (قرار أحمد ٢٦ ديسمبر): مفيش أي عدّاد فواتير — إجمالي بس
+        if(_tot>0.005) lines.push('', 'إجمالي المستحق له: '+fmt(_tot)+' '+c);
         else lines.push('', 'الحساب مسدد بالكامل ✅');
       }
     }catch(e){}
@@ -17110,6 +17110,9 @@ function saveTr(){
     const pays=DB.get('sup_payments')||[];
     pays.push({id:'SPY-'+Date.now(),supId,supName:accName,date:document.getElementById('tr-date').value||today(),amount:(type==='in'?-amt:amt),method:document.getElementById('tr-box').value,receipt:'',notes:document.getElementById('tr-notes').value,fromTreasury:true});
     _saveKeyedList('sup_payments',pays);
+    // FIX #SUP-PAY-GATE (٢٦ ديسمبر): دفعة المورد كانت بتتحفظ من غير ما البوابة تتحدّث —
+    // عشان كده مكانت بتظهر كبند إلا بعد إرسال إشعار فاتورة. بنحدّث البوابة فورًا.
+    try{ setTimeout(function(){ try{_gatesCheck();}catch(e){} },600); }catch(e){}
     // FIX #SAVTR-SUP-FIFO-CRASH: كانت `.sort((a,b)=>a.date.localeCompare(b.date))`
     // بتنهار (TypeError) لو أي فاتورة شراء غير مسددة لنفس المورد من غير حقل تاريخ
     // (بيانات قديمة/مستوردة). الانهيار كان بيحصل قبل `list.push(...)` و`_saveTreasury(list)`
@@ -17198,11 +17201,13 @@ function buildTrWAMsg(tr,accName){
   const c=cur();
   const ts=DB.get('trSetup')||{cash:'نقدي',net:'شبكة',bank:'بنكي'};
   const boxLabel={cash:ts.cash||'نقدي',net:ts.net||'شبكة',bank:ts.bank||'بنكي'};
-  const typeLabel=tr.type==='in'?'مقبوضات 💰':'مدفوعات 💸';
+  // FIX #SUP-DIRECTION (٢٦ ديسمبر): نص الإشعار يتبع اتجاه القيد — من ناحية المورد
+  const _isSup=(tr&&tr.accType==='supplier');
+  const typeLabel=_isSup?(tr.type==='in'?'قبضت منك 💰':'دفعت لك 💸'):(tr.type==='in'?'مقبوضات 💰':'مدفوعات 💸');
   const lines=[];
   if(li.name)lines.push('🏥 '+li.name);
   lines.push('━━━━━━━━━━━━━━━━━━');
-  lines.push('📋 إشعار حركة خزنة');
+  lines.push(_isSup?'📋 إشعار حساب مورد':'📋 إشعار حركة خزنة');
   lines.push('📅 '+new Date().toLocaleDateString('ar-EG',{year:'numeric',month:'long',day:'numeric'}).replace(/[٠-٩]/g,d=>'0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)]));
   lines.push('━━━━━━━━━━━━━━━━━━');
   lines.push('🔖 النوع       : '+typeLabel);
@@ -17212,7 +17217,17 @@ function buildTrWAMsg(tr,accName){
   lines.push('💵 المبلغ      : '+fmtAr(tr.amount)+' '+c);
   if(tr.notes)lines.push('📝 ملاحظات     : '+tr.notes);
   lines.push('━━━━━━━━━━━━━━━━━━');
-  lines.push('✅ تم التسجيل بنجاح');
+  if(_isSup){
+    try{
+      const _sp=(DB.get('suppliers')||[]).find(function(x){ return x&&(x.id===tr.linkedId||_normPersonName(x.name)===_normPersonName(accName)); });
+      if(_sp&&_sp.id&&typeof _supAccount==='function'){
+        const _sa=_supAccount(_sp.id); const _t=+(_sa&&_sa.total)||0;
+        lines.push(_t>0.005?('📌 إجمالي المستحق له عندنا: '+fmtAr(_t)+' '+c):'📌 الحساب مسدد بالكامل');
+      }
+    }catch(e){}
+  } else {
+    lines.push('✅ تم التسجيل بنجاح');
+  }
   if(li.ph1||li.wa)lines.push((li.ph1?'📞 '+li.ph1:'')+(li.wa?' | 💬 '+li.wa:''));
   return lines.join('\n');
 }
@@ -30239,7 +30254,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-21';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-23';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
