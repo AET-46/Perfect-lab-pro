@@ -12624,13 +12624,8 @@ function _notifSendPurchase(key){
     });
     const grand=(+p.grandTotal||0)||rows.reduce(function(s,x){ return s+(+x.total||0); },0);
     lines.push('','الإجمالي: '+fmt(grand)+' '+c);
-    if(p.paid!=null) lines.push('المدفوع: '+fmt(+p.paid||0)+' '+c);
-    // FIX #SUP-MSG-OWED (٢٦ ديسمبر): الرسالة من ناحية المورد — ده فلوس له عندنا مش عليه
-    if(p.remain!=null){
-      var _rem=+p.remain||0;
-      if(_rem>0.005){ lines.push('الباقي له عندنا: '+fmt(_rem)+' '+c); lines.push('(المبلغ ده مستحق للمورد علينا)'); }
-      else { lines.push('الحساب مسدد بالكامل ✅'); }
-    }
+    // FIX #SUP-TOTAL-ONLY (٢٦ ديسمبر): بنحاسب المورد على الإجمالي مش فاتورة فاتورة —
+    // مفيش «مدفوع/باقي» لكل فاتورة في الرسالة، الرقم الأساسي هو إجمالي المستحق له
     // FIX #SUP-MSG-TOTAL (٢٦ ديسمبر): رصيد المورد الكلي من نفس مصدر حساب السيستم (_supAccount)
     try{
       if(sup&&sup.id&&typeof _supAccount==='function'){
@@ -22783,15 +22778,15 @@ function renderSupCard(){
         </div>
         <h4 style="margin-bottom:8px;color:var(--gold2)">🛒 فواتير الشراء</h4>
         <div class="tbl-wrap"><table>
-          <thead><tr><th>رقم الفاتورة</th><th>الخامة</th><th>الكمية</th><th>الوحدة</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>التاريخ</th></tr></thead>
+          <thead><tr><th>رقم الفاتورة</th><th>الخامة</th><th>الكمية</th><th>الوحدة</th><th>الإجمالي</th><th>التاريخ</th></tr></thead>
           <tbody>${purs.map(p=>`<tr>
             <td><strong>${p.invNo||'—'}</strong></td>
             <td>${p.material||'—'}</td><td>${p.qty||0}</td><td>${p.unit||'—'}</td>
             <td style="color:var(--gold2)">${fmt(p.total)} ${c}</td>
-            <td style="color:var(--green)">${fmt(p.paid||0)} ${c}</td>
-            <td style="color:${+p.remain>0?'var(--red)':'var(--green)'}">${fmt(p.remain||0)} ${c}</td>
             <td>${p.date||'—'}</td>
-          </tr>`).join('')||'<tr><td colspan="8" style="text-align:center;color:var(--text3)">لا توجد فواتير</td></tr>'}
+          </tr>`).join('')||'<tr><td colspan="6" style="text-align:center;color:var(--text3)">لا توجد فواتير</td></tr>'}
+          <tr style="background:var(--bg3)"><td colspan="4" style="font-weight:900">إجمالي المستحق له</td>
+            <td colspan="2" style="font-weight:900;color:${_saSigned>0.005?'var(--red)':'var(--green)'}">${fmt(Math.abs(_saSigned))} ${c}</td></tr>
           </tbody>
         </table></div>
         ${pays.length?`<h4 style="margin:14px 0 8px;color:var(--gold2)">💵 المدفوعات للمورد</h4>
@@ -30243,7 +30238,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-19';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-20';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
