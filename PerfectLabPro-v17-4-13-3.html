@@ -12493,7 +12493,7 @@ function _repairOpenCase(idx){
     +'<div style="font-size:11px;color:#9aa4b2;margin-bottom:10px">'+esc(r.product||'-')+' • '+esc(it.miss.hint||'')+'</div>'
     +'<div class="fgrid">'+fields+'</div>'
     +'<div style="display:flex;gap:8px;margin-top:12px">'
-    +'<button onclick="_repairSaveCase('+idx+')" style="background:#c9a84c;color:#111;border:0;border-radius:8px;padding:9px 16px;font-family:inherit;font-size:13px;cursor:pointer;flex:1">حفظ</button>'
+    +'<button onclick="_repairSaveCase('+idx+',\''+esc(String(r.id||''))+'\')" style="background:#c9a84c;color:#111;border:0;border-radius:8px;padding:9px 16px;font-family:inherit;font-size:13px;cursor:pointer;flex:1">حفظ</button>'
     +'<button onclick="_repairCloseModal()" style="background:transparent;color:#ddd;border:1px solid #444;border-radius:8px;padding:9px 16px;font-family:inherit;font-size:13px;cursor:pointer">إلغاء</button>'
     +'</div></div>';
 }
@@ -12501,36 +12501,58 @@ function _repairCloseModal(){
   const m=document.getElementById('plp-repair-modal');
   if(m) m.remove();
 }
-function _repairSaveCase(idx){
-  const it=(_repairList||[]).find(x=>x.idx===idx);
-  if(!it){ toast('الحالة اتغيرت','err'); return; }
-  const r=it.row||{};
-  const stages=getTechStagesForProduct(r.product||'');
-  const techs=Object.assign({},(r.technicians||{}));
-  let picked=0;
-  stages.forEach(st=>{ const el=document.getElementById('rg-'+st); if(el&&el.value){ techs[st]=el.value; picked++; } });
+function _repairSaveCase(idx, rowId){
+  var it=(_repairList||[]).find(function(x){return String(x.idx)===String(idx);});
+  var arc0=DB.get('archive')||[];
+  var r=null;
+  if(rowId){ r=arc0.find(function(x){return x&&String(x.id)===String(rowId);})||null; }
+  if(!r && it && it.row) r=arc0.find(function(x){return x&&String(x.id)===String(it.row.id);})||it.row;
+  if(!r){ toast('الحالة مش موجودة في الأرشيف — اقفل البوابة وافتحها تاني','err'); return; }
+  var stages=getTechStagesForProduct(r.product||'');
+  if(!stages.length){ toast('الحالة دي ملهاش مراحل فنيين','err'); return; }
+  var techs=Object.assign({},(r.technicians||{}));
+  var picked=0;
+  stages.forEach(function(st){ var el=document.getElementById('rg-'+st); if(el&&el.value){ techs[st]=el.value; picked++; } });
   if(!picked){ toast('اختار فني واحد على الأقل','err'); return; }
-  const snap=Object.assign({},(r.techRateSnap||{}));
-  stages.forEach(st=>{ if(techs[st]){ try{ snap[st]=getRate(st,techs[st]); }catch(e){} } });
-  const arc=DB.get('archive')||[];
-  if(!arc[idx]||String(arc[idx].id)!==String(r.id)){ toast('الصف اتغيّر في الأرشيف — أعد المحاولة','err'); return; }
+  var snap=Object.assign({},(r.techRateSnap||{}));
+  stages.forEach(function(st){ if(techs[st]){ try{ snap[st]=getRate(st,techs[st]); }catch(e){} } });
   _repairBusy=true;
-  const done=()=>{
-    arc[idx]=Object.assign({},arc[idx],{technicians:techs,techRateSnap:snap});
-    DB._c['archive']=arc;
-    try{ localStorage.setItem('plp_archive',JSON.stringify(arc)); }catch(e){}
+  var done=function(){
+    try{
+      var arc=DB.get('archive')||[];
+      var ri=arc.findIndex(function(x){return x&&String(x.id)===String(r.id);});
+      if(ri>=0){ arc[ri]=Object.assign({},arc[ri],{technicians:techs,techRateSnap:snap}); DB._c['archive']=arc; try{ localStorage.setItem('plp_archive',JSON.stringify(arc)); }catch(e){} }
+    }catch(e){}
     _repairBusy=false;
-    const mo=document.getElementById('plp-repair-modal'); if(mo) mo.remove();
+    var mo=document.getElementById('plp-repair-modal'); if(mo) mo.remove();
     toast('✅ اتسجل');
     try{ _repairGateCheck(); }catch(e){}
     try{ if(document.getElementById('pg-archive')&&document.getElementById('pg-archive').classList.contains('active')) renderArchive(); }catch(e){}
   };
-  if(_fbRTDB){
-    _fbRTDB.ref('data/shared/archive/'+idx+'/technicians').set(_sanitizeForFB(techs))
-      .then(()=>_fbRTDB.ref('data/shared/archive/'+idx+'/techRateSnap').set(_sanitizeForFB(snap)))
-      .then(done)
-      .catch(e=>{ _repairBusy=false; toast('فشل الحفظ على السيرفر — جرّب تاني','err'); console.warn('repair write',e&&e.code); });
-  } else { done(); }
+  if(!_fbRTDB){ done(); return; }
+  // FIX #REPAIR-SAVE-BYID: الكتابة بالـid مش بالترتيب — الترتيب بيتغيّر مع أي مزامنة
+  _fbRTDB.ref('data/shared/archive').once('value').then(function(snapV){
+    var v=snapV&&snapV.val();
+    var base='data/shared/archive/';
+    var key=null;
+    if(Array.isArray(v)){
+      var found=v.findIndex(function(x){return x&&String(x.id)===String(r.id);});
+      if(found<0) throw new Error('row-not-found');
+      key=String(found);
+    } else if(v && typeof v==='object'){
+      key=(v[r.id]!=null)?String(r.id):null;
+      if(!key){ throw new Error('row-not-found'); }
+    } else { throw new Error('no-archive'); }
+    return _fbRTDB.ref(base+key+'/technicians').set(_sanitizeForFB(techs))
+      .then(function(){ return _fbRTDB.ref(base+key+'/techRateSnap').set(_sanitizeForFB(snap)); })
+      .then(done);
+  }).catch(function(e){
+    _repairBusy=false;
+    var m=(e&&e.message)||'';
+    if(m==='row-not-found') toast('الحالة مش موجودة في الأرشيف دلوقتي — اقفل البوابة وافتحها تاني','err');
+    else toast('فشل الحفظ على السيرفر — جرّب تاني','err');
+    try{ console.warn('repair write', m, e&&e.code); }catch(_e){}
+  });
 }
 // ════════════════════════════════════════════════════════════════
 //  بوابة الإشعارات (٢٥ ديسمبر ٢٠٢٦) — البند = عميل + يوم
@@ -30472,7 +30494,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-34';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-36';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
