@@ -7227,7 +7227,14 @@ function nid(t){
     return pre;
   }
   _nidPrefetch(t);
-  const fb=_nidFloorOf(t)+1;
+  let fb=_nidFloorOf(t)+1;
+  // FIX #NID-FALLBACK-CAP (u20261226-47): نفس سقف العدّاد، بس للمسار الاحتياطي كمان.
+  // كان فيه رقم «أعلى رقم اتصرف على الجهاز» متخزّن من اختبار قديم (999999) فالحالة الجديدة
+  // تاخد 1,000,000 بدل 999,047 — لأن السقف كان على عدّاد السيرفر بس.
+  try{
+    const _df=_nidFloor(t), _orig=fb;
+    if(_df>0 && fb>_df+200){ fb=_df+1; logActivity('nid.jump.blocked',{note:'الرقم الاحتياطي كان هيقفز لـ'+_orig+' — اترجع لـ'+fb}); }
+  }catch(e){}
   _nidSetHi(t,fb);
   console.warn('nid: مفيش رقم محجوز — ترقيم مؤقت', t, fb);
   try{ if(typeof toast==='function') toast('⚠️ مفيش اتصال — الرقم اتولد من غير السيرفر، راجعه','err'); }catch(e){}
@@ -30762,7 +30769,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-46';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-47';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
