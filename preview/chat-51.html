@@ -31439,13 +31439,28 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     }).catch(function(){ try{toast('محتاج إذن الميكروفون','err');}catch(e){} });
   }
 
+  function placeFab(){
+    // u20261226-52: زرار الشات يقف فوق زرار الملاحظات (📝) بالظبط، وبعده عن زرار الـAI
+    try{
+      var nb=document.getElementById('note-fab');
+      var fab=$('sup-fab');
+      if(!nb||!fab) return;
+      var r=nb.getBoundingClientRect();
+      if(!r.width||!r.height) return;
+      var gap=12;
+      fab.style.left=Math.round(r.left)+'px';
+      fab.style.bottom=Math.round(window.innerHeight-r.top+gap)+'px';
+      var pn=$('sup-panel');
+      if(pn) pn.style.bottom=Math.round(window.innerHeight-r.top+gap+56)+'px';
+    }catch(e){}
+  }
   function openPanel(){
     $('sup-panel').classList.add('open');
     $('sup-fab').style.display='none';
     if(isAdmin()){ $('sup-thr-btn').style.display='block'; loadThreads(); }
     render(); markRead(); refreshBadge();
   }
-  function closePanel(){ $('sup-panel').classList.remove('open'); $('sup-fab').style.display='flex'; }
+  function closePanel(){ $('sup-panel').classList.remove('open'); $('sup-fab').style.display='flex'; placeFab(); }
 
   function loadThreads(){
     _fbRTDB.ref(ROOT).on('value',function(s){
@@ -31501,6 +31516,9 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     }catch(e){}
     if(isAdmin()) $('sup-title').textContent='الدعم — غرفة الإدارة';
     try{ loadThread(); }catch(e){ console.warn('chat loadThread:',e); }
+    placeFab();
+    window.addEventListener('resize',placeFab);
+    setInterval(placeFab,2000);
   }
   var tries=0;
   var iv=setInterval(function(){ init(); if(inited||++tries>240) clearInterval(iv); },500);
