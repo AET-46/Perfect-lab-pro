@@ -13461,6 +13461,8 @@ function _finCardSend(tr){
       _cardLoading(false);
       try{
         const blob=_dataURLtoBlob(u);
+        // FIX #TR-ONE-SOURCE: لو الكارت اتبعت → ack فورًا فمش هيظهر في البوابة تاني
+        try{ window._pendingAck={kind:'tr',key:String(tr.accName||cl.name||'')+'|'+String(tr.date||'').slice(0,10),meta:{src:'fin-card'}}; }catch(e){}
         _cardPreview(blob,_cardFileName('fin'),{type:'fin',clientName:tr.accName||'',phone:cl.phone||cl.wa||''});
       }catch(e){ toast('تعذّر بناء الكارت','err'); console.warn('fin card',e); }
     }).catch(function(e){ _cardLoading(false); toast('❌ تعذّر تجهيز الكارت','err'); console.warn('fin card',e); });
@@ -17132,6 +17134,7 @@ function shareTrWAImage(){
   const clients=DB.get('clients')||[];
   const cl=clients.find(x=>x.id===tr.clientId)||clients.find(x=>x.name===(tr.accName||accName))||{};
   const html=_finNoticeDocHTML(tr,cl,li,c);
+  try{ window._pendingAck={kind:'tr',key:String(accName||tr.accName||'')+'|'+String(tr.date||'').slice(0,10),meta:{src:'fin-doc'}}; }catch(e){}
   _buildDocImageBlob(html,blob=>_shareOrDownloadDocBlob(blob,'اشعار-حركة-مالية-'+(accName||tr.accName||''),{type:'fin',clientName:accName||tr.accName||'',phone:''}));
 }
 
@@ -25842,7 +25845,7 @@ function _buildClientCardImage(cb,pixelRatio){
             try{
               const _cv=document.createElement('canvas');_cv.width=_img.naturalWidth;_cv.height=_img.naturalHeight;
               const _cx=_cv.getContext('2d');_cx.fillStyle='#ffffff';_cx.fillRect(0,0,_cv.width,_cv.height);_cx.drawImage(_img,0,0);
-              _cv.toBlob(function(jb){ URL.revokeObjectURL(_iu); _freeCanvas(_cv); cb(jb||blob,fileName,clientName); },'image/jpeg',0.92);
+              _cv.toBlob(function(jb){ URL.revokeObjectURL(_iu); _freeCanvas(_cv); cb(jb||blob,fileName,clientName); },'image/jpeg',_cardJpegQ());
             }catch(e){ URL.revokeObjectURL(_iu); cb(blob,fileName,clientName); }
           };
           _img.onerror=function(){ URL.revokeObjectURL(_iu); cb(blob,fileName,clientName); };
@@ -26345,7 +26348,7 @@ function _buildDocImageBlob(html,cb,pixelRatio){
               try{
                 var _cv=document.createElement('canvas');_cv.width=_img.naturalWidth;_cv.height=_img.naturalHeight;
                 var _cx=_cv.getContext('2d');_cx.fillStyle='#f0f2f7';_cx.fillRect(0,0,_cv.width,_cv.height);_cx.drawImage(_img,0,0);
-                _cv.toBlob(function(jb){ URL.revokeObjectURL(_iu); _freeCanvas(_cv); cb(jb||blob); },'image/jpeg',0.92);
+                _cv.toBlob(function(jb){ URL.revokeObjectURL(_iu); _freeCanvas(_cv); cb(jb||blob); },'image/jpeg',_cardJpegQ());
               }catch(e){ URL.revokeObjectURL(_iu); cb(blob); }
             };
             _img.onerror=function(){ URL.revokeObjectURL(_iu); cb(blob); };
@@ -26379,14 +26382,15 @@ var _CARD_CAP={invoice:'إشعار فاتورة',proof:'إشعار بروفا',f
 // FIX #MOBILE-CARD-MEM: على الموبايل أقصى عرض 2160 (4K كانت بتاكل ذاكرة وتعمل crash/ريستارت للموبايل)،
 // والكمبيوتر يفضل 3840 (4K) زي ما أحمد طلب. + سقف لعدد بكسل الصورة الواحدة.
 var _PLP_IS_MOBILE=(function(){ try{ var t=('ontouchstart' in window)||(navigator.maxTouchPoints>0); return !!t && Math.min(window.innerWidth||9999, window.innerHeight||9999)<=820; }catch(e){ return false; } })();
-var _CARD_TARGET_W=_PLP_IS_MOBILE?2160:3840;
-var _CARD_MAX_PX=_PLP_IS_MOBILE?11000000:45000000;
+var _CARD_TARGET_W=_PLP_IS_MOBILE?1200:3840;   // FIX #MOBILE-CARD-MEM2: الموبايل 1200 (كان 2160 ولسه بيعمل ريستارت)
+var _CARD_MAX_PX=_PLP_IS_MOBILE?4000000:45000000;   // 4 ميجابكسل سقف على الموبايل
 function _cardPixelRatio(baseW,baseH,desiredW){
   var w=Math.max(1,baseW||1), h=Math.max(1,baseH||1);
   var pr=Math.max(1,(desiredW||_CARD_TARGET_W)/w);
   if(w*pr*h*pr>_CARD_MAX_PX){ pr=Math.sqrt(_CARD_MAX_PX/(w*h)); }
   return Math.max(1,pr);
 }
+function _cardJpegQ(){ return _PLP_IS_MOBILE?0.88:0.92; }
 function _freeCanvas(cv){ try{ if(!cv) return; var cx=(cv.getContext&&cv.getContext('2d'))||null; if(cx){ cx.clearRect(0,0,cv.width||0,cv.height||0); } cv.width=0; cv.height=0; }catch(e){} }
 var _CARD_SCALE=_CARD_TARGET_W/1108;   // FIX #CARD-4K + #MOBILE-CARD-MEM
 function _cardFileName(typeKey,ext){
@@ -26597,7 +26601,7 @@ function _cardPreview(blob,fileName,opts){
   var url=URL.createObjectURL(blob);
   var d=document.createElement('div');
   d.id='_card_prev';d.dataset.url=url;
-  d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:12px;overflow:auto';
+  d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:2147483600;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:12px;overflow:auto';
   var b='display:block;width:100%;padding:13px 14px;border:none;border-radius:11px;font-family:Cairo,sans-serif;font-size:14px;font-weight:800;cursor:pointer;text-align:center;margin-top:8px';
   d.innerHTML='<div style="max-width:520px;width:100%;display:flex;flex-direction:column">'
     +'<div style="color:#c9a84c;font-family:Cairo,sans-serif;font-weight:900;font-size:13px;text-align:center;margin-bottom:8px">✅ الكارت جاهز'+(opts.pw?' — HD '+opts.pw+'×'+opts.ph:'')+'</div>'
@@ -26644,13 +26648,18 @@ function _cardPreview(blob,fileName,opts){
   // عشان المتصفح ميمنعش النافذة الجديدة، وعشان صفحة البرنامج متتغيّرش (مفيش whatsapp:// هنا)
   var waFallback=function(reason){
     var phone=opts.phone||'';
-    var saved=downloadCardImage();
+    // FIX #MOBILE-NO-DOWNLOAD-DIALOG: على الموبايل مفيش حوار تنزيل — بنفتح الصورة في تاب، وواتساب في تاب تاني
+    var _isMob=(function(){ try{ return (('ontouchstart' in window)||(navigator.maxTouchPoints>0)) && Math.min(window.innerWidth||9999,window.innerHeight||9999)<=820; }catch(e){ return false; } })();
+    var saved=false;
+    if(_isMob){ try{ window.open(url,'_blank','noopener'); saved=true; }catch(e){ saved=false; } }
+    if(!saved) saved=downloadCardImage();
     var n='';
     try{ n=(typeof _normalizePhone==='function')?_normalizePhone(phone):''; }catch(e){ n=''; }
     if(n){ try{ window.open('https://wa.me/'+n,'_blank','noopener'); }catch(e){} }
     toast(saved?(n?'📥 الصورة اتحفظت — واتساب فتح في تاب جديد، ارفقها من المعرض':'📥 الصورة اتحفظت على جهازك — ارفقها في المحادثة'):'تعذّر حفظ الصورة — جرّب من متصفح تاني','ok');
     close();
     logCardOnce();
+    try{ if(window._pendingAck){ _ackWrite(window._pendingAck.kind,window._pendingAck.key,window._pendingAck.meta||{}); window._pendingAck=null; } }catch(e){}
     if(reason) console.warn('card share fallback:',reason);
   };
   d.querySelector('#_cp_close').onclick=close;
@@ -26660,7 +26669,7 @@ function _cardPreview(blob,fileName,opts){
     try{
       var pr=navigator.share({files:[shareFile]});
       // بعد ما المشاركة تخلص: نقفل ونلغي الـblob فورًا — مفيش أي ملف بيفضل على الجهاز
-      if(pr&&pr.then) pr.then(function(){ logCardOnce(); close(); try{_notifAutoReturn();}catch(e){} });
+      if(pr&&pr.then) pr.then(function(){ logCardOnce(); close(); try{ if(window._pendingAck){ _ackWrite(window._pendingAck.kind,window._pendingAck.key,window._pendingAck.meta||{}); window._pendingAck=null; } }catch(e){} try{_notifAutoReturn();}catch(e){} });
       if(pr&&pr.catch) pr.catch(function(e){
         if(e&&e.name==='AbortError')return;
         waFallback('share rejected: '+((e&&e.name)||e));
@@ -27154,7 +27163,7 @@ function downloadClientCardDetailedPDF(){
           // width/height صريحة (مش الافتراضي) — طبقة أمان إضافية عشان نضمن إن الالتقاط
           // ياخد أبعاد الصفحة الحقيقية (scrollWidth/scrollHeight) مهما كان عرض الشاشة.
           window.htmlToImage.toCanvas(pageEls[idx],{pixelRatio:2,backgroundColor:'#ffffff',width:pageEls[idx].scrollWidth,height:pageEls[idx].scrollHeight}).then(function(canvas){
-            const imgData=canvas.toDataURL('image/jpeg',0.92);
+            const imgData=canvas.toDataURL('image/jpeg',_cardJpegQ());
             // كل صفحة بتاخد بالظبط مقاس بطاقة الموبايل (px) بدل ما تتحط جوه صفحة A4 عريضة
             // وتسيح فيها الخط — كده لما تتفتح على الموبايل بتملا الشاشة والخط يبان كبير وواضح.
             const pageWpx=canvas.width/2,pageHpx=canvas.height/2;
@@ -30112,7 +30121,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-12';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-14';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
