@@ -26380,7 +26380,7 @@ var _CARD_CAP={invoice:'إشعار فاتورة',proof:'إشعار بروفا',f
 // والكمبيوتر يفضل 3840 (4K) زي ما أحمد طلب. + سقف لعدد بكسل الصورة الواحدة.
 var _PLP_IS_MOBILE=(function(){ try{ var t=('ontouchstart' in window)||(navigator.maxTouchPoints>0); return !!t && Math.min(window.innerWidth||9999, window.innerHeight||9999)<=820; }catch(e){ return false; } })();
 var _CARD_TARGET_W=_PLP_IS_MOBILE?2160:3840;
-var _CARD_MAX_PX=_PLP_IS_MOBILE?11000000:40000000;
+var _CARD_MAX_PX=_PLP_IS_MOBILE?11000000:45000000;
 function _cardPixelRatio(baseW,baseH,desiredW){
   var w=Math.max(1,baseW||1), h=Math.max(1,baseH||1);
   var pr=Math.max(1,(desiredW||_CARD_TARGET_W)/w);
@@ -30112,7 +30112,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-11';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-12';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
