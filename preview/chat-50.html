@@ -31361,8 +31361,9 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
       if(Object.keys(upd).length){ try{ threadOf().update(upd); }catch(e){} }
     }
   }
+  var adminUnread=0;
   function refreshBadge(){
-    var n=msgs.filter(function(m){ return m && m.from==='admin' && !(m.readBy&&m.readBy[myKey]); }).length;
+    var n=isAdmin()? adminUnread : msgs.filter(function(m){ return m && m.from==='admin' && !(m.readBy&&m.readBy[myKey]); }).length;
     unread=n;
     var b=$('sup-badge'); if(!b) return;
     if(n>0){ b.style.display='block'; b.textContent=(n>99?'99+':n); } else { b.style.display='none'; }
@@ -31448,12 +31449,14 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     _fbRTDB.ref(ROOT).on('value',function(s){
       var v=s.val()||{}; var rows=[];
       Object.keys(v).forEach(function(k){
+        if(k===myKey) return;
         var th=v[k]||{}; var meta=th.meta||{};
         var un=0; var m=th.messages||{};
         Object.keys(m).forEach(function(id){ var mm=m[id]; if(mm&&mm.from==='user'&&!(mm.readBy&&mm.readBy[myKey])) un++; });
         rows.push({key:k,name:meta.name||k,un:un,last:(meta.lastTs||0)});
       });
       rows.sort(function(a,b){ return (b.last||0)-(a.last||0); });
+      adminUnread=rows.reduce(function(s2,r){ return s2+(r.un||0); },0); refreshBadge();
       var el=$('sup-threads'); if(!el) return;
       el.innerHTML=rows.map(function(r){
         return '<div class="sup-thr" data-k="'+esc2(r.key)+'"><span class="n">'+esc2(r.name)+'</span>'+(r.un?'<span class="u">'+r.un+'</span>':'')+'</div>';
@@ -31481,7 +31484,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     threadKey=isAdmin()?null:myKey;
     inited=true;
     try{
-      _fbRTDB.ref(ROOT+'/'+myKey+'/meta').update({name:(u.name||u.uname||''),role:(u.role||''),lastSeen:Date.now()});
+      if(!isAdmin()) _fbRTDB.ref(ROOT+'/'+myKey+'/meta').update({name:(u.name||u.uname||''),role:(u.role||''),lastSeen:Date.now()});
     }catch(e){}
     if(isAdmin()){ $('sup-title').textContent='الدعم — اختر محادثة'; }
     else { loadThread(); }
