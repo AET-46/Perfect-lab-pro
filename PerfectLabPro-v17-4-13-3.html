@@ -6457,7 +6457,7 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261226-49';
+window._plpGuardBuild = 'u20261227-50';
   // FIX #GUARDBUILD (u20261226-44): الرقم ده كان مكتوب بالإيد وثابت على u20261226-7 — لو رقم إصدار السيرفر
   // بقى object فيه build، كل كتابة على كل جهاز كانت هتترفض «النسخة قديمة». دلوقتي بياخد الرقم الحقيقي من الملف.
   function _guardBuild(){
@@ -30945,7 +30945,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-49';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-50';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -31247,6 +31247,282 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
       setTimeout(function(){clearInterval(iv2);},20000);
     }
   }catch(e){}
+})();
+</script>
+<!-- ═══════════════════════════════════════════════════════════════
+     u20261227-50 · شات الدعم الداخلي
+     التخزين: support/threads/<key>/messages/<msgId> — بره data/shared تمامًا.
+     كل رسالة: {id, from:'user'|'admin', by, type:'text'|'image'|'audio', text, media, ts, readBy:{}}
+     
+     ═══════════════════════════════════════════════════════════════ -->
+<style>
+#sup-fab{position:fixed;left:18px;bottom:18px;z-index:9600;width:52px;height:52px;border-radius:50%;
+  background:linear-gradient(145deg,#1f6feb,#0b4bb3);color:#fff;border:none;cursor:pointer;font-size:22px;
+  box-shadow:0 6px 18px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-family:'Cairo',sans-serif}
+#sup-fab:hover{transform:translateY(-2px)}
+#sup-badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#e53935;color:#fff;
+  font-size:11px;line-height:20px;text-align:center;padding:0 5px;display:none;font-weight:700}
+#sup-panel{position:fixed;left:18px;bottom:80px;z-index:9601;width:344px;max-width:calc(100vw - 24px);height:520px;max-height:calc(100vh - 110px);
+  background:var(--bg2,#16181d);border:1px solid var(--border,#2a2e37);border-radius:14px;display:none;flex-direction:column;
+  box-shadow:0 18px 48px rgba(0,0,0,.5);font-family:'Cairo',sans-serif;direction:rtl;overflow:hidden}
+#sup-panel.open{display:flex}
+.sup-head{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--bg3,#1e222a);border-bottom:1px solid var(--border,#2a2e37)}
+.sup-head b{font-size:13px;color:var(--text,#e8eaee);flex:1}
+.sup-head button{background:none;border:none;color:var(--text3,#9aa1ad);font-size:16px;cursor:pointer}
+.sup-threads{display:none;max-height:150px;overflow:auto;border-bottom:1px solid var(--border,#2a2e37);background:var(--bg,#12141a)}
+.sup-threads.show{display:block}
+.sup-thr{padding:8px 12px;font-size:12px;color:var(--text2,#c3c8d1);cursor:pointer;display:flex;gap:8px;align-items:center}
+.sup-thr:hover{background:var(--bg3,#1e222a)}
+.sup-thr .n{flex:1}
+.sup-thr .u{background:#e53935;color:#fff;border-radius:9px;font-size:10px;padding:1px 6px}
+#sup-msgs{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--bg,#12141a)}
+.sup-m{max-width:82%;padding:7px 10px;border-radius:12px;font-size:12.5px;line-height:1.6;color:#fff;word-break:break-word;position:relative}
+.sup-m.me{align-self:flex-start;background:#1f6feb;border-bottom-left-radius:4px}
+.sup-m.them{align-self:flex-end;background:#2a2f3a;border-bottom-right-radius:4px}
+.sup-m .meta{display:block;font-size:9.5px;opacity:.75;margin-top:4px;text-align:left}
+.sup-m img{max-width:100%;border-radius:8px;display:block;margin-top:4px}
+.sup-m audio{max-width:100%;margin-top:4px;height:32px}
+.sup-input{display:flex;gap:6px;padding:8px;border-top:1px solid var(--border,#2a2e37);background:var(--bg3,#1e222a);align-items:center}
+.sup-input textarea{flex:1;resize:none;height:36px;max-height:90px;background:var(--bg,#12141a);border:1px solid var(--border,#2a2e37);
+  color:var(--text,#e8eaee);border-radius:9px;padding:8px;font-family:'Cairo',sans-serif;font-size:12.5px}
+.sup-ib{width:34px;height:34px;border-radius:9px;border:none;background:var(--bg4,#262b34);color:var(--text,#e8eaee);cursor:pointer;font-size:15px}
+.sup-ib.send{background:#1f6feb;color:#fff}
+.sup-ib.rec{background:#e53935;color:#fff;animation:supp 1s infinite}
+@keyframes supp{0%,100%{opacity:1}50%{opacity:.55}}
+.sup-note{padding:4px 10px;font-size:10px;color:var(--text3,#9aa1ad);text-align:center;background:var(--bg,#12141a)}
+body.gate-open #sup-fab,body.gate-open #note-fab,body.gate-open #ai-fab{display:none!important}
+body.gate-open #ai-panel.open,body.gate-open #note-quick-panel.open{display:none!important}
+</style>
+<div id="sup-fab" title="الدعم">💬<span id="sup-badge">0</span></div>
+<div id="sup-panel">
+  <div class="sup-head">
+    <b id="sup-title">الدعم الفني</b>
+    <button id="sup-thr-btn" title="المحادثات" style="display:none">☰</button>
+    <button id="sup-close" title="إغلاق">✕</button>
+  </div>
+  <div class="sup-threads" id="sup-threads"></div>
+  <div id="sup-msgs"></div>
+  <div class="sup-note" id="sup-note"></div>
+  <div class="sup-input">
+    <button class="sup-ib" id="sup-img" title="صورة">📷</button>
+    <button class="sup-ib" id="sup-rec" title="تسجيل صوتي">🎤</button>
+    <textarea id="sup-txt" placeholder="اكتب رسالة…"></textarea>
+    <button class="sup-ib send" id="sup-send" title="إرسال">➤</button>
+  </div>
+  <input type="file" id="sup-file" accept="image/*" capture="environment" style="display:none">
+</div>
+<script>
+(function(){
+  'use strict';
+  var ROOT='support/threads';   // المسار النهائي بعد ما قواعد فايربيز تسمح
+  var MAX_IMG=700*1024, MAX_AUD=500*1024, MAX_SEC=90;
+  var me=null, myKey=null, threadKey=null, msgs=[], unread=0, curRec=null, recChunks=[], recTimer=null, inited=false;
+  function $(id){ return document.getElementById(id); }
+  function safe(s){ return String(s==null?'':s).replace(/[.#$\[\]\/]/g,'_'); }
+  function esc2(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+  function fmtT(ts){ try{ return new Date(ts).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } }
+  function isAdmin(){ return me && (me.role==='admin'); }
+
+
+  function threadOf(){ return _fbRTDB.ref(ROOT+'/'+threadKey); }
+  function msgRef(id){ return _fbRTDB.ref(ROOT+'/'+threadKey+'/messages/'+id); }
+
+  function render(){
+    var box=$('sup-msgs'); if(!box) return;
+    if(!msgs.length){ box.innerHTML='<div style="text-align:center;color:var(--text3,#9aa1ad);font-size:11.5px;margin-top:20px">مفيش رسايل لسه — اكتب أي حاجة وهتتوصل على طول</div>'; return; }
+    box.innerHTML=msgs.map(function(m){
+      var mine=(m.from==='admin'&&isAdmin())||(m.from==='user'&&!isAdmin());
+      var who=m.from==='admin'?('الإدارة'+(m.by?' — '+m.by:'')):(m.by||'موظف');
+      var body='';
+      if(m.type==='image'&&m.media) body='<img src="'+esc2(m.media)+'" alt="صورة">';
+      else if(m.type==='audio'&&m.media) body='<audio controls preload="none" src="'+esc2(m.media)+'"></audio>';
+      else body=esc2(m.text||'');
+      var tick=(mine?(' · '+(m.readBy&&Object.keys(m.readBy).length?'✓✓':'✓')):'');
+      return '<div class="sup-m '+(mine?'me':'them')+'"><span style="font-size:10px;opacity:.8">'+esc2(who)+'</span><br>'+body+
+             '<span class="meta">'+fmtT(m.ts||0)+tick+'</span></div>';
+    }).join('');
+    box.scrollTop=box.scrollHeight;
+    markRead();
+  }
+  function markRead(){
+    var upd={};
+    msgs.forEach(function(m){
+      if(!m) return;
+      var mine = isAdmin() ? (m.from==='admin') : (m.from==='user');
+      if(!mine && !(m.readBy&&m.readBy[myKey])) upd['messages/'+m.id+'/readBy/'+myKey]=Date.now();
+    });
+    if(Object.keys(upd).length){ try{ threadOf().update(upd); }catch(e){} }
+  }
+  var adminUnread=0;
+  function refreshBadge(){
+    var n=isAdmin()? adminUnread : msgs.filter(function(m){ return m && m.from==='admin' && !(m.readBy&&m.readBy[myKey]); }).length;
+    unread=n;
+    var b=$('sup-badge'); if(!b) return;
+    if(n>0){ b.style.display='block'; b.textContent=(n>99?'99+':n); } else { b.style.display='none'; }
+    document.title=document.title.replace(/^\(\d+\)\s*/,'');
+    if(n>0) document.title='('+n+') '+document.title;
+  }
+
+  function loadThread(){
+    if(!threadKey) return;
+    threadOf().child('messages').limitToLast(300).on('value',function(s){
+      var v=s.val()||{}; var arr=[];
+      Object.keys(v).forEach(function(k){ var m=v[k]; if(m&&typeof m==='object'){ m.id=m.id||k; arr.push(m); } });
+      arr.sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
+      msgs=arr; render(); refreshBadge();
+    },function(e){ console.warn('chat listen:',e&&e.code); });
+  }
+
+  function send(type,payload){
+    if(!threadKey||!myKey) return;
+    var id='m_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    var msg={ id:id, from:(isAdmin()?'admin':'user'), by:(me.name||me.uname||'مستخدم'), type:type||'text', ts:Date.now(), readBy:{} };
+    if(type==='text') msg.text=payload||'';
+    else msg.media=payload||'';
+    msgRef(id).set(msg).then(function(){ try{ $('sup-note').textContent=''; }catch(e){} })
+      .catch(function(e){ try{ toast('مش قادر أبعت: '+(e&&e.code||''),'err'); }catch(_){} });
+  }
+
+  function afterImage(file){
+    if(!file) return;
+    var r=new FileReader();
+    r.onload=function(){
+      try{
+        compressImage(r.result,1280,1280,0.72,function(dataUrl){
+          var bytes=Math.round((dataUrl.length-22)*0.75);
+          if(bytes>MAX_IMG){ try{toast('الصورة كبيرة — جرّب صورة أصغر','err');}catch(e){} return; }
+          send('image',dataUrl);
+        });
+      }catch(e){ try{toast('مش قادر أجهز الصورة','err');}catch(_){} }
+    };
+    r.readAsDataURL(file);
+  }
+
+  function toggleRec(){
+    var btn=$('sup-rec');
+    if(curRec){ try{ curRec.stop(); }catch(e){} return; }
+    if(!navigator.mediaDevices||!window.MediaRecorder){ try{toast('التسجيل مش متاح على الجهاز ده','err');}catch(e){} return; }
+    navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+      recChunks=[];
+      var mime=(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported('audio/webm;codecs=opus'))?'audio/webm;codecs=opus':'';
+      curRec=mime?new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:24000}):new MediaRecorder(stream,{audioBitsPerSecond:24000});
+      curRec.ondataavailable=function(ev){ if(ev.data&&ev.data.size) recChunks.push(ev.data); };
+      curRec.onstop=function(){
+        try{ stream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){}
+        btn.classList.remove('rec'); btn.textContent='🎤';
+        if(recTimer){ clearInterval(recTimer); recTimer=null; }
+        var blob=new Blob(recChunks,{type:curRec.mimeType||'audio/webm'});
+        curRec=null;
+        if(blob.size>MAX_AUD){ try{toast('التسجيل طويل — الحد دقيقة ونص','err');}catch(e){} return; }
+        var fr=new FileReader();
+        fr.onload=function(){ send('audio',fr.result); };
+        fr.readAsDataURL(blob);
+      };
+      curRec.start();
+      btn.classList.add('rec'); btn.textContent='■';
+      var t0=Date.now();
+      recTimer=setInterval(function(){
+        var s=Math.round((Date.now()-t0)/1000);
+        try{ $('sup-note').textContent='جاري التسجيل… '+s+'ث (اضغط ■ للتوقف)'; }catch(e){}
+        if(s>=MAX_SEC){ try{ curRec.stop(); }catch(e){} }
+      },500);
+    }).catch(function(){ try{toast('محتاج إذن الميكروفون','err');}catch(e){} });
+  }
+
+  function gateOpen(){
+    // u20261226-53: أي بوابة (إشعارات/إصلاح/بيان) بتبقى طبقة فوق الشاشة — زرار الشات لازم يختفي وقتها
+    return !!(document.getElementById('plp-notif-gate')||document.getElementById('plp-repair-gate')||document.getElementById('plp-stmt-gate'));
+  }
+  function syncGate(){
+    try{
+      var on=gateOpen();
+      if(document.body.classList.contains('gate-open')!==on){
+        document.body.classList.toggle('gate-open',on);
+        if(on && $('sup-panel').classList.contains('open')) closePanel();
+      }
+    }catch(e){}
+  }
+  function placeFab(){
+    // u20261226-52: زرار الشات يقف فوق زرار الملاحظات (📝) بالظبط، وبعده عن زرار الـAI
+    try{
+      var nb=document.getElementById('note-fab');
+      var fab=$('sup-fab');
+      if(!nb||!fab) return;
+      var r=nb.getBoundingClientRect();
+      if(!r.width||!r.height) return;
+      var gap=12;
+      if(gateOpen()){ return; }   // الطبقة بتخفي الزراير كلها (body.gate-open)
+      if(!$('sup-panel').classList.contains('open')) fab.style.display='flex';
+      fab.style.left=Math.round(r.left)+'px';
+      fab.style.bottom=Math.round(window.innerHeight-r.top+gap)+'px';
+      var pn=$('sup-panel');
+      if(pn) pn.style.bottom=Math.round(window.innerHeight-r.top+gap+56)+'px';
+    }catch(e){}
+  }
+  function openPanel(){
+    $('sup-panel').classList.add('open');
+    $('sup-fab').style.display='none';
+    if(isAdmin()){ $('sup-thr-btn').style.display='block'; loadThreads(); }
+    render(); markRead(); refreshBadge();
+  }
+  function closePanel(){ $('sup-panel').classList.remove('open'); $('sup-fab').style.display='flex'; placeFab(); }
+
+  function loadThreads(){
+    _fbRTDB.ref(ROOT).on('value',function(s){
+      var v=s.val()||{}; var rows=[];
+      Object.keys(v).forEach(function(k){
+        if(k===myKey) return;
+        var th=v[k]||{}; var meta=th.meta||{};
+        var un=0; var m=th.messages||{};
+        Object.keys(m).forEach(function(id){ var mm=m[id]; if(mm&&mm.from==='user'&&!(mm.readBy&&mm.readBy[myKey])) un++; });
+        rows.push({key:k,name:meta.name||k,un:un,last:(meta.lastTs||0)});
+      });
+      rows.sort(function(a,b){ return (b.last||0)-(a.last||0); });
+      adminUnread=rows.reduce(function(s2,r){ return s2+(r.un||0); },0); refreshBadge();
+      var el=$('sup-threads'); if(!el) return;
+      el.innerHTML=(rows.length?'':'<div class="sup-thr">مفيش محادثات من الموظفين لسه — اللي تكتبه هنا بيروح غرفة الإدارة</div>')+rows.map(function(r){
+        return '<div class="sup-thr" data-k="'+esc2(r.key)+'"><span class="n">'+esc2(r.name)+'</span>'+(r.un?'<span class="u">'+r.un+'</span>':'')+'</div>';
+      }).join('');
+      Array.prototype.forEach.call(el.querySelectorAll('.sup-thr[data-k]'),function(n){
+        n.onclick=function(){ threadKey=n.getAttribute('data-k'); $('sup-title').textContent='الدعم — '+(rows.filter(function(x){return x.key===threadKey;})[0]||{}).name; msgs=[]; loadThread(); $('sup-threads').classList.remove('show'); };
+      });
+    });
+  }
+
+  function init(){
+    if(inited) return;
+    var u=window._currentUser;
+    if(!u) return;
+    var _fb=null; try{ _fb=_fbRTDB; }catch(e){ _fb=window._fbRTDB; }
+    if(!_fb) return;                     // لسه فايربيز ماجاش — نستنى الدورة الجاية
+    me=u; myKey=safe(u.id||u.uid||u.uname||u.name||'me');
+    threadKey=isAdmin()?'u_admin_room':myKey;   // الأدمن يقدر يكتب على طول في غرفة الإدارة
+    inited=true;
+    // الأزرار بتتربط الأول — أي فشل في الشبكة بعد كده مايمنعش الإرسال
+    $('sup-fab').onclick=openPanel;
+    $('sup-close').onclick=closePanel;
+    $('sup-thr-btn').onclick=function(){ $('sup-threads').classList.toggle('show'); };
+    $('sup-send').onclick=function(){ var t=$('sup-txt'); var v=(t.value||'').trim(); if(!v) return; t.value=''; send('text',v); };
+    $('sup-txt').addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); $('sup-send').click(); } });
+    $('sup-img').onclick=function(){ $('sup-file').click(); };
+    $('sup-file').onchange=function(){ afterImage(this.files&&this.files[0]); this.value=''; };
+    $('sup-rec').onclick=toggleRec;
+    try{
+      if(!isAdmin()) _fbRTDB.ref(ROOT+'/'+myKey+'/meta').update({name:(u.name||u.uname||''),role:(u.role||''),lastSeen:Date.now()});
+    }catch(e){}
+    if(isAdmin()) $('sup-title').textContent='الدعم — غرفة الإدارة';
+    try{ loadThread(); }catch(e){ console.warn('chat loadThread:',e); }
+    placeFab();
+    window.addEventListener('resize',placeFab);
+    setInterval(placeFab,2000);
+    // u20261226-54: أي بوابة تفتح → الزراير العائمة كلها تختفي (شات + ملاحظات + AI)
+    try{
+      new MutationObserver(function(){ syncGate(); }).observe(document.body,{childList:true});
+    }catch(e){}
+    setInterval(syncGate,800);
+  }
+  var tries=0;
+  var iv=setInterval(function(){ init(); if(inited||++tries>240) clearInterval(iv); },500);
 })();
 </script>
 </body>
