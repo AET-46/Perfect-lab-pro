@@ -30570,7 +30570,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-39';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-40';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -30617,12 +30617,45 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     _banner = null;
   }
 
+  // FIX #UPD-LOOP (u20261226-40): منع لفّة التحديث. كان: كل فتح للصفحة بيلاقي النسخة المنشورة
+  // أحدث → عد تنازلي ٦ ثواني → reload → لو المتصفح رجّع نفس الملف القديم من الكاش، نفس الحكاية
+  // تاني — لفّة كل ~٣٥ ثانية ومافيش شغل خالص. الحل: محاولة واحدة كل دقيقة، ٣ محاولات بالكتير،
+  // وبعدها رسالة «اقفل الصفحة وافتحها» + زرار برابط جديد بلمسة عشوائية عشان يكسر الكاش.
+  var KEY_ATT = 'plp_upd_att_';
+  var MIN_TRY_GAP_MS = 60 * 1000;
+  var MAX_TRIES = 3;
+  function _attGet(v){ try{ return JSON.parse(localStorage.getItem(KEY_ATT + v) || 'null') || {n:0,last:0}; }catch(e){ return {n:0,last:0}; } }
+  function _attSet(v,o){ try{ localStorage.setItem(KEY_ATT + v, JSON.stringify(o)); }catch(e){} }
+  function _attReset(v){ try{ localStorage.removeItem(KEY_ATT + v); }catch(e){} }
+  function nonceUrl(remote){
+    return location.pathname + '?v=' + encodeURIComponent(remote || Date.now())
+      + '&n=' + Date.now().toString(36) + Math.random().toString(36).slice(2,7) + (location.hash || '');
+  }
+  function showHardStop(remote){
+    if(document.getElementById('plp-upd-stop')) return;
+    try{
+      var d = document.createElement('div');
+      d.id = 'plp-upd-stop';
+      d.setAttribute('style','position:fixed;inset:0;z-index:2147483700;background:rgba(8,10,14,.985);color:#e8eaf0;display:flex;align-items:center;justify-content:center;padding:18px;direction:rtl;font-family:Cairo,sans-serif');
+      d.innerHTML = '<div style="max-width:520px;width:100%;background:#12151b;border:1px solid #c9a84c;border-radius:16px;padding:22px;text-align:center">'
+        + '<div style="font-size:40px;margin-bottom:6px">🔄</div>'
+        + '<div style="font-size:18px;font-weight:900;color:#fbbf24;margin-bottom:10px">التحديث مش بيكمل على المتصفح ده</div>'
+        + '<div style="font-size:13px;color:#c2cad6;line-height:1.9;margin-bottom:16px">جرّبنا ٣ مرات والنسخة القديمة لسه بتفتح. اقفل الصفحة (اقفل التاب) وافتحها من جديد، أو اضغط الزرار تحت.</div>'
+        + '<a href="' + nonceUrl(remote) + '" style="display:block;background:#c9a84c;color:#0a0c10;text-decoration:none;font-weight:900;font-size:15px;padding:14px;border-radius:10px">افتح النسخة الجديدة</a>'
+        + '</div>';
+      document.body.appendChild(d);
+      log('HARD STOP', remote);
+    }catch(e){}
+  }
   function doReload(remote){
     try{
+      var a = _attGet(remote);
+      if (a.n >= MAX_TRIES){ showHardStop(remote); return; }
+      if (a.last && (Date.now() - a.last) < MIN_TRY_GAP_MS){ log('skip reload — أقل من دقيقة من آخر محاولة'); return; }
+      a.n++; a.last = Date.now(); _attSet(remote, a);
       markDone(remote);
-      var url = location.pathname + '?v=' + encodeURIComponent(remote) + (location.hash || '');
-      log('إعادة تحميل على الإصدار', remote);
-      location.replace(url);
+      log('إعادة تحميل على الإصدار', remote, 'محاولة', a.n);
+      location.replace(nonceUrl(remote));
     }catch(e){ log('reload error', e && e.message); }
   }
 
@@ -30719,9 +30752,11 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     try{
       var remote = await remoteVersion();
       if (!remote){ log('مفيش رقم إصدار منشور — لا حاجة لتحديث'); return null; }
-      if (remote === PLP_BUILD){ try{ window._plpUpdateRequired = false; _updReqSince = 0; }catch(e){} hideStaleLock(); removeBanner(); return remote; }
+      if (remote === PLP_BUILD){ try{ window._plpUpdateRequired = false; _updReqSince = 0; }catch(e){} try{ _attReset(remote); }catch(e){} hideStaleLock(); removeBanner(); return remote; }
       if (_vNum(remote) > _vNum(PLP_BUILD)){   // النسخة اللي عندنا أقدم → تحديث إجباري
         try{ window._plpUpdateRequired = true; if(!_updReqSince) _updReqSince = Date.now(); }catch(e){}
+        // FIX #UPD-LOOP: لو استنفدنا المحاولات → وقّف اللف واعرض رسالة واضحة
+        if (_attGet(remote).n >= MAX_TRIES){ showHardStop(remote); return remote; }
         if (isBusy() || !isIdle()){ showBanner(remote, false); scheduleRetry(); return remote; }
         showBanner(remote, true);
         return remote;
