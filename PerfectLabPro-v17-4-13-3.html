@@ -12180,12 +12180,23 @@ function doArchive(){
   }else{
     stages.forEach(s=>{assigned[s]=document.getElementById('ta-'+s)?.value||''});
   }
-  // FIX: invalidate cache before reading to avoid stale data
-  delete DB._c[_taSrc]; delete DB._c['archive'];
-  let src=DB.get(_taSrc)||[];let arc=DB.get('archive')||[];
+  // FIX #SAFE-READ (u20261226-43): كان هنا `delete DB._c[_taSrc]` قبل القراءة — فالقايمة كانت
+  // بتتقرأ من localStorage بدل الذاكرة، ولو نسخة المتصفح ناقصة/قديمة الصف مش بيتلاقى فالنقل
+  // يتقفل برسالة «لم يتم العثور على الحالات المحددة» من غير أي كتابة (حصل مع 142/12).
+  // دلوقتي: نقرأ من الذاكرة الحقيقية الأول، وميحصلش مسح للكاش إلا لو الصف مش موجود فيها.
+  let src=(DB._c&&Array.isArray(DB._c[_taSrc]))?DB._c[_taSrc]:(DB.get(_taSrc)||[]);
+  let arc=(DB._c&&Array.isArray(DB._c['archive']))?DB._c['archive']:(DB.get('archive')||[]);
+  let moving=src.filter(x=>x&&_taIds.includes(x.id));
+  if(!moving.length){
+    try{ delete DB._c[_taSrc]; src=DB.get(_taSrc)||src; }catch(e){}
+    moving=src.filter(x=>x&&_taIds.includes(x.id));
+  }
+  if(!moving.length){
+    try{ logActivity('archive.move.missing',{count:_taIds.length,note:'الصف مش موجود في القايمة وقت الحفظ — '+(DB._currentUser&&DB._currentUser.name||'')}); }catch(e){}
+    toast('الحالة مش موجودة في القايمة دلوقتي — اعمل تحديث للصفحة وجرّب تاني (مفيش أي حاجة اتغيرت)','err');
+    closeOv('ov-ta'); return;
+  }
   const _arcBefore=arc.length;   // FIX #ATOMIC-ARCHIVE (u20261226-39): عدد صفوف الأرشيف قبل الإضافة
-  const moving=src.filter(x=>_taIds.includes(x.id));
-  if(!moving.length){toast('لم يتم العثور على الحالات المحددة','err');closeOv('ov-ta');return;}
   const _arcTs=Date.now();
   // FIX #PART-INV: رقم فاتورة الحالة بيتشارك بين أصناف نفس الحالة (الصف الأول هو الأصل)
   const _caseInvMap={};
@@ -30611,7 +30622,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-42';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-43';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
