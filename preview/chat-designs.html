@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>شات الدعم — ٣ تصاميم</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0b0d11;font-family:'Cairo',sans-serif;color:#e8eaee;padding:22px}
+  h1{font-size:18px;margin:0 0 4px;font-weight:700}
+  .sub{font-size:12px;color:#9aa1ad;margin-bottom:18px}
+  .row{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+  .col{display:flex;flex-direction:column;gap:8px}
+  .cap{font-size:12px;color:#c3c8d1;display:flex;gap:8px;align-items:center}
+  .cap b{color:#c9a227}
+  .phone{width:375px;height:812px;border-radius:26px;overflow:hidden;position:relative;border:1px solid #2a2e37;background:#000;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+  /* ── 1: فاتح ── */
+  .light{background:#f5f6f8;color:#111}
+  .light .hd{background:#fff;border-bottom:1px solid #e3e5e9;color:#111}
+  .light .bd{background:#f5f6f8}
+  .light .them{background:#e7e9ee;color:#111}
+  .light .me{background:#2563eb;color:#fff}
+  .light .inp{background:#fff;border-top:1px solid #e3e5e9}
+  .light .inp textarea{background:#f0f2f5;color:#111;border:1px solid #e0e3e8}
+  .light .ib{background:#eceef2;color:#333}
+  .light .ib.send{background:#2563eb;color:#fff}
+  .light .meta{color:#7b8291}
+  /* ── 2: غامق ذهبي ── */
+  .dark{background:#0f1216;color:#e8eaee}
+  .dark .hd{background:linear-gradient(180deg,#151a21,#10141a);border-bottom:1px solid #c9a22755;color:#e8eaee}
+  .dark .hd b{color:#e7c766}
+  .dark .bd{background:#0f1216}
+  .dark .them{background:#1b212a;color:#dfe3ea;border:1px solid #232a34}
+  .dark .me{background:linear-gradient(145deg,#3a2f10,#5a4718);color:#ffe9a8;border:1px solid #c9a22755}
+  .dark .inp{background:#12161c;border-top:1px solid #c9a22733}
+  .dark .inp textarea{background:#0b0e13;color:#e8eaee;border:1px solid #232a34}
+  .dark .ib{background:#1b212a;color:#e7c766;border:1px solid #232a34}
+  .dark .ib.send{background:#c9a227;color:#1a1405;border:none}
+  .dark .meta{color:#8b93a1}
+  /* ── 3: مصغّر ── */
+  .mini{background:#0f1216}
+  .mini .app{position:absolute;inset:0;padding:10px;color:#5b6472;font-size:11px;background:linear-gradient(180deg,#0f1216,#0b0e13)}
+  .mini .app .bar{height:34px;background:#151a21;border-radius:8px;margin-bottom:8px}
+  .mini .app .ln{height:10px;background:#151a21;border-radius:5px;margin-bottom:7px}
+  .mini .panel{position:absolute;left:10px;bottom:64px;width:300px;height:430px;border-radius:14px;overflow:hidden;background:#12161c;
+    border:1px solid #c9a22744;box-shadow:0 14px 34px rgba(0,0,0,.6);display:flex;flex-direction:column}
+  .mini .hd{background:#151a21;color:#e7c766;border-bottom:1px solid #c9a22733;padding:8px 10px}
+  .mini .bd{background:#0f1216}
+  .mini .them{background:#1b212a;color:#dfe3ea}
+  .mini .me{background:#c9a227;color:#1a1405}
+  .mini .inp{background:#12161c;border-top:1px solid #c9a22733;padding:6px}
+  .mini .inp textarea{background:#0b0e13;color:#e8eaee;border:1px solid #232a34;font-size:11.5px}
+  .mini .ib{width:28px;height:28px;font-size:13px;background:#1b212a;color:#e7c766}
+  .mini .ib.send{background:#c9a227;color:#1a1405}
+  .mini .meta{color:#8b93a1}
+  .mini .fab{position:absolute;left:14px;bottom:14px;width:44px;height:44px;border-radius:50%;background:linear-gradient(145deg,#c9a227,#8a6c14);
+    color:#1a1405;display:flex;align-items:center;justify-content:center;font-size:19px;box-shadow:0 6px 16px rgba(0,0,0,.5)}
+  .mini .fab .bg{position:absolute;top:-4px;right:-4px;background:#e53935;color:#fff;border-radius:9px;min-width:18px;height:18px;
+    font-size:10px;line-height:18px;text-align:center;padding:0 4px}
+  /* ── مشترك ── */
+  .hd{display:flex;align-items:center;gap:8px;padding:12px 14px;font-size:13px;font-weight:700}
+  .hd .av{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;background:#2563eb22;color:#2563eb}
+  .dark .hd .av{background:#c9a22722;color:#e7c766}
+  .hd .nm{flex:1;line-height:1.25}
+  .hd .nm span{display:block;font-size:10px;font-weight:400;opacity:.7}
+  .hd .un{background:#e53935;color:#fff;border-radius:10px;font-size:10px;padding:2px 7px;font-weight:700}
+  .bd{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+  .m{max-width:80%;padding:8px 11px;border-radius:14px;font-size:13px;line-height:1.55;word-break:break-word;position:relative}
+  .m.them{align-self:flex-end;border-bottom-right-radius:4px}
+  .m.me{align-self:flex-start;border-bottom-left-radius:4px}
+  .m .who{display:block;font-size:9.5px;opacity:.7;margin-bottom:2px}
+  .m img{max-width:100%;border-radius:9px;display:block;margin-top:5px}
+  .m audio{max-width:100%;margin-top:5px;height:30px}
+  .m .meta{display:block;font-size:9.5px;margin-top:5px;text-align:left}
+  .inp{display:flex;gap:6px;padding:9px;align-items:center}
+  .inp textarea{flex:1;height:36px;max-height:80px;resize:none;border-radius:10px;padding:8px;font-family:'Cairo',sans-serif;font-size:12.5px}
+  .ib{width:34px;height:34px;border-radius:10px;border:none;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center}
+  .ib.rec{background:#e53935!important;color:#fff!important;animation:bl 1s infinite}
+  @keyframes bl{0%,100%{opacity:1}50%{opacity:.5}}
+  .hint{font-size:10px;color:#8b93a1;text-align:center;padding:2px 8px 6px}
+</style>
+</head>
+<body>
+<h1>شات الدعم — ٣ تصاميم</h1>
+<div class="sub">كل شكل بمقاس موبايل ٣٧٥×٨١٢ وشغال: اكتب، ابعت صورة، سجّل صوت. مفيش أي اتصال بقاعدة البيانات.</div>
+<div class="row">
+
+  <div class="col">
+    <div class="cap"><b>١</b> فاتح ونضيف (زي الواتساب)</div>
+    <div class="phone light" data-t="light"></div>
+  </div>
+
+  <div class="col">
+    <div class="cap"><b>٢</b> غامق أنيق بألوان المعمل الذهبي</div>
+    <div class="phone dark" data-t="dark"></div>
+  </div>
+
+  <div class="col">
+    <div class="cap"><b>٣</b> مصغّر على الجنب — مايغطيش الشغل</div>
+    <div class="phone mini" data-t="mini">
+      <div class="app">
+        <div class="bar"></div>
+        <div class="ln" style="width:70%"></div><div class="ln" style="width:90%"></div><div class="ln" style="width:55%"></div>
+        <div class="ln" style="width:80%"></div><div class="ln" style="width:65%"></div><div class="ln" style="width:88%"></div>
+        <div class="ln" style="width:40%"></div>
+      </div>
+      <div class="panel" id="mini-panel"></div>
+      <div class="fab">💬<span class="bg">1</span></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  var SEED=[
+    {from:'them',who:'بسمة',type:'text',text:'السيستم واقف عند الحفظ',ts:Date.now()-720000,read:true},
+    {from:'me',who:'الإدارة',type:'text',text:'بنشوفها دلوقتي يا بسمة',ts:Date.now()-600000,read:true}
+  ];
+  function fmt(ts){ try{ return new Date(ts).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];}); }
+
+  function build(root, opts){
+    var msgs=SEED.map(function(m){ return Object.assign({},m); });
+    var compact=opts.compact;
+    root.innerHTML =
+      '<div class="hd"><div class="av">💬</div><div class="nm">الدعم الفني<span>'+(compact?'متصل':'بسمة · متصلة')+'</span></div>'+
+      (compact?'<span style="font-size:12px;cursor:pointer">✕</span>':'<span class="un">1</span>')+'</div>'+
+      '<div class="bd"></div>'+
+      '<div class="inp">'+
+        '<button class="ib" data-a="img">📷</button>'+
+        '<button class="ib" data-a="rec">🎤</button>'+
+        '<textarea placeholder="اكتب رسالة…"></textarea>'+
+        '<button class="ib send" data-a="send">➤</button>'+
+      '</div>'+
+      '<input type="file" accept="image/*" capture="environment" style="display:none">';
+
+    var bd=root.querySelector('.bd'), ta=root.querySelector('textarea'), file=root.querySelector('input[type=file]');
+    function render(){
+      bd.innerHTML=msgs.map(function(m){
+        var body = m.type==='image' ? '<img src="'+m.media+'">' : (m.type==='audio' ? '<audio controls src="'+m.media+'"></audio>' : esc(m.text));
+        var tick = m.from==='me' ? (' · '+(m.read?'✓✓':'✓')) : '';
+        return '<div class="m '+(m.from==='me'?'me':'them')+'"><span class="who">'+esc(m.who)+'</span>'+body+
+               '<span class="meta">'+fmt(m.ts)+tick+'</span></div>';
+      }).join('');
+      bd.scrollTop=bd.scrollHeight;
+    }
+    function push(m){
+      msgs.push(m); render();
+      if(m.from==='me'){ setTimeout(function(){ m.read=true; render(); },1400); }
+    }
+    root.querySelector('[data-a=send]').onclick=function(){
+      var v=(ta.value||'').trim(); if(!v) return; ta.value='';
+      push({from:'me',who:'الإدارة',type:'text',text:v,ts:Date.now(),read:false});
+    };
+    ta.addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); root.querySelector('[data-a=send]').click(); } });
+    root.querySelector('[data-a=img]').onclick=function(){ file.click(); };
+    file.onchange=function(){
+      var f=this.files&&this.files[0]; this.value=''; if(!f) return;
+      var r=new FileReader();
+      r.onload=function(){
+        var im=new Image();
+        im.onload=function(){
+          var w=im.width,h=im.height,mx=1000;
+          if(w>mx){ h=Math.round(h*mx/w); w=mx; }
+          var c=document.createElement('canvas'); c.width=w; c.height=h;
+          c.getContext('2d').drawImage(im,0,0,w,h);
+          push({from:'me',who:'الإدارة',type:'image',media:c.toDataURL('image/jpeg',0.75),ts:Date.now(),read:false});
+        };
+        im.src=r.result;
+      };
+      r.readAsDataURL(f);
+    };
+    var rec=null,chunks=[],timer=null;
+    var recBtn=root.querySelector('[data-a=rec]');
+    recBtn.onclick=function(){
+      if(rec){ try{ rec.stop(); }catch(e){} return; }
+      if(!navigator.mediaDevices||!window.MediaRecorder){ alert('التسجيل مش متاح هنا'); return; }
+      navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
+        chunks=[];
+        var mime=(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported('audio/webm;codecs=opus'))?'audio/webm;codecs=opus':'';
+        rec=mime?new MediaRecorder(st,{mimeType:mime,audioBitsPerSecond:24000}):new MediaRecorder(st,{audioBitsPerSecond:24000});
+        rec.ondataavailable=function(e){ if(e.data&&e.data.size) chunks.push(e.data); };
+        rec.onstop=function(){
+          try{ st.getTracks().forEach(function(t){t.stop();}); }catch(e){}
+          recBtn.classList.remove('rec'); recBtn.textContent='🎤'; if(timer){clearInterval(timer);timer=null;}
+          var blob=new Blob(chunks,{type:(rec&&rec.mimeType)||'audio/webm'}); rec=null;
+          var fr=new FileReader();
+          fr.onload=function(){ push({from:'me',who:'الإدارة',type:'audio',media:fr.result,ts:Date.now(),read:false}); };
+          fr.readAsDataURL(blob);
+        };
+        rec.start(); recBtn.classList.add('rec'); recBtn.textContent='■';
+        var t0=Date.now();
+        timer=setInterval(function(){ if(Date.now()-t0>30000){ try{rec.stop();}catch(e){} } },500);
+      }).catch(function(){ alert('محتاج إذن الميكروفون'); });
+    };
+    render();
+  }
+
+  document.querySelectorAll('.phone[data-t=light],.phone[data-t=dark]').forEach(function(p){ build(p,{compact:false}); });
+  build(document.getElementById('mini-panel'),{compact:true});
+})();
+</script>
+</body>
+</html>
