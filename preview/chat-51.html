@@ -31460,9 +31460,9 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
       rows.sort(function(a,b){ return (b.last||0)-(a.last||0); });
       adminUnread=rows.reduce(function(s2,r){ return s2+(r.un||0); },0); refreshBadge();
       var el=$('sup-threads'); if(!el) return;
-      el.innerHTML=rows.map(function(r){
+      el.innerHTML=(rows.length?'':'<div class="sup-thr">مفيش محادثات من الموظفين لسه — اللي تكتبه هنا بيروح غرفة الإدارة</div>')+rows.map(function(r){
         return '<div class="sup-thr" data-k="'+esc2(r.key)+'"><span class="n">'+esc2(r.name)+'</span>'+(r.un?'<span class="u">'+r.un+'</span>':'')+'</div>';
-      }).join('')||'<div class="sup-thr">مفيش محادثات لسه</div>';
+      }).join('');
       Array.prototype.forEach.call(el.querySelectorAll('.sup-thr[data-k]'),function(n){
         n.onclick=function(){ threadKey=n.getAttribute('data-k'); $('sup-title').textContent='الدعم — '+(rows.filter(function(x){return x.key===threadKey;})[0]||{}).name; msgs=[]; loadThread(); $('sup-threads').classList.remove('show'); };
       });
@@ -31483,12 +31483,12 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     var u=window._currentUser;
     if(!u) return;
     me=u; myKey=safe(u.id||u.uid||u.uname||u.name||'me');
-    threadKey=isAdmin()?null:myKey;
+    threadKey=isAdmin()?'u_admin_room':myKey;   // الأدمن يقدر يكتب على طول في غرفة الإدارة
     inited=true;
     try{
       if(!isAdmin()) _fbRTDB.ref(ROOT+'/'+myKey+'/meta').update({name:(u.name||u.uname||''),role:(u.role||''),lastSeen:Date.now()});
     }catch(e){}
-    if(isAdmin()){ $('sup-title').textContent='الدعم — اختر محادثة'; }
+    if(isAdmin()){ $('sup-title').textContent='الدعم — غرفة الإدارة'; loadThread(); }
     else { loadThread(); }
     $('sup-fab').onclick=openPanel;
     $('sup-close').onclick=closePanel;
