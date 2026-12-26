@@ -6457,7 +6457,7 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261227-51';
+window._plpGuardBuild = 'u20261227-53';
   // FIX #GUARDBUILD (u20261226-44): الرقم ده كان مكتوب بالإيد وثابت على u20261226-7 — لو رقم إصدار السيرفر
   // بقى object فيه build، كل كتابة على كل جهاز كانت هتترفض «النسخة قديمة». دلوقتي بياخد الرقم الحقيقي من الملف.
   function _guardBuild(){
@@ -30962,7 +30962,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-51';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-53';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -31274,8 +31274,9 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
      ═══════════════════════════════════════════════════════════════ -->
 <style>
 #sup-fab{position:fixed;left:18px;bottom:18px;z-index:9600;width:52px;height:52px;border-radius:50%;
-  background:linear-gradient(145deg,#1f6feb,#0b4bb3);color:#fff;border:none;cursor:pointer;font-size:22px;
+  background:linear-gradient(145deg,#e8c766,#b9902a);color:#1a1405;border:none;cursor:pointer;
   box-shadow:0 6px 18px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-family:'Cairo',sans-serif}
+#sup-fab svg{width:26px;height:26px;display:block}
 #sup-fab:hover{transform:translateY(-2px)}
 #sup-badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#e53935;color:#fff;
   font-size:11px;line-height:20px;text-align:center;padding:0 5px;display:none;font-weight:700}
@@ -31310,7 +31311,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 body.gate-open #sup-fab,body.gate-open #note-fab,body.gate-open #ai-fab{display:none!important}
 body.gate-open #ai-panel.open,body.gate-open #note-quick-panel.open{display:none!important}
 </style>
-<div id="sup-fab" title="الدعم">💬<span id="sup-badge">0</span></div>
+<div id="sup-fab" title="الدعم"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 27v-3a15 15 0 0 1 30 0v3" fill="none" stroke="#1a1405" stroke-width="3.6" stroke-linecap="round"/><rect x="5" y="26" width="9" height="14" rx="4.5" fill="#1a1405"/><rect x="34" y="26" width="9" height="14" rx="4.5" fill="#1a1405"/><path d="M38.5 40c0 3.3-3.4 5.5-8.5 5.5" fill="none" stroke="#1a1405" stroke-width="3.2" stroke-linecap="round"/><circle cx="27.5" cy="45.5" r="2.6" fill="#f3df9a"/></svg><span id="sup-badge">0</span></div>
 <div id="sup-panel">
   <div class="sup-head">
     <b id="sup-title">الدعم الفني</b>
