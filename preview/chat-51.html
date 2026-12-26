@@ -31482,7 +31482,8 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     }catch(e){}
     var u=window._currentUser;
     if(!u) return;
-    if(!window._fbRTDB) return;          // لسه فايربيز ماجاش — نستنى الدورة الجاية
+    var _fb=null; try{ _fb=_fbRTDB; }catch(e){ _fb=window._fbRTDB; }
+    if(!_fb) return;                     // لسه فايربيز ماجاش — نستنى الدورة الجاية
     me=u; myKey=safe(u.id||u.uid||u.uname||u.name||'me');
     threadKey=isAdmin()?'u_admin_room':myKey;   // الأدمن يقدر يكتب على طول في غرفة الإدارة
     inited=true;
