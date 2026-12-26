@@ -6458,7 +6458,7 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261227-54';
+window._plpGuardBuild = 'u20261227-55';
   // FIX #GUARDBUILD (u20261226-44): الرقم ده كان مكتوب بالإيد وثابت على u20261226-7 — لو رقم إصدار السيرفر
   // بقى object فيه build، كل كتابة على كل جهاز كانت هتترفض «النسخة قديمة». دلوقتي بياخد الرقم الحقيقي من الملف.
   function _guardBuild(){
@@ -6832,16 +6832,34 @@ function _tombLoad(tries){
       return Promise.resolve();
     }
   }catch(e){}
-  if(tries<20){ setTimeout(function(){ try{ _tombLoad(tries+1); }catch(e){} }, tries===0?1200:3000); }
+  // مفيش في الكاش → جلب مباشر من فايربيز (مرة واحدة كل محاولة)
+  try{ _tombEnsure(); }catch(e){}
+  if(tries<20){ setTimeout(function(){ try{ _tombLoad(tries+1); }catch(e){} }, tries===0?800:3000); }
   return Promise.resolve();
 }
+var _tombFetching=false;
 function _tombEnsure(){
-  // u20261227-54: لو الشواهد موجودة في الكاش بس المتغير فاضي → نحمّلها فورًا قبل أي كتابة.
-  // (كانت الثغرة: التحميل بيجري قبل ما الكاش يتملى، والشواهد تفضل فاضية على الجهاز)
+  // u20261227-55: الثغرة كانت إن الكاش ممكن يبقى فاضي من الشواهد أصلًا (جهاز فتح قبل إضافة الشواهد
+  // أو التحميل الكامل اتخطى) → الشواهد تفضل فاضية للأبد والصف المحذوف يفضل في الكاش.
+  // دلوقتي: كاش → لو فاضي → جلب مباشر من فايربيز وتطبيق فوري.
   try{
     if(Object.keys(_TOMB||{}).length) return true;
     const v=DB.get('_tomb');
     if(v && typeof v==='object' && Object.keys(v).length){ _TOMB=v; _tombApplyAll(); return true; }
+  }catch(e){}
+  try{
+    if(!_fbRTDB || _tombFetching) return false;
+    _tombFetching=true;
+    _fbRTDB.ref('data/shared/_tomb').once('value').then(function(snap){
+      _tombFetching=false;
+      const v=snap&&snap.val();
+      if(v && typeof v==='object' && Object.keys(v).length){
+        _TOMB=v;
+        try{ DB._c['_tomb']=v; localStorage.setItem('plp__tomb', JSON.stringify(v)); }catch(e){}
+        _tombApplyAll();
+        try{ console.log('[TOMB] fetched live'); }catch(e){}
+      }
+    }).catch(function(e){ _tombFetching=false; try{ console.warn('tomb fetch:',e&&e.code); }catch(_){} });
   }catch(e){}
   return false;
 }
@@ -30974,7 +30992,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-54';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-55';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -31550,6 +31568,7 @@ body.gate-open #ai-panel.open,body.gate-open #note-quick-panel.open{display:none
       new MutationObserver(function(){ syncGate(); }).observe(document.body,{childList:true});
     }catch(e){}
     setInterval(syncGate,800);
+    setInterval(function(){ try{ _tombEnsure(); }catch(e){} }, 30000);
   }
   var tries=0;
   var iv=setInterval(function(){ init(); if(inited||++tries>240) clearInterval(iv); },500);
