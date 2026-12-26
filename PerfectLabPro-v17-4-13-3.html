@@ -26790,7 +26790,7 @@ function _cardPrepare(opts,cb){
     var payload=null;
     try{ payload=_cardPayloadFor(opts); }catch(e){ cb(e); return; }
     if(!payload){cb(new Error('no-payload'));return;}
-    PLCard.renderNoticeCard({type:payload.type,clientName:(String(payload.clientName||'').trim()||'بدون اسم'),date:payload.date,
+    PLCard.renderNoticeCard({type:payload.type,clientName:(String(payload.clientName||'').trim()||'بدون اسم'),rawName:(!String(payload.clientName||'').trim()),date:payload.date,
       rows:payload.rows,totals:payload.totals,phone:payload.phone,scale:_CARD_SCALE}).then(function(u){
       var blob=_dataURLtoBlob(u);
       // FIX #CARD-IMAGE-ONLY (٢٦ ديسمبر): مفيش PDF خالص — الكارت بيتبعت صورة دايماً،
@@ -30358,7 +30358,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-29';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-30';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
