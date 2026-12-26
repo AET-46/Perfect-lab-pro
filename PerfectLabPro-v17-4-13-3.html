@@ -7198,7 +7198,31 @@ function _firstValidPhone(...candidates){
   for(const c of candidates){ if(c&&_normalizePhone(c))return c; }
   return '';
 }
+/* ===== FIX #SEND-GUARD (u20261226-29): منع إرسال أي كارت/إشعار من غير اسم عميل أو رقم ===== */
+var _SEND_LAST={};
+var _SEND_CLIENT_TYPES=['wa-inv','wa-proof','wa-fin','wa-pur','wa-card','wa-doc'];
+function _sendIsBlankName(n){ var v=String(n==null?'':n).replace(/\s+/g,' ').trim(); if(!v) return true; if(v==='-'||v==='—'||v==='–') return true; if(v==='بدون اسم') return true; return false; }
+function _sendNoClient(){ try{ toast('مفيش عميل محدد على الحالة — اختار العميل الأول','err'); }catch(e){} return false; }
+function _sendNoPhone(){ try{ toast('مفيش رقم للعميل — ضيف الرقم الأول','err'); }catch(e){} return false; }
+function _sendNoTech(){ try{ toast('مفيش فني محدد — اختار الفني الأول','err'); }catch(e){} return false; }
+function _sendDupBlock(key){
+  try{
+    var k=String(key||''); if(!k) return false;
+    var now=Date.now(), last=+(_SEND_LAST[k]||0);
+    if(last && (now-last)<60000){ try{ toast('نفس الكارت اتبعت حالاً — استنى دقيقة قبل ما تبعت تاني','err'); }catch(e){} return true; }
+    _SEND_LAST[k]=now;
+    var ks=Object.keys(_SEND_LAST); if(ks.length>80){ ks.slice(0,40).forEach(function(x){ delete _SEND_LAST[x]; }); }
+    return false;
+  }catch(e){ return false; }
+}
+function _cardDedupeKey(o){
+  o=o||{};
+  return 'card:'+String(o.type||'')+'|'+String(o.clientName||'').trim()+'|'+((o.ids||[]).join(','))+'|'+String(o.date||'')+'|'+String((o.tr&&o.tr.id)||o.trId||'');
+}
 function wa(phone,text,meta,opts){
+  meta=meta||{};
+  var _wt=String(meta.type||'');
+  if(_SEND_CLIENT_TYPES.indexOf(_wt)>=0){ if(_sendIsBlankName(meta.client)) return _sendNoClient(); if(!_firstValidPhone(phone)) return _sendNoPhone(); }
   let n=(phone||'').replace(/[\s\-()]/g,'');
   if(!n){toast('لا يوجد رقم هاتف','err');return}
   n=n.replace(/^\+/,'');
@@ -16838,6 +16862,8 @@ function sendInvNotif(){
   sendArcNotifOnly();
 }
 function openMultiInvNotifModal(clients){
+  clients=clients||[];
+  if(!clients.length||_sendIsBlankName(clients[0].name)){ _sendNoClient(); return; }
   let html='';
   clients.forEach((cl,i)=>{
     const msg=buildInvoiceMsg(cl.name,0,{},cl.ids||null);
@@ -26764,7 +26790,7 @@ function _cardPrepare(opts,cb){
     var payload=null;
     try{ payload=_cardPayloadFor(opts); }catch(e){ cb(e); return; }
     if(!payload){cb(new Error('no-payload'));return;}
-    PLCard.renderNoticeCard({type:payload.type,clientName:payload.clientName,date:payload.date,
+    PLCard.renderNoticeCard({type:payload.type,clientName:(String(payload.clientName||'').trim()||'بدون اسم'),date:payload.date,
       rows:payload.rows,totals:payload.totals,phone:payload.phone,scale:_CARD_SCALE}).then(function(u){
       var blob=_dataURLtoBlob(u);
       // FIX #CARD-IMAGE-ONLY (٢٦ ديسمبر): مفيش PDF خالص — الكارت بيتبعت صورة دايماً،
@@ -26803,6 +26829,9 @@ function sendNoticeCardWA(opts){
 }
 // معاينة الكارت كصورة على الشاشة + زرار إرسال واحد — مفيش أي تنزيل
 function _cardPreview(blob,fileName,opts){
+  var _ct=String((opts&&opts.type)||'');
+  if(_ct==='tech'){ if(_sendIsBlankName(opts&&opts.clientName)) return _sendNoTech(); }
+  else if(_ct==='invoice'||_ct==='proof'||_ct==='fin'){ if(_sendIsBlankName(opts&&opts.clientName)) return _sendNoClient(); if(!_firstValidPhone(opts&&opts.phone)) return _sendNoPhone(); }
   opts=opts||{};
   var old=document.getElementById('_card_prev');if(old){try{URL.revokeObjectURL(old.dataset.url);}catch(e){}old.remove();}
   var url=URL.createObjectURL(blob);
@@ -26872,6 +26901,7 @@ function _cardPreview(blob,fileName,opts){
   d.querySelector('#_cp_close').onclick=close;
   // متزامن بالكامل: مفيش await قبل navigator.share — صورة + كابشن قصير
   d.querySelector('#_cp_share').onclick=function(){
+    if(_sendDupBlock(_cardDedupeKey(opts))){ return; }
     if(!shareOk){ waFallback('canShare=false'); return; }
     try{
       var pr=navigator.share({files:[shareFile]});
@@ -30328,7 +30358,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-28';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-29';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
