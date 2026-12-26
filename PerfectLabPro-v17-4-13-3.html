@@ -5855,12 +5855,11 @@ async function approveTechLog(logId){
   await setTechLogStatus(logId, 'approved');
   if (log.source === 'archive') {
     try {
-      delete DB._c['archive'];
-      const arc = DB.get('archive') || [];
+      const arc = _memList('archive');
       const rec = arc.find(x=>x.id===log.caseId);
       if (rec) {
         rec.technicians = {...(rec.technicians||{}), [log.stage]: log.techName};
-        DB.set('archive', arc);
+        _listRowWrite('archive', arc);
         DB._c['archive'] = arc;
       }
     } catch(e){}
@@ -6449,7 +6448,12 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261226-7';
+window._plpGuardBuild = 'u20261226-44';
+  // FIX #GUARDBUILD (u20261226-44): الرقم ده كان مكتوب بالإيد وثابت على u20261226-7 — لو رقم إصدار السيرفر
+  // بقى object فيه build، كل كتابة على كل جهاز كانت هتترفض «النسخة قديمة». دلوقتي بياخد الرقم الحقيقي من الملف.
+  function _guardBuild(){
+    try{ return (window.plpBuild || (typeof PLP_BUILD!=='undefined'&&PLP_BUILD) || window._plpGuardBuild || ''); }catch(e){ return window._plpGuardBuild||''; }
+  }
 (function(){
   var STALE_MS = 20*60*1000;
   function bnum(b){ var m=/u(\d{8})-(\d+)/.exec(String(b||'')); return m?((+m[1])*1000+(+m[2])):0; }
@@ -6476,7 +6480,7 @@ window._plpGuardBuild = 'u20261226-7';
     try{
       if(window.__plpGuardBypass) return true;       if(window._plpUpdateRequired) return refuse('update-required');
       var s=srvBuild();
-      if(s && bnum(window._plpGuardBuild) < bnum(s)) return refuse('build-outdated');
+      if(s && bnum(_guardBuild()) < bnum(s)) return refuse('build-outdated');
       var last=+(window._plpLastServerSync||0);
       if(last && (Date.now()-last) > STALE_MS) return refuse('stale-tab');
       var sc=window._plpServerCounts||{};
@@ -6489,7 +6493,7 @@ window._plpGuardBuild = 'u20261226-7';
     try{
       if(window.__plpGuardBypass) return true;
       var s=srvBuild();
-      if(s && bnum(window._plpGuardBuild) < bnum(s)) return refuse('build-outdated');
+      if(s && bnum(_guardBuild()) < bnum(s)) return refuse('build-outdated');
       var last=+(window._plpLastServerSync||0);
       if(last && (Date.now()-last) > STALE_MS) return refuse('stale-tab');
       if(serverCount > memLen) return refuse('server-has-more:'+key+' '+serverCount+'>'+memLen);
@@ -6525,8 +6529,30 @@ function _sanitizeForFB(rec){
   try{ return JSON.parse(JSON.stringify(rec)); }catch(e){ return rec; }
 }
 let _trPrevSnapshot = null;
+// FIX #TR-AUTHOR (u20261226-44): تسجيل مين عمل كل حركة خزنة جديدة.
+// الخانة (createdBy) كانت موجودة وفاضية في 1173 حركة من 1175 — عشان كده محدش عرف مين لغى دفعة خالد 28/11.
+// بيختم الصفوف الجديدة بس (اتعملت في آخر 15 دقيقة، أو مش موجودة في اللقطة السابقة) — مفيش أي صف قديم بيتلمس.
+function _stampTrAuthor(list){
+  try{
+    var u=window._currentUser||null;
+    var me=u?(u.name||u.uname||u.email||''):'';
+    if(!me||!Array.isArray(list)) return list;
+    var prev=Array.isArray(_trPrevSnapshot)?_trPrevSnapshot:[];
+    var known={};
+    prev.forEach(function(r){ if(r&&r.id!=null) known[String(r.id)]=1; });
+    var now=Date.now();
+    list.forEach(function(r){
+      if(!r||r.createdBy) return;
+      var isNew=!known[String(r.id)];
+      var fresh=!!(r.createdAt && Math.abs(now-(+r.createdAt))<15*60*1000);
+      if(fresh || (isNew && !r.createdAt && prev.length)) r.createdBy=me;
+    });
+  }catch(e){}
+  return list;
+}
 function _saveTreasury(list){
   if(window._writeGuard && !window._writeGuard('treasury')) return;
+  try{ _stampTrAuthor(list); }catch(e){}
   const prevList = _trPrevSnapshot || [];
   const prevMap = new Map(prevList.map(r=>[r.id,r]));
   const newMap = new Map(list.map(r=>[r.id,r]));
@@ -6652,6 +6678,41 @@ function _lightSig(rec){
 // (أ) مسح المفاتيح الرقمية القديمة، (ب) تطبيع القراءة عبر KEYED_LIST_KEYS.
 // FIX #LIST-PERROW: نفس منطق _dafterRowWrite لكن لأي قايمة. بيمنع أي جهاز بكاش قديم
 // من كتابة قايمته القديمة فوق السيرفر (اللي ضيّعت حالات بروفة وأرقام حالات 24/12).
+// FIX #MEMFIRST (u20261226-44): اقرأ من ذاكرة التاب الأول (زي ما الصفحة شايفاها)، والتخزين المحلي احتياطي بس.
+// كان فيه 7 أماكن بتفضّي الذاكرة الأول وتقرأ من localStorage — فأي تاب لسه محمّل يشوف قايمة ناقصة
+// ويفتكر الحالة مش موجودة. ده بالظبط اللي وقّف 142/12.
+function _memList(key){
+  try{ if(Array.isArray(DB._c[key])) return DB._c[key].slice(); }catch(e){}
+  try{ return DB.get(key)||[]; }catch(e){ return []; }
+}
+// نتأكد إن الصفوف دي وصلت فعلاً للسيرفر قبل ما نشيلها من المصدر
+function _verifyIdsOnServer(key, ids){
+  if(!_fbRTDB || !ids || !ids.length) return Promise.resolve(true);
+  return _fbRTDB.ref('data/shared/'+key).once('value').then(function(snap){
+    var cur=snap.val()||{}, have={};
+    Object.keys(cur).forEach(function(k){ var r=cur[k]; if(r&&r.id!=null) have[String(r.id)]=1; });
+    return ids.every(function(id){ return have[String(id)]; });
+  }).catch(function(){ return false; });
+}
+// FIX #MOVE-SAFE (u20261226-44): نقل آمن — اكتب في الوجهة واتأكد، وبعد كده اشيل من المصدر.
+// قبل كده كان بيشيل من المصدر الأول: لو الكتابة في الوجهة اتقطعت (نت/تاب اتقفل) الحالة كانت تضيع من الاتنين.
+function _moveRowsSafe(fromKey, toKey, destList, srcList, ids, label){
+  return Promise.resolve(_listRowWrite(toKey, destList)).then(function(){
+    return _verifyIdsOnServer(toKey, ids);
+  }).then(function(ok){
+    if(!ok){
+      try{ logActivity('move.failed',{count:(ids||[]).length,note:label+' — الوجهة مش متأكدة'}); }catch(e){}
+      try{ toast('⚠️ مش قادر أتأكد إن الحالة وصلت '+label+' — مفيش أي حاجة اتشالت من مكانها. اعمل تحديث للصفحة وجرّب تاني.','err'); }catch(e){}
+      return false;
+    }
+    var w = (fromKey==='dafter') ? _dafterRowWrite(srcList, ids) : _listRowWrite(fromKey, srcList, ids);
+    return Promise.resolve(w).then(function(){ return true; });
+  }).catch(function(e){
+    try{ console.warn('moveRowsSafe', e&&(e.code||e)); }catch(_){}
+    try{ toast('⚠️ النقل مش كامل — اعمل تحديث للصفحة قبل أي حاجة تانية','err'); }catch(_){}
+    return false;
+  });
+}
 function _listRowWrite(key, list, delIds){
   if(window._writeGuard && !window._writeGuard(key)) return Promise.resolve();
   DB._c[key]=list;
@@ -6979,7 +7040,11 @@ function _nidWriteBlk(t,b){
 // أعلى رقم مستخدم فعليًا في البيانات — أرضية أمان تمنع أي رجوع لتحت
 function _nidFloor(t){
   try{
-    if(t==='case'){ let m=0; ['dafter','proof','archive'].forEach(function(k){ (DB.get(k)||[]).forEach(function(r){ const v=+r.caseId||0; if(v>m)m=v; }); }); return m; }
+    if(t==='case'){ let m=0; ['dafter','proof','archive'].forEach(function(k){ (DB.get(k)||[]).forEach(function(r){
+      // FIX #NID-TEST-EXCLUDE (u20261226-44): صفوف الاختبار مالهاش دعوة بأعلى رقم حالة حقيقي —
+      // اختبار واحد برقم 999000 كان بيرفع الأرضية للأبد ويخلي كل الحالات الحقيقية تاخد 999xxx.
+      try{ if(r && (r.isTest || /اختبار|تجريب|\btest\b/i.test(String(r.client||'')+' '+String(r.noteName||'')+' '+String(r.product||'')))) return; }catch(e){}
+      const v=+r.caseId||0; if(v>m)m=v; }); }); return m; }
     if(t==='tr'){ let m=0; (DB.get('treasury')||[]).forEach(function(r){ const v=+r.num||0; if(v>m)m=v; }); return m; }
   }catch(e){}
   return 0;
@@ -7082,14 +7147,28 @@ function _nidAllocate(t){
   if(!_fbRTDB) return Promise.resolve(null);
   let floor=0;
   try{ floor=_nidFloor(t); }catch(e){ floor=0; }
+  // FIX #NID-CAP (u20261226-44): سقف أمان — العدّاد مايقدرش يسبق أعلى رقم حالة موجود بأكتر من 200.
+  // كان صف اختبار برقم 999000 بيرفع الأرضية للأبد وكل الحالات الحقيقية تاخد 999xxx.
+  const CAP=200, WARN=100;
+  let capped=false;
   return _fbRTDB.ref('data/shared/ctr/'+t).transaction(function(cur){
     const base=Math.max(+cur||0, floor);
-    return base+1;
+    let next=base+1;
+    if(t==='case' && floor>0 && next>floor+CAP){ next=floor+1; capped=true; }
+    return next;
   }).then(function(res){
     if(!res || !res.committed || !res.snapshot) return null;
     const n=+res.snapshot.val()||0;
     if(!n) return null;
     if(n>(+(_ctrSrv[t]||0))){ _ctrSrv[t]=n; _ctrSrvSave(); }
+    try{
+      if(capped){
+        logActivity('nid.jump.blocked',{note:'العدّاد كان هيقفز لرقم بعيد — اترجع لأعلى رقم حالة موجود+1 ('+n+')'});
+        if(typeof toast==='function') toast('⚠️ العدّاد كان هيقفز لرقم غريب — اتصحح تلقائي','err');
+      } else if(t==='case' && floor>0 && n>floor+WARN){
+        logActivity('nid.high',{note:'رقم الحالة الجديد '+n+' بعيد عن أعلى رقم موجود '+floor});
+      }
+    }catch(e){}
     return n;
   }).catch(function(e){ console.warn('nid alloc:',t,e&&(e.code||e.message)); return null; });
 }
@@ -10779,7 +10858,7 @@ function _autoFixDuplicateArchiveInvoices(){
     });
   });
   if(fixedCount){
-    DB.set('archive',arc);DB._c['archive']=arc;
+    _listRowWrite('archive',arc);DB._c['archive']=arc;
     renderArchive();
   }
   return fixedCount;
@@ -10902,7 +10981,7 @@ function _fixDuplicateInvoice(archiveId,mode){
     if(arc.some((r,i)=>i!==idx&&r.invId===newInvId)){toast('⛔ الرقم ده مستخدم بالفعل في حالة تانية — اختار رقم مختلف','err');return;}
   }
   arc=arc.map((r,i)=>i===idx?{...r,invId:newInvId}:r);
-  DB.set('archive',arc);
+  _listRowWrite('archive',arc);
   logActivity('archive.edit',{note:'تصحيح رقم فاتورة مكرر',caseId:arc[idx].caseId,before:{invId:oldInvId},after:{invId:newInvId}});
   toast('تم تصحيح رقم الفاتورة ✅');
   renderArchive();
@@ -11214,8 +11293,7 @@ function _afterPartSel(ids,src,mode){
 // التعيين بيتسجل على الحالة وقت البروفه — فلوس الفنيين لسه بتتحسب وقت الأرشفة زي ما هي.
 function _moveRowsToProof(assigned,notes){
   // FIX: invalidate cache before reading to avoid stale data
-  delete DB._c['dafter']; delete DB._c['proof'];
-  let d=DB.get('dafter')||[];let p=DB.get('proof')||[];
+  let d=_memList('dafter');let p=_memList('proof');
   const moving=d.filter(x=>_taIds.includes(x.id));
   if(!moving.length){toast('لم يتم العثور على الحالات المحددة','err');closeOv('ov-ta');return;}
   const _ts=Date.now();
@@ -11244,18 +11322,19 @@ function _moveRowsToProof(assigned,notes){
     p.push(rec);
   });
   const newD=d.filter(x=>!_taIds.includes(x.id));
-  _dafterRowWrite(newD,_taIds);_listRowWrite('proof',p);
-  // FIX: update cache immediately after write
-  DB._c['dafter']=newD;DB._c['proof']=p;
-  const _asgNote=Object.entries(_asg).filter(([,v])=>v).map(([st,v])=>st+' ← '+v).join(' | ');
-  logActivity('dafter.to_proof',{count:moving.length,client:moving[0]?.client||'-',caseId:moving[0]?.caseId||'-',note:moving.map(r=>r.client+'#'+r.caseId).join(', ')+(_asgNote?' — فنيين: '+_asgNote:'')});
-  closeOv('ov-ta');renderDafter();renderProof();updateBadges();toast(`تم النقل للبروفه (${moving.length} حالة)`);
+  // FIX #MOVE-SAFE (u20261226-44): الوجهة الأول ونتأكد، وبعدها نشيل من الدفتر
+  _moveRowsSafe('dafter','proof',p,newD,_taIds,'للبروفة').then(function(ok){
+    if(!ok) return;
+    DB._c['dafter']=newD;DB._c['proof']=p;
+    const _asgNote=Object.entries(_asg).filter(([,v])=>v).map(([st,v])=>st+' ← '+v).join(' | ');
+    logActivity('dafter.to_proof',{count:moving.length,client:moving[0]?.client||'-',caseId:moving[0]?.caseId||'-',note:moving.map(r=>r.client+'#'+r.caseId).join(', ')+(_asgNote?' — فنيين: '+_asgNote:'')});
+    closeOv('ov-ta');renderDafter();renderProof();updateBadges();toast(`تم النقل للبروفه (${moving.length} حالة)`);
+  });
 }
 // تأكيد/إلغاء اعتماد حساب الفني على حالة بروفه (تسجيل حالة بس — مفيش فلوس بتتحسب هنا)
 function toggleProofPayApproval(id){
   if(!can('proof.to_archive')&&!can('dafter.to_proof')){toast('ليس لديك صلاحية اعتماد حساب الفني','err');return;}
-  delete DB._c['proof'];
-  const list=DB.get('proof')||[];
+  const list=_memList('proof');
   const r=list.find(x=>x.id===id);
   if(!r){toast('الحالة مش موجودة','err');return;}
   if(!r.technicians||!Object.values(r.technicians).filter(Boolean).length){toast('الحالة ملهاش فني متعيّن — عيّن الفني الأول','err');return;}
@@ -11897,8 +11976,7 @@ function returnToDafter(){
   if(pfIn===null)return;
   const payFactor=(pfIn.trim()==='0.5')?0.5:1;
   // FIX: invalidate cache before reading to avoid stale data
-  delete DB._c['proof']; delete DB._c['dafter'];
-  let pf=DB.get('proof')||[];let d=DB.get('dafter')||[];
+  let pf=_memList('proof');let d=_memList('dafter');
   const _retAt=_localDay(Date.now());
   const _returned=pf.filter(x=>ids.includes(x.id));
   d.push(..._returned.map(({movedAt,...r})=>({
@@ -11914,12 +11992,14 @@ function returnToDafter(){
   const _ppA=_ppB.filter(e=>!(e.via==='proof_assign'&&_retKeys.has(e.payKey)));
   if(_ppA.length!==_ppB.length)DB.set('tech_prepay',_ppA);
   const newPf=pf.filter(x=>!ids.includes(x.id));
-  _listRowWrite('proof',newPf,ids);_dafterRowWrite(d);
-  // FIX: update cache immediately after write
-  DB._c['proof']=newPf;DB._c['dafter']=d;
-  window._lastLocalWrite=Date.now();
-  logActivity('proof.back',{count:ids.length,note:'إرجاع للدفتر'});
-  renderProof();renderDafter();updateBadges();toast('تم الإرجاع للدفتر');
+  // FIX #MOVE-SAFE (u20261226-44): الوجهة (الدفتر) الأول ونتأكد، وبعدها نشيل من البروفة
+  _moveRowsSafe('proof','dafter',d,newPf,ids,'للدفتر').then(function(ok){
+    if(!ok) return;
+    DB._c['proof']=newPf;DB._c['dafter']=d;
+    window._lastLocalWrite=Date.now();
+    logActivity('proof.back',{count:ids.length,note:'إرجاع للدفتر'});
+    renderProof();renderDafter();updateBadges();toast('تم الإرجاع للدفتر');
+  });
 }
 // sendProofNotif is defined below (multi-client version)
 
@@ -12585,6 +12665,8 @@ function _repairSaveCase(idx, rowId){
       var arc=DB.get('archive')||[];
       var ri=arc.findIndex(function(x){return x&&String(x.id)===String(r.id);});
       if(ri>=0){ arc[ri]=Object.assign({},arc[ri],{technicians:techs,techRateSnap:snap}); DB._c['archive']=arc; try{ localStorage.setItem('plp_archive',JSON.stringify(arc)); }catch(e){} }
+      // FIX #REPAIR-LOG (u20261226-44): التسجيل الصامت ده كان بيعدّل حساب الفنيين من غير أي أثر في سجل النشاط
+      try{ logActivity('gate.repair',{caseId:(arc[ri]&&arc[ri].caseId)||'-',client:(arc[ri]&&arc[ri].client)||'-',note:'تعيين فنيين من بوابة الإصلاح: '+Object.keys(techs).map(function(k){return k+' ← '+techs[k];}).join(' | ')}); }catch(e){}
     }catch(e){}
     _repairBusy=false;
     var mo=document.getElementById('plp-repair-modal'); if(mo) mo.remove();
@@ -13457,8 +13539,7 @@ function returnToProof(){
   if(pfIn===null)return;
   const payFactor=(pfIn.trim()==='0.5')?0.5:1;
   // FIX: invalidate cache before reading to avoid stale data
-  delete DB._c['archive']; delete DB._c['proof'];
-  let arc=DB.get('archive')||[];let pf=DB.get('proof')||[];
+  let arc=_memList('archive');let pf=_memList('proof');
   const moving=arc.filter(x=>ids.includes(x.id));
   const _retAt=_localDay(Date.now());
   // Strip ALL archive-specific fields when returning to proof
@@ -13467,12 +13548,14 @@ function returnToProof(){
     return {...clean, returnedFrom:'archive', returnedAt:_retAt, payFactor};
   }));
   const newArc=arc.filter(x=>!ids.includes(x.id));
-  DB.set('archive',newArc);_listRowWrite('proof',pf,ids);
-  // FIX: update cache immediately after write
-  DB._c['archive']=newArc;DB._c['proof']=pf;
-  window._lastLocalWrite=Date.now();
-  logActivity('archive.back',{count:ids.length,note:'إرجاع للبروفه'});
-  renderArchive();renderProof();updateBadges();toast('تم الإرجاع للبروفه');
+  // FIX #MOVE-SAFE (u20261226-44): البروفة الأول ونتأكد، وبعدها نشيل من الأرشيف
+  _moveRowsSafe('archive','proof',pf,newArc,ids,'للبروفة').then(function(ok){
+    if(!ok) return;
+    DB._c['archive']=newArc;DB._c['proof']=pf;
+    window._lastLocalWrite=Date.now();
+    logActivity('archive.back',{count:ids.length,note:'إرجاع للبروفه'});
+    renderArchive();renderProof();updateBadges();toast('تم الإرجاع للبروفه');
+  });
 }
 // FIX #30: sendInvNotif was defined twice — first definition removed, second definition (line ~3343) is kept
 let _settleClientKey=null;
@@ -16150,8 +16233,24 @@ function logActivity(action, details={}){
       ...details
     };
     log.unshift(entry);
-    // احتفظ بآخر 1000 سجل فقط
-    if(log.length>1000)log.splice(1000);
+    // FIX #ACTLOG-KEEP (u20261226-44): السجل مبيتمسحش خلاص — كان بيحتفظ بآخر 1000 سطر بس،
+    // فضاع أثر كل حركة قبل 6/12 (زي مين لغى دفعة خالد 28/11). دلوقتي الأقدم بيتنقل لأرشيف دائم
+    // في فايربيز (activityLogOld) صف صف بمفتاحه، ومفيش أي سطر بيتمسح من الدنيا.
+    if(log.length>1200){
+      const overflow=log.splice(1200);
+      // نسخة محلية كمان — لو كتابة الأرشيف فشلت لأي سبب، السطور لسه موجودة على الجهاز
+      try{
+        const prevOld=JSON.parse(localStorage.getItem('plp_activityLogOld')||'[]');
+        localStorage.setItem('plp_activityLogOld', JSON.stringify(prevOld.concat(overflow).slice(-5000)));
+      }catch(e){}
+      if(_fbRTDB && overflow.length){
+        try{
+          const oldUpd={};
+          overflow.forEach(function(e){ if(e&&e.id) oldUpd[String(e.id).replace(/[.#$\[\]\/]/g,'_')]=_sanitizeForFB(e); });
+          _fbRTDB.ref('data/shared/activityLogOld').update(oldUpd).catch(function(e){ console.warn('actlog archive:',e&&e.code); });
+        }catch(e){}
+      }
+    }
     // FIX #ACTLOG: حفظ فوري في localStorage والكاش
     DB._c['activityLog']=log;
     try{localStorage.setItem('plp_activityLog',JSON.stringify(log));}catch(e){}
@@ -17146,7 +17245,7 @@ function _stampCaseInv(ids,clientName){
     if(!Array.isArray(ids)||!ids.length)return;
     const arc=DB.get('archive')||[];const _now=Date.now();let ch=false;
     const upd=arc.map(r=>{if(ids.includes(r.id)&&!r.invIssuedAt){ch=true;return {...r,invIssuedAt:_now,invIssuedBy:(window._currentUser&&window._currentUser.name)||''};}return r;});
-    if(ch){DB.set('archive',upd);DB._c['archive']=upd;
+    if(ch){_listRowWrite('archive',upd);DB._c['archive']=upd;
       try{logActivity('archive.inv.issue',{client:clientName||'-',note:'إصدار فاتورة حالة ('+ids.length+' صنف)'});}catch(e){}}
   }catch(e){}
 }
@@ -19021,8 +19120,7 @@ function undoPrepay(id){
     // لو مبقاش فيه أي احتساب على الحالة، بنشيل علامة الاعتماد كمان
     try{
       if(!_after.some(x=>x.payKey===e.payKey)){
-        delete DB._c['proof'];
-        const _pf=DB.get('proof')||[];
+        const _pf=_memList('proof');
         if(_pf.some(x=>(x.payKey||x.id)===e.payKey)){
           const _upd=_pf.map(x=>(x.payKey||x.id)===e.payKey?{...x,techPayApproved:false,techPayApprovedAt:null,techPayApprovedBy:''}:x);
           _listRowWrite('proof',_upd);
@@ -29536,7 +29634,7 @@ function _applySpareRetroactive(rec){
       count++;
     }
   });
-  DB.set('archive',archive);
+  _listRowWrite('archive',archive);
   return count;
 }
 
@@ -29551,7 +29649,7 @@ function _revertSpareRetroactive(rec){
       }
     }
   });
-  DB.set('archive',archive);
+  _listRowWrite('archive',archive);
 }
 
 function renderSpareParts(){
@@ -30622,7 +30720,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-43';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-44';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
