@@ -6457,7 +6457,7 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261227-50';
+window._plpGuardBuild = 'u20261227-51';
   // FIX #GUARDBUILD (u20261226-44): الرقم ده كان مكتوب بالإيد وثابت على u20261226-7 — لو رقم إصدار السيرفر
   // بقى object فيه build، كل كتابة على كل جهاز كانت هتترفض «النسخة قديمة». دلوقتي بياخد الرقم الحقيقي من الملف.
   function _guardBuild(){
@@ -7377,9 +7377,11 @@ function _nidPrefetch(t){
   });
 }
 function _nidWarmUp(){
+  // u20261227-51: مفيش حجز مسبق خلاص — قرار أحمد: الرقم بيتاخد من العدّاد في لحظة الحفظ نفسها.
+  // فتح البرنامج مابياخدش أي رقم، والأرقام المحجوزة القديمة على الأجهزة بتتمسح.
   ['case','tr','bat','pur','inv','arcInv','wd'].forEach(function(t){
-    _nidWriteBlk(t,null);     // نرمي أي بلوك قديم متخزن على الجهاز (ترحيل مرة واحدة)
-    _nidPrefetch(t);          // رقم واحد جاهز بس — مش بلوك
+    _nidWriteBlk(t,null);
+    _nidSlotWrite(t,0);
   });
 }
 function nid(t){
@@ -7392,22 +7394,37 @@ function nid(t){
   if(pre>0){
     _nidSlotWrite(t,0);
     _nidSetHi(t,pre);
-    _nidPrefetch(t);
     return pre;
   }
-  _nidPrefetch(t);
-  let fb=_nidFloorOf(t)+1;
-  // FIX #NID-FALLBACK-CAP (u20261226-47): نفس سقف العدّاد، بس للمسار الاحتياطي كمان.
-  // كان فيه رقم «أعلى رقم اتصرف على الجهاز» متخزّن من اختبار قديم (999999) فالحالة الجديدة
-  // تاخد 1,000,000 بدل 999,047 — لأن السقف كان على عدّاد السيرفر بس.
+  // u20261227-51: الرقم = أعلى (عدّاد السيرفر / أعلى رقم في البيانات / أعلى رقم استُخدم على الجهاز) + 1
+  // ومفيش حجز مسبق — العدّاد بيتحرك في لحظة الحفظ بس.
+  let n=0;
+  try{ n=Math.max(_nidSrvFloor(t), _nidFloor(t), _nidHi(t))+1; }catch(e){ n=_nidFloorOf(t)+1; }
   try{
-    const _df=_nidFloor(t), _orig=fb;
-    if(_df>0 && fb>_df+200){ fb=_df+1; logActivity('nid.jump.blocked',{note:'الرقم الاحتياطي كان هيقفز لـ'+_orig+' — اترجع لـ'+fb}); }
+    const _df2=_nidFloor(t);
+    if(_df2>0 && n>_df2+200){ n=_df2+1; logActivity('nid.jump.blocked',{note:'الرقم كان هيقفز لرقم بعيد — اترجع لـ'+n}); }
   }catch(e){}
-  _nidSetHi(t,fb);
-  console.warn('nid: مفيش رقم محجوز — ترقيم مؤقت', t, fb);
-  try{ if(typeof toast==='function') toast('⚠️ مفيش اتصال — الرقم اتولد من غير السيرفر، راجعه','err'); }catch(e){}
-  return fb;
+  _nidSetHi(t,n);
+  if(_fbRTDB){
+    try{
+      const _k=_nidCtrKey(t);
+      _fbRTDB.ref('data/shared/ctr/'+_k).transaction(function(cur){
+        const base=Math.max(+cur||0,0);
+        return base>=n?base:n;      // العدّاد يطلع لـn بس لو أقل — مفيش قفز ومفيش تصفير
+      }).then(function(res){
+        if(res&&res.committed&&res.snapshot){
+          const v=+res.snapshot.val()||0;
+          if(v>(+(_ctrSrv[_k]||0))){ _ctrSrv[_k]=v; try{_ctrSrvSave();}catch(e){} }
+        }
+      }).catch(function(e){
+        console.warn('nid claim:',t,e&&(e.code||e.message));
+        try{ toast('⚠️ مفيش اتصال — الرقم '+n+' مؤقت، راجعه بعد ما النت يرجع','err'); }catch(_){}
+      });
+    }catch(e){}
+  }else{
+    try{ toast('⚠️ مفيش اتصال — الرقم '+n+' مؤقت، راجعه','err'); }catch(e){}
+  }
+  return n;
 }
 // FIX #4: use crypto random IDs instead of Date.now() to prevent duplicate IDs
 function cur(){return(DB.get('trSetup')||{}).cur||'ج.م'}
@@ -30945,7 +30962,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-50';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-51';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
