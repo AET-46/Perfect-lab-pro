@@ -6458,7 +6458,18 @@ window._plpGuardBuild = 'u20261226-7';
   function refuse(reason){
     try{ toast('⛔ مش هينفع تحفظ — النسخة قديمة أو التاب مفتوح من زمان. جاري التحديث…','err'); }catch(e){}
     try{ console.warn('[GUARD]',reason,'| local',window._plpGuardBuild,'| server',srvBuild()); }catch(e){}
-    setTimeout(function(){ reload(srvBuild()); }, 1500);
+    // FIX #GUARD-LOG (u20261226-39): كل رفض بيتسجل في سجل النشاط — كان بيضيع في الكونسول ومحدش يعرف سببه
+    try{ logActivity('guard.blocked',{note:String(reason).slice(0,140)}); }catch(e){}
+    // FIX #NO-RELOAD-WHILE-WRITING (u20261226-39): ممنوع reload والتاب فيه كتابة معلّقة —
+    // كان بيقطع كتابة الأرشيف الكبيرة في النص بعد ما الصف اتشال من المصدر.
+    var _tries=0;
+    var _go=function(){
+      var pend=0;
+      try{ pend=(typeof DB!=='undefined'&&DB._wt)?Object.keys(DB._wt).length:0; }catch(e){ pend=0; }
+      if(pend&&_tries<40){ _tries++; setTimeout(_go,500); return; }
+      reload(srvBuild());
+    };
+    setTimeout(_go, 1500);
     return false;
   }
   window._writeGuard = function(key){
@@ -12172,6 +12183,7 @@ function doArchive(){
   // FIX: invalidate cache before reading to avoid stale data
   delete DB._c[_taSrc]; delete DB._c['archive'];
   let src=DB.get(_taSrc)||[];let arc=DB.get('archive')||[];
+  const _arcBefore=arc.length;   // FIX #ATOMIC-ARCHIVE (u20261226-39): عدد صفوف الأرشيف قبل الإضافة
   const moving=src.filter(x=>_taIds.includes(x.id));
   if(!moving.length){toast('لم يتم العثور على الحالات المحددة','err');closeOv('ov-ta');return;}
   const _arcTs=Date.now();
@@ -12227,13 +12239,53 @@ function doArchive(){
     try{logActivity('tech.prepay.undo',{note:'إلغاء احتساب بروفة لأن الفني اتغيّر عند الأرشفة ('+_dropPP.length+' مرحلة)'});}catch(e){}
   }
   const newSrc=src.filter(x=>!_taIds.includes(x.id));
-  // FIX #28: write both collections atomically and update cache
-  DB.set(_taSrc,newSrc);DB.set('archive',arc);
-  DB._c[_taSrc]=newSrc;DB._c['archive']=arc;
-  logActivity(_taSrc+'.to_archive',{count:moving.length,client:moving[0]?.client||'-',caseId:moving[0]?.caseId||'-',note:moving.map(r=>r.client+'#'+r.caseId).join(', ')});
-  closeOv('ov-ta');renderPage2(_taSrc);
-  if(document.getElementById('pg-archive')?.classList.contains('active'))renderArchive();
-  updateBadges();toast(`تم النقل للأرشيف (${moving.length} حالة)`);
+  const _srcStore=_taSrc;
+  const _newArc=arc.slice(_arcBefore);
+  // FIX #ATOMIC-ARCHIVE (u20261226-39): الهدف الأول، وبعد التأكد نشيل من المصدر.
+  // قبل كده كان: يمسح من الدافتر الأول ← وبعدها يكتب الأرشيف كله (~١ ميجا) ← لو الكتابة
+  // اتقطعت أو اترفضت (reload / حارس النسخة / نت ضعيف) الصف كان يضيع من التلات مراحل.
+  // حصل فعلاً مع 119/12 و141/12 يوم ٢٦/١٢.
+  // FIX #ATOMIC-ARCHIVE: نتأكد الأول إن الحارس مش هيرفض شيل الصف من المصدر — لو هيرفض،
+  // نوقف العملية كلها قبل أي كتابة (أحسن من صف مكرر أو صف ضايع).
+  if(window._writeGuard && !window._writeGuard(_srcStore)){ try{ closeOv('ov-ta'); }catch(e){} return; }
+  try{ toast('⏳ جاري حفظ الأرشيف…','ok'); }catch(e){}
+  _arcAppendRows(_newArc).then(function(ok){
+    if(!ok){
+      try{ logActivity('archive.move.failed',{count:moving.length,client:moving[0]?.client||'-',caseId:moving[0]?.caseId||'-',note:'الأرشيف ما اتحفظش — الحالة فضلت في '+_srcStore}); }catch(e){}
+      try{ closeOv('ov-ta'); }catch(e){}
+      try{ toast('❌ الأرشيف ما اتحفظش — الحالة فضلت مكانها زي ما هي. جرّب تاني','err'); }catch(e){}
+      return;
+    }
+    DB._c['archive']=arc;
+    try{ localStorage.setItem('plp_archive', JSON.stringify(arc)); }catch(e){}
+    try{
+      if(_srcStore==='dafter'){ _dafterRowWrite(newSrc,_taIds); }
+      else { _listRowWrite(_srcStore,newSrc,_taIds); }
+    }catch(e){ console.warn('archive src remove',e); }
+    DB._c[_srcStore]=newSrc;
+    try{ localStorage.setItem('plp_'+_srcStore, JSON.stringify(newSrc)); }catch(e){}
+    logActivity(_srcStore+'.to_archive',{count:moving.length,client:moving[0]?.client||'-',caseId:moving[0]?.caseId||'-',note:moving.map(r=>r.client+'#'+r.caseId).join(', ')});
+    closeOv('ov-ta');renderPage2(_srcStore);
+    if(document.getElementById('pg-archive')?.classList.contains('active'))renderArchive();
+    updateBadges();toast(`تم النقل للأرشيف (${moving.length} حالة)`);
+  });
+}
+// FIX #ATOMIC-ARCHIVE: إضافة صفوف للأرشيف صف-بصف (update بمفاتيح رقمية) بدل كتابة المصفوفة كلها.
+// بيرجع true بس لو فايربيز أكّد الكتابة — وأي فشل بيرجع false والمصدر ما بيتلمسش.
+function _arcAppendRows(rows){
+  try{
+    if(!rows||!rows.length) return Promise.resolve(true);
+    if(typeof _fbRTDB==='undefined'||!_fbRTDB) return Promise.resolve(true);
+    var ref=_fbRTDB.ref('data/shared/archive');
+    // بنقرا آخر مفتاح بس (صف واحد) بدل تحميل الأرشيف كله (~١ ميجا) على موبايل بسمة
+    return ref.limitToLast(1).once('value').then(function(snap){
+      var n=0;
+      try{ snap.forEach(function(ch){ var k=+ch.key; if(!isNaN(k)&&k>=n) n=k+1; }); }catch(e){ n=0; }
+      var upd={};
+      rows.forEach(function(r,i){ upd[String(n+i)]=_sanitizeForFB(r); });
+      return ref.update(upd).then(function(){ return true; });
+    }).catch(function(e){ try{ console.warn('archive append',e&&e.code); }catch(_){} return false; });
+  }catch(e){ return Promise.resolve(false); }
 }
 function renderPage2(pg){({dafter:renderDafter,proof:renderProof})[pg]?.()}
 
@@ -27006,6 +27058,19 @@ function _cardPreview(blob,fileName,opts){
       caseIds:_cardCaseNums
     });
   };
+  // FIX #CARD-MANUAL-LOG (u20261226-39): الإرفاق اليدوي مش "اتبعت" — بيتسجل بسجل مختلف عشان ما يخدعش
+  var _cardManualLogged=false;
+  var logCardManual=function(){
+    if(_cardManualLogged) return; _cardManualLogged=true;
+    logWaNotif({
+      phone:_noticeImgPhone(opts.phone||''),
+      client:opts.clientName||'',
+      type:'wa-card',
+      page:getCurrentPageName(),
+      text:'📥 كارت — الصورة اتحفظت (إرفاق يدوي) — '+(opts.clientName||''),
+      caseIds:_cardCaseNums
+    });
+  };
   // FIX #CARD-DESKTOP-DOWNLOAD: لو المتصفح مش بيدعم مشاركة الملفات → تنزيل الصورة نفسها
   // (مش PDF) + فتح واتساب على رقم العميل، مع رسالة واضحة إن الصورة اتحفظت
   var downloadCardImage=function(){
@@ -27028,10 +27093,21 @@ function _cardPreview(blob,fileName,opts){
     var n='';
     try{ n=(typeof _normalizePhone==='function')?_normalizePhone(phone):''; }catch(e){ n=''; }
     if(n){ try{ window.open('https://wa.me/'+n,'_blank','noopener'); }catch(e){} }
-    toast(saved?(n?'📥 الصورة اتحفظت — واتساب فتح في تاب جديد، ارفقها من المعرض':'📥 الصورة اتحفظت على جهازك — ارفقها في المحادثة'):'تعذّر حفظ الصورة — جرّب من متصفح تاني','ok');
-    close();
-    logCardOnce();
-    try{ if(window._pendingAck){ _ackWrite(window._pendingAck.kind,window._pendingAck.key,window._pendingAck.meta||{}); window._pendingAck=null; } }catch(e){}
+    // FIX #CARD-MANUAL (u20261226-39): المتصفح مش بيدعم مشاركة ملفات = الكارت ما اتبعتش فعلاً.
+    // زمان كنا بنقفل المعاينة ونسجله "اتبعت" ونعلّم الحالة كإنها اتبعتت — فبسمة فاكراه وصل وهو ما وصلش.
+    try{
+      var _mh=document.getElementById('_cp_manual');
+      if(!_mh){
+        _mh=document.createElement('div'); _mh.id='_cp_manual';
+        _mh.style.cssText='margin-top:8px;background:#3b2f12;border:1px solid #c9a84c;border-radius:10px;padding:10px 12px;color:#fbbf24;font-family:Cairo,sans-serif;font-size:12.5px;font-weight:800;line-height:1.7;text-align:center';
+        var _box=d.querySelector('#_cp_share');
+        if(_box&&_box.parentNode)_box.parentNode.insertBefore(_mh,_box); else d.appendChild(_mh);
+      }
+      _mh.textContent='⚠️ الكارت ما اتبعتش أوتوماتيك على المتصفح ده — الصورة اتحفظت في معرض الصور. افتحي واتساب العميل وارفعيها من المعرض.';
+      _mh.style.display='block';
+    }catch(e){}
+    toast(saved?'📥 الصورة اتحفظت في المعرض — ارفعيها في واتساب':'⚠️ المتصفح مش بيدعم إرسال الكارت — جرّبي من كروم','err');
+    logCardManual();
     if(reason) console.warn('card share fallback:',reason);
   };
   d.querySelector('#_cp_close').onclick=close;
@@ -30494,7 +30570,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-38';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-39';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
