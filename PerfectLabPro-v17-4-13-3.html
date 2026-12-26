@@ -5695,6 +5695,12 @@ const DB = {
       // FIX #KEYEDLIST-OBJECT-SHAPE-BUG: نفس التطبيع هنا كمان — المستمع اللحظي
       // كان بيستقبل sup_payments/purchases كـ object لو جهاز تاني حفظها بالشكل
       // الجراحي، فيتحول الكاش المحلي لـ object فجأة أثناء الاستخدام العادي.
+      // u20261226-49: شواهد القبر بتتزامن لحظيًا — أي صف بيتقبر على جهاز بيتقبر على الكل
+      if(k === '_tomb'){
+        try{ _TOMB=(v&&typeof v==='object')?v:{}; _tombApplyAll(); }catch(e){}
+        this._scheduleRealtimeRender();
+        return;
+      }
       let val = KEYED_LIST_KEYS.includes(k) ? _treasuryValToArray(v) : v;
       // u20261226-48: لو جهاز تاني بعت الصف المحذوف تاني، شاهد القبر بيمنعه
       try{ if(_TOMB[k] && Array.isArray(val)) val=_tombFilterList(k,val); }catch(e){}
@@ -6451,7 +6457,7 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261226-48';
+window._plpGuardBuild = 'u20261226-49';
   // FIX #GUARDBUILD (u20261226-44): الرقم ده كان مكتوب بالإيد وثابت على u20261226-7 — لو رقم إصدار السيرفر
   // بقى object فيه build، كل كتابة على كل جهاز كانت هتترفض «النسخة قديمة». دلوقتي بياخد الرقم الحقيقي من الملف.
   function _guardBuild(){
@@ -6813,13 +6819,20 @@ function _tombApplyAll(){
     });
   }catch(e){}
 }
-function _tombLoad(){
-  if(!_fbRTDB) return Promise.resolve();
-  return _fbRTDB.ref('data/shared/_tomb').get().then(function(snap){
-    _TOMB=snap.val()||{};
-    _tombApplyAll();
-    try{ console.log('[TOMB]', Object.keys(_TOMB).map(function(k){ return k+':'+Object.keys(_TOMB[k]||{}).length; }).join(' ')); }catch(e){}
-  }).catch(function(e){ try{ console.warn('tomb load:',e&&e.code); }catch(_){} });
+function _tombLoad(tries){
+  // u20261226-49: الشواهد بقت تتقرأ من الكاش اللي بيتحمّل مع data/shared نفسه
+  // (قراءة data/shared/_tomb لوحدها كانت بتعلّق في بعض الأجهزة فالشواهد تفضل فاضية)
+  tries=(tries==null?0:tries);
+  try{
+    const v=DB.get('_tomb');
+    if(v && typeof v==='object' && Object.keys(v).length){
+      _TOMB=v; _tombApplyAll();
+      try{ console.log('[TOMB]', Object.keys(_TOMB).map(function(k){ return k+':'+Object.keys(_TOMB[k]||{}).length; }).join(' ')); }catch(e){}
+      return Promise.resolve();
+    }
+  }catch(e){}
+  if(tries<5){ setTimeout(function(){ try{ _tombLoad(tries+1); }catch(e){} }, tries===0?1200:(tries*1500)); }
+  return Promise.resolve();
 }
 function _tombGuardList(store, list){
   // فلترة + تسجيل محاولة إرجاع صف محذوف
@@ -30932,7 +30945,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261226-48';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261226-49';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
   var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
