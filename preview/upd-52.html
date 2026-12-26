@@ -5703,6 +5703,7 @@ const DB = {
       }
       let val = KEYED_LIST_KEYS.includes(k) ? _treasuryValToArray(v) : v;
       // u20261226-48: لو جهاز تاني بعت الصف المحذوف تاني، شاهد القبر بيمنعه
+      try{ _tombEnsure(); }catch(e){}
       try{ if(_TOMB[k] && Array.isArray(val)) val=_tombFilterList(k,val); }catch(e){}
       this._c[k] = val;
       try { localStorage.setItem('plp_' + k, JSON.stringify(val)); } catch(e) {}
@@ -6457,7 +6458,7 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261227-52';
+window._plpGuardBuild = 'u20261227-56';
   // FIX #GUARDBUILD (u20261226-44): الرقم ده كان مكتوب بالإيد وثابت على u20261226-7 — لو رقم إصدار السيرفر
   // بقى object فيه build، كل كتابة على كل جهاز كانت هتترفض «النسخة قديمة». دلوقتي بياخد الرقم الحقيقي من الملف.
   function _guardBuild(){
@@ -6831,12 +6832,41 @@ function _tombLoad(tries){
       return Promise.resolve();
     }
   }catch(e){}
-  if(tries<5){ setTimeout(function(){ try{ _tombLoad(tries+1); }catch(e){} }, tries===0?1200:(tries*1500)); }
+  // مفيش في الكاش → جلب مباشر من فايربيز (مرة واحدة كل محاولة)
+  try{ _tombEnsure(); }catch(e){}
+  if(tries<20){ setTimeout(function(){ try{ _tombLoad(tries+1); }catch(e){} }, tries===0?800:3000); }
   return Promise.resolve();
+}
+var _tombFetching=false;
+function _tombEnsure(){
+  // u20261227-55: الثغرة كانت إن الكاش ممكن يبقى فاضي من الشواهد أصلًا (جهاز فتح قبل إضافة الشواهد
+  // أو التحميل الكامل اتخطى) → الشواهد تفضل فاضية للأبد والصف المحذوف يفضل في الكاش.
+  // دلوقتي: كاش → لو فاضي → جلب مباشر من فايربيز وتطبيق فوري.
+  try{
+    if(Object.keys(_TOMB||{}).length) return true;
+    const v=DB.get('_tomb');
+    if(v && typeof v==='object' && Object.keys(v).length){ _TOMB=v; _tombApplyAll(); return true; }
+  }catch(e){}
+  try{
+    if(!_fbRTDB || _tombFetching) return false;
+    _tombFetching=true;
+    _fbRTDB.ref('data/shared/_tomb').once('value').then(function(snap){
+      _tombFetching=false;
+      const v=snap&&snap.val();
+      if(v && typeof v==='object' && Object.keys(v).length){
+        _TOMB=v;
+        try{ DB._c['_tomb']=v; localStorage.setItem('plp__tomb', JSON.stringify(v)); }catch(e){}
+        _tombApplyAll();
+        try{ console.log('[TOMB] fetched live'); }catch(e){}
+      }
+    }).catch(function(e){ _tombFetching=false; try{ console.warn('tomb fetch:',e&&e.code); }catch(_){} });
+  }catch(e){}
+  return false;
 }
 function _tombGuardList(store, list){
   // فلترة + تسجيل محاولة إرجاع صف محذوف
   try{
+    _tombEnsure();
     const f=_tombFilterList(store,list);
     const dropped=(Array.isArray(list)?list.length:0)-(Array.isArray(f)?f.length:0);
     if(dropped>0){ try{ logActivity('resurrect.blocked',{store:store,note:store+': منع رجوع '+dropped+' صف محذوف'}); }catch(e){} }
@@ -30962,9 +30992,9 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-52';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
-  var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
-  var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
+  var PLP_BUILD = 'u20261227-56';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
+  var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
   var RETRY_WHILE_BUSY_MS = 45000;      // إعادة محاولة لو المستخدم في وسط شغل
   var IDLE_BEFORE_AUTO_MS = 15000;      // لازم يكون سايب البرنامج 15 ثانية قبل التحديث التلقائي
@@ -31042,19 +31072,8 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
   function doReload(remote){
     try{
       var a = _attGet(remote);
-      if (a.n >= MAX_TRIES){
-        // u20261227-52: بدل شاشة «اقفل وافتح» — إعادة محاولة تلقائية كل دقيقة
-        _updScreen('<div style="font-size:40px">🔄</div><div style="font-size:17px;font-weight:900;color:#fbbf24;margin:8px 0 6px">التحديث بيحاول تاني</div><div style="font-size:13px;color:#c2cad6;line-height:1.9">المتصفح لسه فاتح النسخة القديمة — هنعيد المحاولة لوحدنا كل دقيقة.</div>');
-        setTimeout(function(){ try{ a.n=0; _attSet(remote,a); location.replace(nonceUrl(remote)); }catch(e){} }, 60000);
-        return;
-      }
-      if (a.last && (Date.now() - a.last) < MIN_TRY_GAP_MS){
-        // u20261227-52b: لو فات أقل من دقيقة، منسيبش الشاشة معلقة — نعيد المحاولة لوحدنا بعد ما الوقت يعدي
-        var wait = MIN_TRY_GAP_MS - (Date.now() - a.last) + 800;
-        log('skip reload — retry in', wait);
-        setTimeout(function(){ try{ doReload(remote); }catch(e){} }, Math.max(2000, wait));
-        return;
-      }
+      if (a.n >= MAX_TRIES){ showHardStop(remote); return; }
+      if (a.last && (Date.now() - a.last) < MIN_TRY_GAP_MS){ log('skip reload — أقل من دقيقة من آخر محاولة'); return; }
       a.n++; a.last = Date.now(); _attSet(remote, a);
       markDone(remote);
       log('إعادة تحميل على الإصدار', remote, 'محاولة', a.n);
@@ -31148,52 +31167,6 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     return null;
   }
 
-  // ===== u20261227-52: تحديث إجباري =====
-  // لو فيه كتابة مش محفوظة → شاشة «احفظ حالًا» ١٥ ثانية بالكتير وبعدها تحديث.
-  // لو مفيش → تحديث فوري من غير انتظار. مفيش شاشة «اقفل وافتح» خالص.
-  var _forceStarted = {};
-  function _updScreen(html){
-    var id='plp-force-upd';
-    var d=document.getElementById(id);
-    if(!d){
-      d=document.createElement('div'); d.id=id;
-      d.setAttribute('style','position:fixed;inset:0;z-index:2147483700;background:rgba(8,10,14,.97);display:flex;align-items:center;justify-content:center;padding:18px;direction:rtl;font-family:Cairo,sans-serif');
-      (document.body||document.documentElement).appendChild(d);
-    }
-    d.innerHTML='<div style="max-width:460px;width:100%;background:#12151b;border:1px solid #c9a84c;border-radius:16px;padding:24px;text-align:center;color:#e8eaf0">'+html+'</div>';
-    return d;
-  }
-  function forceUpdate(remote){
-    if(_forceStarted[remote]) return;
-    _forceStarted[remote]=true;
-    var dirty=false; try{ dirty=isBusy(); }catch(e){}
-    var saving=false; try{ saving=!!window.__plpSaving; }catch(e){}
-    if(saving){
-      _updScreen('<div style="font-size:40px">⏳</div><div style="font-size:17px;font-weight:900;color:#fbbf24;margin:8px 0 6px">بنجهّز التحديث</div><div style="font-size:13px;color:#c2cad6">مستنيين الحفظ يخلص…</div>');
-      var t0=Date.now();
-      var iv=setInterval(function(){
-        var st=false; try{ st=!!window.__plpSaving; }catch(e){}
-        if(!st || Date.now()-t0>6000){ clearInterval(iv); forceUpdate2(remote, dirty); }
-      },300);
-      return;
-    }
-    forceUpdate2(remote, dirty);
-  }
-  function forceUpdate2(remote, dirty){
-    if(dirty){
-      var left=15;
-      _updScreen('<div style="font-size:40px">⚠️</div><div style="font-size:17px;font-weight:900;color:#fbbf24;margin:8px 0 6px">احفظ حالًا — في تحديث للبرنامج</div><div style="font-size:13px;color:#c2cad6;line-height:1.9">فيه نسخة جديدة لازم تتركب. لو لسه بتكتب، احفظ اللي كتبته دلوقتي.<br>التحديث هيتم تلقائي خلال <b id="plp-upd-left">15</b> ثانية.</div>');
-      var iv2=setInterval(function(){
-        left--;
-        var el=document.getElementById('plp-upd-left'); if(el) el.textContent=String(Math.max(left,0));
-        if(left<=0){ clearInterval(iv2); doReload(remote); }
-      },1000);
-      return;
-    }
-    _updScreen('<div style="font-size:40px">🔄</div><div style="font-size:17px;font-weight:900;color:#fbbf24;margin:8px 0 6px">في تحديث — جاري التحديث</div><div style="font-size:13px;color:#c2cad6">الصفحة هتفتح تاني لوحدها بعد لحظة…</div>');
-    setTimeout(function(){ doReload(remote); }, 1500);
-  }
-
   async function check(){
     if (_checking) return null;
     if (Date.now() - _lastCheck < MIN_GAP_MS && _lastCheck) return null;
@@ -31202,9 +31175,12 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
       var remote = await remoteVersion();
       if (!remote){ log('مفيش رقم إصدار منشور — لا حاجة لتحديث'); return null; }
       if (remote === PLP_BUILD){ try{ window._plpUpdateRequired = false; _updReqSince = 0; }catch(e){} try{ _attReset(remote); }catch(e){} hideStaleLock(); removeBanner(); return remote; }
-      if (_vNum(remote) > _vNum(PLP_BUILD)){   // u20261227-52: النسخة اللي عندنا أقدم → تحديث إجباري فوري
+      if (_vNum(remote) > _vNum(PLP_BUILD)){   // النسخة اللي عندنا أقدم → تحديث إجباري
         try{ window._plpUpdateRequired = true; if(!_updReqSince) _updReqSince = Date.now(); }catch(e){}
-        forceUpdate(remote);
+        // FIX #UPD-LOOP: لو استنفدنا المحاولات → وقّف اللف واعرض رسالة واضحة
+        if (_attGet(remote).n >= MAX_TRIES){ showHardStop(remote); return remote; }
+        if (isBusy() || !isIdle()){ showBanner(remote, false); scheduleRetry(); return remote; }
+        showBanner(remote, true);
         return remote;
       }
       if (_vNum(remote) < _vNum(PLP_BUILD)){ return remote; }                          // النسخة المنشورة أقدم → مفيش حجب ومفيش شريط
@@ -31213,6 +31189,9 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
       // FIX #UPD-ONCE: لو النسخة دي اتشافت أو اتقالت «مش دلوقتي» أو اتجرب لها reload في التاب ده
       // → مفيش شريط تاني خالص. بنحدّث في الخلفية بصمت لما يكون الجهاز سايب ولو مفيش فورم مفتوح.
       if (!triedVer(remote) && !isBusy() && isIdle()) doReload(remote); else scheduleRetry();
+      return remote;
+      if (isBusy() || !isIdle()){ showBanner(remote, false); scheduleRetry(); return remote; }
+      showBanner(remote, true);
       return remote;
     }catch(e){ log('check error', e && e.message); return null; }
     finally{ _checking = false; }
@@ -31324,9 +31303,10 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
      
      ═══════════════════════════════════════════════════════════════ -->
 <style>
-#sup-fab{position:fixed;left:18px;bottom:18px;z-index:9600;width:52px;height:52px;border-radius:50%;
-  background:linear-gradient(145deg,#1f6feb,#0b4bb3);color:#fff;border:none;cursor:pointer;font-size:22px;
+#sup-fab{position:fixed;left:28px;bottom:170px;z-index:9600;width:52px;height:52px;border-radius:50%;
+  background:linear-gradient(145deg,#e8c766,#b9902a);color:#1a1405;border:none;cursor:pointer;
   box-shadow:0 6px 18px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-family:'Cairo',sans-serif}
+#sup-fab svg{width:26px;height:26px;display:block}
 #sup-fab:hover{transform:translateY(-2px)}
 #sup-badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#e53935;color:#fff;
   font-size:11px;line-height:20px;text-align:center;padding:0 5px;display:none;font-weight:700}
@@ -31358,10 +31338,11 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 .sup-ib.rec{background:#e53935;color:#fff;animation:supp 1s infinite}
 @keyframes supp{0%,100%{opacity:1}50%{opacity:.55}}
 .sup-note{padding:4px 10px;font-size:10px;color:var(--text3,#9aa1ad);text-align:center;background:var(--bg,#12141a)}
+.sup-share{margin-top:6px;background:linear-gradient(135deg,#25D366,#128C7E);color:#fff;border:none;border-radius:8px;padding:5px 10px;font-family:'Cairo',sans-serif;font-size:11px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
 body.gate-open #sup-fab,body.gate-open #note-fab,body.gate-open #ai-fab{display:none!important}
 body.gate-open #ai-panel.open,body.gate-open #note-quick-panel.open{display:none!important}
 </style>
-<div id="sup-fab" title="الدعم">💬<span id="sup-badge">0</span></div>
+<div id="sup-fab" title="الدعم"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 27v-3a15 15 0 0 1 30 0v3" fill="none" stroke="#1a1405" stroke-width="3.6" stroke-linecap="round"/><rect x="5" y="26" width="9" height="14" rx="4.5" fill="#1a1405"/><rect x="34" y="26" width="9" height="14" rx="4.5" fill="#1a1405"/><path d="M38.5 40c0 3.3-3.4 5.5-8.5 5.5" fill="none" stroke="#1a1405" stroke-width="3.2" stroke-linecap="round"/><circle cx="27.5" cy="45.5" r="2.6" fill="#f3df9a"/></svg><span id="sup-badge">0</span></div>
 <div id="sup-panel">
   <div class="sup-head">
     <b id="sup-title">الدعم الفني</b>
@@ -31380,6 +31361,29 @@ body.gate-open #ai-panel.open,body.gate-open #note-quick-panel.open{display:none
   <input type="file" id="sup-file" accept="image/*" capture="environment" style="display:none">
 </div>
 <script>
+// u20261227-56: مشاركة صورة عبر شيت المشاركة (الملف نفسه) — وبديل واضح لو المتصفح مش بيدعم
+window._plpShareImg=function(dataUrl, name, phone){
+  try{
+    var parts=String(dataUrl||'').split(',');
+    var bin=atob(parts[1]||''); var arr=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+    var mime=(parts[0].match(/data:([^;]+)/)||[])[1]||'image/jpeg';
+    var blob=new Blob([arr],{type:mime});
+    var file=new File([blob],(name||'image')+'.jpg',{type:mime});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      return navigator.share({files:[file]}).catch(function(){});
+    }
+  }catch(e){}
+  // بديل: تنزيل + واتساب برقم العميل (لو موجود) + تنبيه يشرح الخطوة
+  try{
+    var a=document.createElement('a'); a.href=dataUrl; a.download=(name||'image')+'.jpg';
+    document.body.appendChild(a); a.click(); a.remove();
+    try{ toast('📥 الصورة اتنزلت — اربطها من المعرض في واتساب','ok'); }catch(e){}
+    var p=String(phone||'').replace(/\D/g,'');
+    if(p){ if(p.indexOf('0')===0) p='2'+p; window.open('https://wa.me/'+p,'_blank','noopener'); }
+  }catch(e){}
+};
+
 (function(){
   'use strict';
   var ROOT='support/threads';   // المسار النهائي بعد ما قواعد فايربيز تسمح
@@ -31402,7 +31406,7 @@ body.gate-open #ai-panel.open,body.gate-open #note-quick-panel.open{display:none
       var mine=(m.from==='admin'&&isAdmin())||(m.from==='user'&&!isAdmin());
       var who=m.from==='admin'?('الإدارة'+(m.by?' — '+m.by:'')):(m.by||'موظف');
       var body='';
-      if(m.type==='image'&&m.media) body='<img src="'+esc2(m.media)+'" alt="صورة">';
+      if(m.type==='image'&&m.media) body='<img src="'+esc2(m.media)+'" alt="صورة"><button class="sup-share" data-share="'+msgs.indexOf(m)+'">📤 مشاركة</button>';
       else if(m.type==='audio'&&m.media) body='<audio controls preload="none" src="'+esc2(m.media)+'"></audio>';
       else body=esc2(m.text||'');
       var tick=(mine?(' · '+(m.readBy&&Object.keys(m.readBy).length?'✓✓':'✓')):'');
@@ -31410,6 +31414,13 @@ body.gate-open #ai-panel.open,body.gate-open #note-quick-panel.open{display:none
              '<span class="meta">'+fmtT(m.ts||0)+tick+'</span></div>';
     }).join('');
     box.scrollTop=box.scrollHeight;
+    Array.prototype.forEach.call(box.querySelectorAll('[data-share]'),function(b){
+      b.onclick=function(ev){
+        ev.stopPropagation();
+        var mm=msgs[+b.getAttribute('data-share')];
+        if(mm&&mm.media) window._plpShareImg(mm.media,'شات-'+((me&&me.name)||''),'');
+      };
+    });
     markRead();
   }
   function markRead(){
@@ -31588,6 +31599,7 @@ body.gate-open #ai-panel.open,body.gate-open #note-quick-panel.open{display:none
       new MutationObserver(function(){ syncGate(); }).observe(document.body,{childList:true});
     }catch(e){}
     setInterval(syncGate,800);
+    setInterval(function(){ try{ _tombEnsure(); }catch(e){} }, 30000);
   }
   var tries=0;
   var iv=setInterval(function(){ init(); if(inited||++tries>240) clearInterval(iv); },500);
