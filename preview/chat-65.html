@@ -27543,7 +27543,12 @@ function _cardSendNow(key,it){
           CARD_CHAT_ROOMS.forEach(function(room){
             _chatPost(room,{id:'c_'+ts.toString(36)+Math.random().toString(36).slice(2,5),from:'admin',by:'النظام — كارت',type:'image',media:cu,ts:ts,readBy:{},cardMeta:{client:it.client,day:it.day,type:it.type,caseNums:caseNums}});
           });
-          try{ _ackWrite('doc', it.day+'|'+it.client, {client:it.client, day:it.day, caseIds:caseNums}); }catch(e){}
+          try{
+            var _ak=_ackMap()[_ackKey('doc', it.day+'|'+it.client)]||{};
+            var _prev=(_ak.caseIds||[]).map(String);
+            caseNums.forEach(function(c){ if(_prev.indexOf(String(c))<0) _prev.push(String(c)); });
+            _ackWrite('doc', it.day+'|'+it.client, {client:it.client, day:it.day, caseIds:_prev});
+          }catch(e){}
         });
         if((it.rows||[]).length>CARD_MAX_ROWS){
           _fbRTDB.ref('support/cardq/'+key).update({rows:(it.rows||[]).slice(CARD_MAX_ROWS),dueAt:Date.now()+CARD_DELAY_MS,askedAt:0,answer:null}).catch(function(){});
@@ -31686,7 +31691,10 @@ window._plpShareImg=function(dataUrl, name, phone){
         try{
           var _cm=mm&&mm.cardMeta;
           if(_cm&&_cm.client&&_cm.day&&_cm.caseNums&&_cm.caseNums.length){
-            _ackWrite('doc', _cm.day+'|'+_cm.client, {client:_cm.client, day:_cm.day, caseIds:_cm.caseNums, src:'chat-share'});
+            var _ak2=_ackMap()[_ackKey('doc', _cm.day+'|'+_cm.client)]||{};
+            var _p2=(_ak2.caseIds||[]).map(String);
+            (_cm.caseNums||[]).forEach(function(c){ if(_p2.indexOf(String(c))<0) _p2.push(String(c)); });
+            _ackWrite('doc', _cm.day+'|'+_cm.client, {client:_cm.client, day:_cm.day, caseIds:_p2, src:'chat-share'});
           }
         }catch(e){}
       };
