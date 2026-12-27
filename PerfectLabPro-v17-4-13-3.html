@@ -31180,7 +31180,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-71';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-72';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -32145,7 +32145,14 @@ window._plpShareImg=function(dataUrl, name, phone){
   ];
   var items={}, cur='acc', ref=null, synced=false, seedTries=0, rebindTries=0, retryTimer=null;
 
-  function isAdmin(){ try{ return !!(window._currentUser && window._currentUser.role==='admin'); }catch(e){ return false; } }
+  // u20261227-72: على أجهزة كتير window._currentUser مش بيكون متحدد بعد إعادة التحميل
+  // (الجلسة محفوظة في localStorage.plp_session)، فكانت أزرار الحالة بتختفي عن الأدمن.
+  function whoami(){
+    try{ if(window._currentUser && window._currentUser.role) return window._currentUser; }catch(e){}
+    try{ var s=JSON.parse(localStorage.getItem('plp_session')||'null'); if(s && s.role) return s; }catch(e){}
+    return null;
+  }
+  function isAdmin(){ var u=whoami(); return !!(u && u.role==='admin'); }
   function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
   function fmt(ms){ if(!ms) return ''; var d=new Date(ms); function p(n){ return n<10?('0'+n):(''+n); } return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear(); }
 
@@ -32208,7 +32215,7 @@ window._plpShareImg=function(dataUrl, name, phone){
     if(!isAdmin()){ try{ toast('تغيير الحالة للأدمن بس','err'); }catch(e){} return; }
     if(typeof _fbRTDB==='undefined' || !_fbRTDB){ try{ toast('مفيش اتصال بفايربيز دلوقتي','err'); }catch(e){} return; }
     var by='';
-    try{ by=(window._currentUser && (window._currentUser.name||window._currentUser.uname))||''; }catch(e){}
+    try{ var u=whoami(); by=(u && (u.name||u.uname))||''; }catch(e){}
     try{
       _fbRTDB.ref('data/shared/issues/items/'+id).update({s:status,up:Date.now(),by:by})
         .then(function(){ try{ toast('اتحفظ','ok'); }catch(e){} })
