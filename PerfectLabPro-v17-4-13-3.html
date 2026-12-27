@@ -5446,6 +5446,11 @@ const DB = {
   set(k, v) {
     if(window._writeGuard && ['archive','proof','dafter','treasury','purchases','clients','settlements','sup_payments','payrollTransfers'].indexOf(k)>=0 && !window._writeGuard(k)) return;
     if(k === 'notif_log'){ _saveNotifLog(v, {wholeArray:true}); return; }
+    try{
+      var _pl=Array.isArray(this._c[k])?this._c[k].filter(Boolean).length:0;
+      var _nl=Array.isArray(v)?v.filter(Boolean).length:0;
+      if(window._plpNoteLocalWrite) window._plpNoteLocalWrite(k, Math.max(0,_pl-_nl));
+    }catch(e){}
     this._c[k] = v;
     if(k==='treasury'||k==='archive'||k==='delegates'||k==='settlements'||k==='payrollTransfers'){if(typeof _pubDgStmtSoon==='function')_pubDgStmtSoon();}
     try { localStorage.setItem('plp_' + k, JSON.stringify(v)); } catch(e) {}
@@ -6500,6 +6505,30 @@ window._plpGuardBuild = 'u20261227-61';
     setTimeout(_go, 1500);
     return false;
   }
+  // u20261227-74: الحارس كان بيرفض بسبب فرق ناتج من عمليات نفس التاب (نقل حالات
+  // للبروفة→الأرشيف مثلاً) قبل ما العدد المؤقت يتجدد. بقى بيعرف كام صف التاب ده
+  // شاله بنفسه من آخر قراءة للسيرفر، والفرق المطابق لعملياتنا بيعدي.
+  window._plpLocalRemovals = {};
+  window._plpNoteLocalWrite = function(key, removed){
+    try{
+      window._plpLocalRemovals = window._plpLocalRemovals || {};
+      window._plpLocalRemovals[key] = (window._plpLocalRemovals[key]||0) + (removed||0);
+    }catch(e){}
+  };
+  window._plpVerifyCount = function(key, memLen){
+    try{
+      if(typeof _fbRTDB==='undefined' || !_fbRTDB) return;
+      _fbRTDB.ref('data/shared/'+key).get().then(function(sn){
+        var n=countOf(sn&&sn.val&&sn.val());
+        window._plpServerCounts[key]=n;
+        if(n > memLen){
+          try{ console.warn('[GUARD] real-loss',key,n,'>',memLen); }catch(e){}
+          try{ logActivity('guard.real-loss',{note:key+' '+n+'>'+memLen}); }catch(e){}
+          try{ if(window._plpLocalRemovals) window._plpLocalRemovals[key]=0; }catch(e){}
+        }
+      }).catch(function(){});
+    }catch(e){}
+  };
   window._writeGuard = function(key){
     try{
       if(window.__plpGuardBypass) return true;       if(window._plpUpdateRequired) return refuse('update-required');
@@ -6509,7 +6538,18 @@ window._plpGuardBuild = 'u20261227-61';
       if(last && (Date.now()-last) > STALE_MS) return refuse('stale-tab');
       var sc=window._plpServerCounts||{};
       var mem=DB._c?DB._c[key]:null;
-      if(Array.isArray(mem) && sc[key]!=null && sc[key] > mem.length) return refuse('server-has-more:'+key+' '+sc[key]+'>'+mem.length);
+      if(Array.isArray(mem) && sc[key]!=null && sc[key] > mem.length){
+        var _diff=sc[key]-mem.length;
+        var _rem=(window._plpLocalRemovals&&window._plpLocalRemovals[key])||0;
+        var _pend=(typeof DB!=='undefined'&&DB._wt&&DB._wt[key])?1:0;
+        // الفرق مطابق لصفوف شالها التاب ده بنفسه (أو فيه كتابة معلّقة) → نسمح
+        if(_pend || _diff<=_rem){
+          window._plpServerCounts[key]=mem.length;
+          window._plpVerifyCount(key, mem.length);
+          return true;
+        }
+        return refuse('server-has-more:'+key+' '+sc[key]+'>'+mem.length);
+      }
       return true;
     }catch(e){ return true; }
   };
@@ -6520,7 +6560,13 @@ window._plpGuardBuild = 'u20261227-61';
       if(s && bnum(_guardBuild()) < bnum(s)) return refuse('build-outdated');
       var last=+(window._plpLastServerSync||0);
       if(last && (Date.now()-last) > STALE_MS) return refuse('stale-tab');
-      if(serverCount > memLen) return refuse('server-has-more:'+key+' '+serverCount+'>'+memLen);
+      if(serverCount > memLen){
+        var _d2=serverCount-memLen;
+        var _r2=(window._plpLocalRemovals&&window._plpLocalRemovals[key])||0;
+        var _p2=(typeof DB!=='undefined'&&DB._wt&&DB._wt[key])?1:0;
+        if(_p2 || _d2<=_r2){ window._plpVerifyCount(key, memLen); return true; }
+        return refuse('server-has-more:'+key+' '+serverCount+'>'+memLen);
+      }
       return true;
     }catch(e){ return true; }
   };
@@ -6540,6 +6586,7 @@ window._plpGuardBuild = 'u20261227-61';
         ['archive','proof','dafter','treasury','purchases'].forEach(function(k){
           _fbRTDB.ref('data/shared/'+k).get().then(function(s2){
             window._plpServerCounts[k]=countOf(s2&&s2.val&&s2.val());
+            try{ window._plpLocalRemovals=window._plpLocalRemovals||{}; window._plpLocalRemovals[k]=0; }catch(e){}
           }).catch(function(){});
         });
       }).catch(function(){});
@@ -6890,6 +6937,7 @@ function _tombGuardList(store, list){
 
 function _listRowWrite(key, list, delIds){
   if(window._writeGuard && !window._writeGuard(key)) return Promise.resolve();
+  try{ if(window._plpNoteLocalWrite) window._plpNoteLocalWrite(key,(delIds||[]).length); }catch(e){}
   // u20261226-48: الصفوف اللي عليها شاهد قبر مبتترجعش مهما كان التاب قديم
   list=_tombGuardList(key, list||[]);
   DB._c[key]=list;
@@ -6925,6 +6973,7 @@ function _listRowWrite(key, list, delIds){
 }
 function _dafterRowWrite(list, delIds){
   if(window._writeGuard && !window._writeGuard('dafter')) return Promise.resolve();
+  try{ if(window._plpNoteLocalWrite) window._plpNoteLocalWrite('dafter',(delIds||[]).length); }catch(e){}
   // u20261226-48: الصفوف اللي عليها شاهد قبر مبتترجعش
   list=_tombGuardList('dafter', list||[]);
   const upd={};
@@ -31180,7 +31229,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-73';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-74';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
