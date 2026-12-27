@@ -6965,7 +6965,7 @@ function _listRowWrite(key, list, delIds){
   const ref=_fbRTDB.ref('data/shared/'+key);
   return ref.once('value').then(snap=>{
     const cur=snap.val()||{};
-    // u20261227-86: قفل التعديل بعد الأرشفة — أي تغيير في بيانات حالة مؤرشفة بيترفض على غير الأدمن
+    // u20261227-87: قفل التعديل بعد الأرشفة — أي تغيير في بيانات حالة مؤرشفة بيترفض على غير الأدمن
     try{ if(window._archWriteGuard && !window._archWriteGuard(key,cur,list)) return; }catch(e){}
     // u20261226-48: أي صف على السيرفر ومش في القايمة الجديدة ومش مطلوب حذفه = ضاع، وبيتسجل فورًا
     try{
@@ -11409,7 +11409,7 @@ function saveDafter(){
   const noteNameVal=document.getElementById('df-notename').value;
   // ===== حماية دائمة: منع تكرار رقم الحالة (مثل 45/6) عبر دفتر اليومية/البروفه/الأرشيف =====
   const caseNo=_extractCaseNo(noteNameVal);
-  // u20261227-86: منع الصنف المدموج من البداية (إدخال جديد بس)
+  // u20261227-87: منع الصنف المدموج من البداية (إدخال جديد بس)
   try{
     if(!_dfId && window._mergedItemCheck){
       var _mm=window._mergedItemCheck({product:product,noteName:noteNameVal,notes:document.getElementById('df-notes').value,price:price,caseNo:caseNo,client:client});
@@ -13998,7 +13998,7 @@ function arcF(f,el){_arcF=f;renderArchive()}
 function returnToProof(){
   if(!can('archive.back')){toast('ليس لديك صلاحية الإرجاع للبروفه','err');return;}
   const ids=getSel('archive-tb');if(!ids.length){toast('اختر حالة أولاً','err');return}
-  // u20261227-86: الحالة المؤرشفة مقفولة — الإرجاع للبروفه بإذن الإدارة
+  // u20261227-87: الحالة المؤرشفة مقفولة — الإرجاع للبروفه بإذن الإدارة
   try{ if(window._archReturnGuard && !window._archReturnGuard(ids)) return; }catch(e){}
   // FIX #REDO-PAY-FACTOR: نفس منطق إرجاع الدفتر — قرار يدوي لكامل/نص الثمن لكل عملية إرجاع.
   const pfIn=prompt('نسبة أجر الفنيين لهذه الإعادة:\nاكتب 1 لكامل الثمن، أو 0.5 لنص الثمن','1');
@@ -19379,7 +19379,7 @@ function previewSample(type){
 // ================================================================
 // TECHNICIAN REPORT SYSTEM
 // ================================================================
-const TECH_STAGES=['تصميم','خراطة','بورسلين','تفنيش','زيركون','تقويم','متحرك'];  // u20261227-86: الليزر مش أجر فني
+const TECH_STAGES=['تصميم','خراطة','بورسلين','تفنيش','زيركون','تقويم','متحرك'];  // u20261227-87: الليزر مش أجر فني
 
 function initTechRepFilters(){
   // populate tech dropdown — preserve current selection
@@ -19398,7 +19398,7 @@ function initTechRepFilters(){
   if(toEl&&!toEl.value)toEl.value=todayStr;
 }
 
-const _TECH_STAGES=['تصميم زيركون','تصميم زيركون زراعة','خراطة','بناء زيركون','تفنيش زيركون','تصميم معدن','تصميم معدن زراعة','تفنيش معدن','بناء بورسلين','تقويم','متحرك'];  // u20261227-86: الليزر مش أجر فني
+const _TECH_STAGES=['تصميم زيركون','تصميم زيركون زراعة','خراطة','بناء زيركون','تفنيش زيركون','تصميم معدن','تصميم معدن زراعة','تفنيش معدن','بناء بورسلين','تقويم','متحرك'];  // u20261227-87: الليزر مش أجر فني
 function getRate(stage,techName,productName){
   // FIX #TECH-PERSONAL-RATES: السعر الشخصي لكل فني له الأولوية المطلقة. السعر العام (techRates)
   // يُستخدم فقط كحل احتياطي لفنيين قدامى لسه معندهمش جدول أسعار شخصي مُسجَّل (توافقية مع بيانات قديمة).
@@ -31358,7 +31358,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-86';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-87';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -32579,7 +32579,7 @@ window._plpShareImg=function(dataUrl, name, phone){
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
 })();
 </script>
-<!-- ===== u20261227-86: بوابة المشاكل المفتوحة + قفل بموافقة الإدارة ===== -->
+<!-- ===== u20261227-87: بوابة المشاكل المفتوحة + قفل بموافقة الإدارة ===== -->
 <script>
 /* شاشة إجبار على الرد (نسخة ٨٦)
    - بتفتح لصاحب المشاكل المفتوحة (آخر ٢٤ ساعة) — الأدمن مش بيتحجب.
@@ -32979,7 +32979,7 @@ window._plpShareImg=function(dataUrl, name, phone){
     }catch(e){}
   }
 
-  // u20261227-86: تنزيل المحتوى النهائي مرة واحدة (يقفل البنود القديمة ويكتب الـ٨ بنود الجديدة)
+  // u20261227-87: تنزيل المحتوى النهائي مرة واحدة (يقفل البنود القديمة ويكتب الـ٨ بنود الجديدة)
   var _seeded=false;
   function seedFinal(){
     if(NOWRITE || _seeded || !_fbRTDB) return;
@@ -32989,7 +32989,8 @@ window._plpShareImg=function(dataUrl, name, phone){
         var cur=sn.val();
         if(cur && cur.v==='final-1') return;
         var upd={};
-        Object.keys(items||{}).forEach(function(k){ upd['items/'+k+'/s']='done'; upd['items/'+k+'/up']=Date.now(); });
+        var _fin={}; FINAL_ITEMS.forEach(function(it){ _fin[it.id]=1; });
+        Object.keys(items||{}).forEach(function(k){ if(_fin[k]) return; upd['items/'+k+'/s']='done'; upd['items/'+k+'/up']=Date.now(); });
         FINAL_ITEMS.forEach(function(it){
           upd['items/'+it.id]={id:it.id, g:it.g, t:it.t, s:'open', ts:Date.now(), by:'النظام'};
         });
@@ -33048,7 +33049,7 @@ window._plpShareImg=function(dataUrl, name, phone){
 })();
 </script>
 
-<!-- ===== u20261227-86: قفل التعديل بعد الأرشفة ===== -->
+<!-- ===== u20261227-87: قفل التعديل بعد الأرشفة ===== -->
 <script>
 /* أي حالة مؤرشفة = read-only. التعديل مرفوض برسالة «الحالة مؤرشفة — التعديل بإذن الإدارة».
    الأدمن (أحمد/مريم) بس يقدر يفتح التعديل، والفتح/القفل بيتسجل في سجل النشاط. */
@@ -33146,7 +33147,7 @@ window._plpShareImg=function(dataUrl, name, phone){
 })();
 </script>
 
-<!-- ===== u20261227-86: منع الصنف المدموج من البداية ===== -->
+<!-- ===== u20261227-87: منع الصنف المدموج من البداية ===== -->
 <script>
 /* لو حد حاول يسجل صنفين في بند واحد (زرعة جوه بورسلين، أو صنفين بسعر واحد) — الحفظ يترفض
    برسالة واضحة. بيطبق على الإدخال الجديد بس — مفيش أي لمس للحالات القديمة. */
@@ -33202,7 +33203,7 @@ window._plpShareImg=function(dataUrl, name, phone){
 })();
 </script>
 
-<!-- ===== u20261227-86: إضافة بند يدوي في لوحة المشاكل (أدمن) ===== -->
+<!-- ===== u20261227-87: إضافة بند يدوي في لوحة المشاكل (أدمن) ===== -->
 <script>
 (function(){
   'use strict';
