@@ -31169,7 +31169,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-67';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-68';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -31916,7 +31916,14 @@ window._plpShareImg=function(dataUrl, name, phone){
         pn.style.height=h2+'px'; pn.style.maxHeight=h2+'px';
       }
       var msgs=document.getElementById('sup-msgs');
-      if(msgs){ try{ msgs.scrollTop=msgs.scrollHeight; }catch(e){} }
+      if(msgs){
+        try{
+          // u20261227-68: fitPanel بتتنادى كل ثانيتين من placeFab — ممنوع ترمي السكرول لتحت
+          // إلا لو المستخدم قريب من الآخر أو طالب نزول صريح (فتح الشات / إرسال رسالة منه)
+          var _nb=(msgs.scrollHeight-msgs.scrollTop-msgs.clientHeight)<70;
+          if(_nb||_scrollForce){ msgs.scrollTop=msgs.scrollHeight; _scrollForce=false; }
+        }catch(e){}
+      }
     }catch(e){}
   }
 
