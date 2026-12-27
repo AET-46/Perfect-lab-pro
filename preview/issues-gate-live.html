@@ -32589,6 +32589,11 @@ window._plpShareImg=function(dataUrl, name, phone){
     ADMINVIEW=/[?&]gate=admin/.test(location.search);
   }catch(e){}
   var items={}, users={}, offFlag=false, started=false, tick=null, alertTimer=null, lastAlert=0;
+  // بيانات عرض في وضع المعاينة بس (مفيش أي كتابة على فايربيز)
+  function demoUsers(){
+    return {'بسمه':{user:'بسمه',state:'locked',lockedAt:Date.now()-35*60000,itemTitle:'ابانوب — دفعتين ١٧٩٠ ج، الصح واحدة. زيادة ١٧٩٠ ج.',itemId:'acc_abanoub'},
+            'سارة':{user:'سارة',state:'pending',lockedAt:Date.now()-80*60000,answeredAt:Date.now()-10*60000,answerText:'هحذفها أنا',itemTitle:'عاطف — دفعتين ٤٠٠٠ ج يوم ٣٠/٨، الصح واحدة',itemId:'acc_atef'}};
+  }
   var HOUR=3600000, DAY=24*HOUR, WINDOW_MS=24*HOUR;
   function H1(){ return NOWRITE?30000:HOUR; }
   function D1(){ return NOWRITE?60000:DAY; }
@@ -32884,6 +32889,7 @@ window._plpShareImg=function(dataUrl, name, phone){
       },function(){});
       _fbRTDB.ref('data/shared/issuesGate').on('value',function(snap){
         var v=snap.val()||{}; offFlag=(v&&v.off===true); users=(v&&v.users)||{};
+        if(NOWRITE && ADMINVIEW && !Object.keys(users).length) users=demoUsers();
         if(!started) return;
         render(); renderFab(); paintWarn();
         if(document.getElementById(PANEL_ID)) renderPanel();
@@ -32893,11 +32899,6 @@ window._plpShareImg=function(dataUrl, name, phone){
   }
   function boot(){
     if(started) return; started=true;
-    // بيانات عرض في وضع المعاينة بس (مفيش أي كتابة)
-    if(NOWRITE && ADMINVIEW){
-      users={'بسمه':{user:'بسمه',state:'locked',lockedAt:Date.now()-35*60000,itemTitle:'ابانوب — دفعتين ١٧٩٠ ج، الصح واحدة. زيادة ١٧٩٠ ج.',itemId:'acc_abanoub'},
-             'سارة':{user:'سارة',state:'pending',lockedAt:Date.now()-80*60000,answeredAt:Date.now()-10*60000,answerText:'هحذفها أنا',itemTitle:'عاطف — دفعتين ٤٠٠٠ ج يوم ٣٠/٨، الصح واحدة',itemId:'acc_atef'}};
-    }
     listen(); render(); renderFab();
     var tries=0;
     var t=setInterval(function(){ tries++; if(listen()||tries>240) clearInterval(t); },1500);
