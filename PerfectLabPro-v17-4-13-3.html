@@ -6492,7 +6492,8 @@ window._plpGuardBuild = 'u20261227-61';
     try{ toast('⛔ مش هينفع تحفظ — النسخة قديمة أو التاب مفتوح من زمان. جاري التحديث…','err'); }catch(e){}
     try{ console.warn('[GUARD]',reason,'| local',window._plpGuardBuild,'| server',srvBuild()); }catch(e){}
     // FIX #GUARD-LOG (u20261226-39): كل رفض بيتسجل في سجل النشاط — كان بيضيع في الكونسول ومحدش يعرف سببه
-    try{ logActivity('guard.blocked',{note:String(reason).slice(0,140)}); }catch(e){}
+    // u20261227-75: رقم النسخة في السجل عشان نعرف الرفض جاي من تاب قديم ولا من فقد حقيقي
+    try{ logActivity('guard.blocked',{note:String(reason).slice(0,140),build:_guardBuild(),srv:srvBuild()}); }catch(e){}
     // FIX #NO-RELOAD-WHILE-WRITING (u20261226-39): ممنوع reload والتاب فيه كتابة معلّقة —
     // كان بيقطع كتابة الأرشيف الكبيرة في النص بعد ما الصف اتشال من المصدر.
     var _tries=0;
@@ -6523,7 +6524,7 @@ window._plpGuardBuild = 'u20261227-61';
         window._plpServerCounts[key]=n;
         if(n > memLen){
           try{ console.warn('[GUARD] real-loss',key,n,'>',memLen); }catch(e){}
-          try{ logActivity('guard.real-loss',{note:key+' '+n+'>'+memLen}); }catch(e){}
+          try{ logActivity('guard.real-loss',{note:key+' '+n+'>'+memLen,build:(typeof _guardBuild==='function'?_guardBuild():'')}); }catch(e){}
           try{ if(window._plpLocalRemovals) window._plpLocalRemovals[key]=0; }catch(e){}
         }
       }).catch(function(){});
@@ -31229,7 +31230,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-74';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-75';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
