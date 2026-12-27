@@ -1818,7 +1818,7 @@ body.theme-glass .ph h2{color:var(--blue2)}
           <div style="display:none" id="tr-rep-rates">
             <input id="rate-تصميم زيركون" type="number" value="20"><input id="rate-خراطة" type="number" value="25">
             <input id="rate-بناء زيركون" type="number" value="35"><input id="rate-تفنيش زيركون" type="number" value="25">
-            <input id="rate-تصميم معدن" type="number" value="20"><input id="rate-ليزر" type="number" value="20">
+            <input id="rate-تصميم معدن" type="number" value="20">
             <input id="rate-تفنيش معدن" type="number" value="25"><input id="rate-بناء بورسلين" type="number" value="30">
             <input id="rate-تقويم" type="number" value="40"><input id="rate-متحرك" type="number" value="45">
           </div>
@@ -4873,7 +4873,6 @@ body.theme-glass .ph h2{color:var(--blue2)}
       <div class="three-col">
         <div class="fg"><label>تصميم معدن</label><input id="tc-rate-تصميم معدن" type="number" min="0" value="0"></div>
         <div class="fg"><label>تصميم معدن زراعة</label><input id="tc-rate-تصميم معدن زراعة" type="number" min="0" value="0"></div>
-        <div class="fg"><label>ليزر</label><input id="tc-rate-ليزر" type="number" min="0" value="0"></div>
         <div class="fg"><label>تفنيش معدن</label><input id="tc-rate-تفنيش معدن" type="number" min="0" value="0"></div>
         <div class="fg"><label>بناء بورسلين</label><input id="tc-rate-بناء بورسلين" type="number" min="0" value="0"></div>
       </div>
@@ -6966,6 +6965,8 @@ function _listRowWrite(key, list, delIds){
   const ref=_fbRTDB.ref('data/shared/'+key);
   return ref.once('value').then(snap=>{
     const cur=snap.val()||{};
+    // u20261227-86: قفل التعديل بعد الأرشفة — أي تغيير في بيانات حالة مؤرشفة بيترفض على غير الأدمن
+    try{ if(window._archWriteGuard && !window._archWriteGuard(key,cur,list)) return; }catch(e){}
     // u20261226-48: أي صف على السيرفر ومش في القايمة الجديدة ومش مطلوب حذفه = ضاع، وبيتسجل فورًا
     try{
       const _lost=_lostRows(key,cur,list,delIds);
@@ -11408,6 +11409,14 @@ function saveDafter(){
   const noteNameVal=document.getElementById('df-notename').value;
   // ===== حماية دائمة: منع تكرار رقم الحالة (مثل 45/6) عبر دفتر اليومية/البروفه/الأرشيف =====
   const caseNo=_extractCaseNo(noteNameVal);
+  // u20261227-86: منع الصنف المدموج من البداية (إدخال جديد بس)
+  try{
+    if(!_dfId && window._mergedItemCheck){
+      var _mm=window._mergedItemCheck({product:product,noteName:noteNameVal,notes:document.getElementById('df-notes').value,price:price,caseNo:caseNo,client:client});
+      if(!_mm && window._mergedSamePrice) _mm=window._mergedSamePrice({product:product,price:price,caseNo:caseNo});
+      if(_mm){ toast(_mm,'err'); return; }
+    }
+  }catch(e){}
   if(caseNo){
     const dup=_findDuplicateCaseNo(caseNo,_dfId);
     if(dup){
@@ -13989,6 +13998,8 @@ function arcF(f,el){_arcF=f;renderArchive()}
 function returnToProof(){
   if(!can('archive.back')){toast('ليس لديك صلاحية الإرجاع للبروفه','err');return;}
   const ids=getSel('archive-tb');if(!ids.length){toast('اختر حالة أولاً','err');return}
+  // u20261227-86: الحالة المؤرشفة مقفولة — الإرجاع للبروفه بإذن الإدارة
+  try{ if(window._archReturnGuard && !window._archReturnGuard(ids)) return; }catch(e){}
   // FIX #REDO-PAY-FACTOR: نفس منطق إرجاع الدفتر — قرار يدوي لكامل/نص الثمن لكل عملية إرجاع.
   const pfIn=prompt('نسبة أجر الفنيين لهذه الإعادة:\nاكتب 1 لكامل الثمن، أو 0.5 لنص الثمن','1');
   if(pfIn===null)return;
@@ -19368,7 +19379,7 @@ function previewSample(type){
 // ================================================================
 // TECHNICIAN REPORT SYSTEM
 // ================================================================
-const TECH_STAGES=['تصميم','خراطة','ليزر','بورسلين','تفنيش','زيركون','تقويم','متحرك'];
+const TECH_STAGES=['تصميم','خراطة','بورسلين','تفنيش','زيركون','تقويم','متحرك'];  // u20261227-86: الليزر مش أجر فني
 
 function initTechRepFilters(){
   // populate tech dropdown — preserve current selection
@@ -19387,7 +19398,7 @@ function initTechRepFilters(){
   if(toEl&&!toEl.value)toEl.value=todayStr;
 }
 
-const _TECH_STAGES=['تصميم زيركون','تصميم زيركون زراعة','خراطة','بناء زيركون','تفنيش زيركون','تصميم معدن','تصميم معدن زراعة','ليزر','تفنيش معدن','بناء بورسلين','تقويم','متحرك'];
+const _TECH_STAGES=['تصميم زيركون','تصميم زيركون زراعة','خراطة','بناء زيركون','تفنيش زيركون','تصميم معدن','تصميم معدن زراعة','تفنيش معدن','بناء بورسلين','تقويم','متحرك'];  // u20261227-86: الليزر مش أجر فني
 function getRate(stage,techName,productName){
   // FIX #TECH-PERSONAL-RATES: السعر الشخصي لكل فني له الأولوية المطلقة. السعر العام (techRates)
   // يُستخدم فقط كحل احتياطي لفنيين قدامى لسه معندهمش جدول أسعار شخصي مُسجَّل (توافقية مع بيانات قديمة).
@@ -31347,7 +31358,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-85';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-86';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -32568,6 +32579,684 @@ window._plpShareImg=function(dataUrl, name, phone){
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
 })();
 </script>
+<!-- ===== u20261227-86: بوابة المشاكل المفتوحة + قفل بموافقة الإدارة ===== -->
+<script>
+/* شاشة إجبار على الرد (نسخة ٨٦)
+   - بتفتح لصاحب المشاكل المفتوحة (آخر ٢٤ ساعة) — الأدمن مش بيتحجب.
+   - «تأجيل» باختيارين: ساعة / يوم — مرة واحدة بس.
+   - بعد التأجيل: ساعة أخيرة، تنبيه مستمر (بانر + عدّاد + تنبيه كل ٥ دقايق).
+   - بعدها: قفل كامل للسيستم لحد ما **الأدمن يفتحه بنفسه** من تاب «الحسابات المقفولة».
+   - لما ترد وهي مقفولة: حالتها تبقى «مستني موافقة أحمد» وتظهر للأدمن بزرار «افتح».
+   - صفر تعديل في بيانات الشغل — الرد بيتسجل على البند نفسه + حالة القفل في issuesGate.
+   - إيقاف: localStorage.plpIssuesGate='off' أو data/shared/issuesGate/off=true
+   - معاينة: ?gate=force (مفيش كتابة + أوقات مضغوطة) · ?gate=admin (فتح تاب المقفولين) */
+(function(){
+  'use strict';
+  var GATE_ID='plp-issues-gate', WARN_ID='plp-gate-warn', PANEL_ID='plp-lock-panel', FAB_ID='plp-lock-fab';
+  var FORCED=false, NOWRITE=false, ADMINVIEW=false;
+  try{
+    FORCED=/[?&]gate=(1|force)/.test(location.search);
+    NOWRITE=/[?&]gate=force/.test(location.search);
+    ADMINVIEW=/[?&]gate=admin/.test(location.search);
+  }catch(e){}
+  // المحتوى النهائي (٣ بنود) — في وضع المعاينة بس، على اللايف البنود بتيجي من فايربيز
+  var FINAL_ITEMS=[
+    {id:'acc_khaled', g:'حسابات', t:'خالد — دفعة ٢,٠٥٠ ج بنكي مسجلة مرتين في دفعات المورد: أساسية وبديلة بعد إلغاء الأولى. الخزنة اتصلحت، ودفعات المورد لسه مرتين، فرصيده مدفوع زيادة ١٤٧ ج بدل إن له ١,٩٠٣ ج.'},
+    {id:'acc_atef', g:'حسابات', t:'عاطف — دفعتين ٤,٠٠٠ ج يوم ٣٠/٨ في دفعات المورد، والصح واحدة. زيادة ٤,٠٠٠ ج.'},
+    {id:'acc_abanoub', g:'حسابات', t:'ابانوب — دفعتين ١,٧٩٠ ج، والصح واحدة. زيادة ١,٧٩٠ ج.'},
+    {id:'acc_hossam', g:'حسابات', t:'حسام بيرات — دفعة ٧,٩٦٥ ج يوم ٢٩/٨ وفواتيره ٤,١٥٠ ج يوم ٢٤/١١. الفرق ٣,٨١٥ ج.'},
+    {id:'case_dec', g:'أرقام حالات', t:'ديسمبر: ١١ رقم ناقص — ١١، ١٢، ١٦، ٣٢، ٤٥، ٥٣، ٥٥، ٥٩، ٦٧، ١٥١، ١٥٥. ممكن الحالة في الدفتر الورقي ولسه ما دخلتش السيستم، أو اتلغت، أو اتدخلت برقم تاني.'},
+    {id:'case_oct', g:'أرقام حالات', t:'أكتوبر: ١١٧٧/١٠ و٤٠٠/١٠ رقمين كبيرين على حالات عادية (١,٥٨٠ ج و٣٠٠ ج) بيعملوا ٢٦٠ فجوة وهمية في إحصاء الشهر.'},
+    {id:'case_139', g:'أرقام حالات', t:'«١٣٩ امل مصطفى» (الشراقي · ١٨/٦ · زركون · ٤٥٠ ج) مكتوبة من غير شرطة وشهر، فمش بتتحسب رقم حالة.'},
+    {id:'tech_129_11', g:'مراحل فنيين', t:'الحالة ١٢٩/١١ — د محمد نبيل الشبلي — المريض احمد الصادق: منتجها زيركون، ومتسجل عليها ٧ مراحل بإجمالي ١٣٩ ج. منها ٩٢ ج مراحل منتجات تانية (بناء بورسلين ٤٠ · تصميم معدن ١٠ · تفنيش معدن ٧ · ليزر ٣٥)، والزيركون ٤٧ ج.'}
+  ];
+  var items={}, users={}, offFlag=false, started=false, tick=null, alertTimer=null, lastAlert=0;
+  // بيانات عرض في وضع المعاينة بس (مفيش أي كتابة على فايربيز)
+  function demoUsers(){
+    return {'بسمه':{user:'بسمه',state:'locked',lockedAt:Date.now()-35*60000,itemTitle:'ابانوب — دفعتين ١٧٩٠ ج، الصح واحدة. زيادة ١٧٩٠ ج.',itemId:'acc_abanoub'},
+            'سارة':{user:'سارة',state:'pending',lockedAt:Date.now()-80*60000,answeredAt:Date.now()-10*60000,answerText:'اتحلت',itemTitle:'عاطف — دفعتين ٤٠٠٠ ج يوم ٣٠/٨، الصح واحدة',itemId:'acc_atef'}};
+  }
+  var HOUR=3600000, DAY=24*HOUR, WINDOW_MS=24*HOUR;
+  function H1(){ return NOWRITE?30000:HOUR; }
+  function D1(){ return NOWRITE?60000:DAY; }
+  function LAST1(){ return NOWRITE?60000:HOUR; }
+  function ALERT_EVERY(){ return NOWRITE?20000:5*60000; }
+  function RECHECK_MS(){ return NOWRITE?60000:30*60000; }   // مراجعة بعد ما تقول «اتحلت»
+
+  function whoami(){
+    try{ if(window._currentUser && window._currentUser.role) return window._currentUser; }catch(e){}
+    try{ var s=JSON.parse(localStorage.getItem('plp_session')||'null'); if(s&&s.role) return s; }catch(e){}
+    return null;
+  }
+  function isAdmin(){ var u=whoami(); return !!(u && u.role==='admin'); }
+  function ukey(){
+    var u=whoami()||{};
+    var n=String(u.name||u.username||u.email||'').trim();
+    return n.replace(/[.#$\[\]\/]/g,'_')||'unknown';
+  }
+  function myState(){ return users[ukey()]||{}; }
+  function disabled(){
+    try{ if(localStorage.getItem('plpIssuesGate')==='off') return true; }catch(e){}
+    return offFlag===true;
+  }
+  function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function fmtLeft(ms){
+    if(ms<=0) return '٠';
+    var m=Math.ceil(ms/60000);
+    if(m>=60){ var h=Math.floor(m/60), r=m%60; return h+' س '+r+' د'; }
+    return m+' د';
+  }
+  function openItems(){
+    if(NOWRITE){
+      // في المعاينة: نحتفظ بحالة كل بند محليًا عشان تجربة الزراير تبان
+      return FINAL_ITEMS.map(function(it){
+        var o=items[it.id]||{};
+        return {id:it.id, t:it.t, g:it.g, s:(o.s||'open'), claimedAt:o.claimedAt, firstShownAt:o.firstShownAt, ts:Date.now()-1000};
+      });
+    }
+    var out=[], cut=Date.now()-WINDOW_MS;
+    try{ Object.keys(items||{}).forEach(function(k){
+      var v=items[k]; if(!v||!v.t) return;
+      if((v.s||'open')==='done') return;
+      if(v.answeredAt) return;
+      if((v.ts||0) < cut) return;
+      out.push(v);
+    }); }catch(e){}
+    out.sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
+    return out;
+  }
+  function firstOpen(){ var l=openItems(); return l.length?l[0]:null; }
+
+  function ensure(){
+    var d=document.getElementById(GATE_ID);
+    if(!d){
+      d=document.createElement('div'); d.id=GATE_ID;
+      d.setAttribute('style','position:fixed;inset:0;z-index:2147483600;background:rgba(8,10,14,.985);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto;direction:rtl;font-family:Cairo,sans-serif');
+      (document.body||document.documentElement).appendChild(d);
+      document.addEventListener('keydown',function(ev){ if(ev.key==='Escape'){ ev.stopPropagation(); ev.preventDefault(); } },true);
+    }
+    return d;
+  }
+  function hide(){
+    var d=document.getElementById(GATE_ID); if(d&&d.parentNode) d.parentNode.removeChild(d);
+    try{ document.documentElement.style.overflow=''; }catch(e){}
+  }
+  function hideWarn(){ var w=document.getElementById(WARN_ID); if(w&&w.parentNode) w.parentNode.removeChild(w); }
+
+  function buttons(it, mode){
+    var b='';
+    b+='<button data-gate-id="'+esc(it.id)+'" data-gate-act="done" style="flex:1;padding:10px;border:none;border-radius:9px;background:#16a34a;color:#fff;font-family:inherit;font-weight:800;font-size:12.5px;cursor:pointer">اتحلت</button>';
+    if(mode==='open'){
+      b+='<button data-gate-id="'+esc(it.id)+'" data-gate-act="defermenu" style="flex:1;padding:10px;border:none;border-radius:9px;background:#c9a84c;color:#141414;font-family:inherit;font-weight:800;font-size:12.5px;cursor:pointer">تأجيل</button>';
+    }
+    return b;
+  }
+
+  function itemCard(it, mode){
+    var chip = it.g ? '<span style="font-size:9.5px;background:#1f2937;color:#93c5fd;border-radius:6px;padding:1px 7px;margin-left:6px;vertical-align:middle">'+esc(it.g)+'</span>' : '';
+    return '<div style="border:1px solid #2a3038;border-radius:12px;padding:12px 13px;margin-bottom:10px;background:#171b22">'
+      +'<div style="font-size:12.5px;color:#d7dde6;line-height:2">'+chip+esc(it.t)+'</div>'
+      +'<div id="plp-gate-item-'+esc(it.id)+'" style="font-size:11px;color:#fbbf24;margin-top:5px"></div>'
+      +'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'+buttons(it,mode)+'</div>'
+      +'<div id="plp-gate-reason-'+esc(it.id)+'" style="display:none;margin-top:8px">'
+      +'<div style="font-size:11.5px;color:#fbbf24;margin-bottom:5px">اكتبي السبب: إيه اللي كان المشكلة، أو اتحلت إزاي؟</div>'
+      +'<textarea id="plp-gate-reason-txt-'+esc(it.id)+'" rows="2" style="width:100%;background:#0d1015;border:1px solid #2a3038;border-radius:8px;color:#eef2f7;font-family:inherit;font-size:12px;padding:8px"></textarea>'
+      +'<div style="display:flex;gap:8px;margin-top:7px">'
+      +'<button data-gate-id="'+esc(it.id)+'" data-gate-act="confirmdone" style="flex:1;padding:8px;border:none;border-radius:9px;background:#16a34a;color:#fff;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer">تأكيد</button>'
+      +'<button data-gate-id="'+esc(it.id)+'" data-gate-act="cancelreason" style="flex:1;padding:8px;border:none;border-radius:9px;background:#2a3038;color:#eef2f7;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer">إلغاء</button>'
+      +'</div></div>'
+      +'<div id="plp-gate-menu-'+esc(it.id)+'" style="display:none;gap:8px;margin-top:8px">'
+      +'<button data-gate-id="'+esc(it.id)+'" data-gate-act="defer1" style="flex:1;padding:8px;border:none;border-radius:9px;background:#2563eb;color:#fff;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer">ساعة</button>'
+      +'<button data-gate-id="'+esc(it.id)+'" data-gate-act="defer24" style="flex:1;padding:8px;border:none;border-radius:9px;background:#1e40af;color:#fff;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer">يوم</button>'
+      +'</div></div>';
+  }
+  // أول ما تفتح وتشوف البنود = اتسجل إنها شافتها
+  function markSeen(list){
+    if(NOWRITE || !_fbRTDB) return;
+    (list||[]).forEach(function(it){
+      if(!it || it.firstShownAt) return;
+      try{ _fbRTDB.ref('data/shared/issues/items/'+it.id).update({firstShownAt:Date.now()}); }catch(e){}
+      it.firstShownAt=Date.now();
+    });
+  }
+  // مراجعة «اتحلت»: لو البند لسه مفتوح بعد المدة، يرجع يرفع لها تاني
+  function recheckClaimed(){
+    try{
+      Object.keys(items||{}).forEach(function(k){
+        var v=items[k];
+        if(!v || v.s!=='claimed') return;
+        if(Date.now()-(+v.claimedAt||0) < RECHECK_MS()) return;
+        var patch={s:'open', claimedAt:0, recheck:(+v.recheck||0)+1, recheckAt:Date.now()};
+        if(!NOWRITE && _fbRTDB){ try{ _fbRTDB.ref('data/shared/issues/items/'+k).update(patch); }catch(e){} }
+        items[k]=Object.assign({},v,patch);
+      });
+    }catch(e){}
+  }
+  function reasonOpen(){
+    try{
+      var d=document.querySelectorAll('#plp-issues-gate [id^="plp-gate-reason-"]');
+      for(var i=0;i<d.length;i++){ if(d[i].style.display==='block') return true; }
+    }catch(e){}
+    return false;
+  }
+  function render(){
+    if(reasonOpen()) return;
+    if(isAdmin() && !FORCED){ hide(); hideWarn(); return; }
+    var st=myState();
+    var list=openItems();
+    markSeen(list);
+    var mode=null;
+    if(st.state==='locked' || st.state==='pending') mode=(st.state==='pending')?'pending':'locked';
+    else if(st.lastChanceUntil && Date.now()>=+st.lastChanceUntil) mode='locknow';
+    else if(st.lastChanceUntil && Date.now()<+st.lastChanceUntil) mode='lastchance';
+    else if(st.deferUntil && Date.now()<+st.deferUntil) mode='deferred';
+    else if(list.length) mode='open';
+    if(!mode){ hide(); hideWarn(); return; }
+
+    if(mode==='deferred'){ hide(); showWarn('deferred', st); return; }
+    if(mode==='lastchance'){ showWarn('lastchance', st); renderGate('lastchance', list, st); return; }
+    if(mode==='locknow'){ doLock(st); mode='locked'; }
+
+    if(mode==='pending'){ renderGate('pending', list, st); return; }
+    if(mode==='locked'){ renderGate('locked', list, st); return; }
+    renderGate('open', list, st);
+  }
+
+  function renderGate(mode, list, st){
+    var d=ensure(), head='', note='';
+    if(mode==='locked'){
+      head='<div style="font-size:34px;text-align:center">🔒</div>'
+        +'<div style="font-size:17px;font-weight:900;color:#ef4444;text-align:center;margin:8px 0 4px">الوقت خلص — الشغل متوقف</div>'
+        +'<div style="font-size:13px;color:#c2cad6;text-align:center;line-height:1.9;margin-bottom:6px">الشاشة دي مش هتفتح لوحدها. ردّي على البنود، والقفل هيفضل لحد ما الإدارة تفتحه.</div>'
+        +'<div id="plp-gate-cd" style="text-align:center;font-size:12px;color:#fbbf24;margin-bottom:12px">مستني موافقة الإدارة</div>';
+    } else if(mode==='pending'){
+      head='<div style="font-size:34px;text-align:center">⏳</div>'
+        +'<div style="font-size:17px;font-weight:900;color:#fbbf24;text-align:center;margin:8px 0 4px">تم إرسال ردك — مستني موافقة أحمد</div>'
+        +'<div style="font-size:13px;color:#c2cad6;text-align:center;line-height:1.9;margin-bottom:6px">ردّك وصل: «'+esc(st.answerText||'—')+'» على «'+esc(st.itemTitle||'—')+'»'
+        +(st.answeredAt?' — '+new Date(+st.answeredAt).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):'')+'</div>'
+        +'<div style="font-size:12px;color:#fbbf24;text-align:center;margin-bottom:12px">السيستم هيفضل مقفول لحد ما الإدارة تفتحه.</div>';
+    } else if(mode==='lastchance'){
+      head='<div style="font-size:34px;text-align:center">⏳</div>'
+        +'<div style="font-size:16px;font-weight:900;color:#fbbf24;text-align:center;margin:8px 0 4px">فرصة أخيرة</div>'
+        +'<div id="plp-gate-cd" style="text-align:center;font-size:22px;font-weight:900;color:#ef4444;margin:2px 0 6px">باقي '+fmtLeft((+st.lastChanceUntil||0)-Date.now())+'</div>'
+        +'<div style="font-size:12.5px;color:#c2cad6;text-align:center;line-height:1.9;margin-bottom:12px">السيستم هيتقفل خالص لما الوقت ده يخلص، ومش هيتفتح تاني غير لما الإدارة تفتحه.</div>';
+    } else {
+      head='<div style="font-size:34px;text-align:center">⚠️</div>'
+        +'<div style="font-size:16px;font-weight:900;color:#fbbf24;text-align:center;margin:8px 0 4px">مشاكل مفتوحة محتاجة ردك</div>'
+        +'<div style="font-size:13px;color:#c2cad6;text-align:center;line-height:1.9;margin-bottom:14px">فيه مشاكل بتأثر على السيستم، ولازم تتحل. كل مشكلة بند لوحده تحت.</div>';
+    }
+    var html='<div style="max-width:560px;width:100%;background:#12151b;border:1px solid '+(mode==='locked'?'#ef4444':(mode==='pending'?'#fbbf24':'#c9a84c'))+';border-radius:16px;padding:18px;color:#eef2f7">'+head;
+    if(mode!=='pending'){
+      list.forEach(function(it){ html+=itemCard(it, mode==='open'?'open':'locked'); });
+    }
+    html+='<div style="font-size:10.5px;color:#8a93a5;text-align:center;line-height:1.8">الرد هنا بيسجل حالتك على البند بس — مفيش أي تعديل على بيانات الشغل.</div>'
+      +(NOWRITE?'<div style="font-size:10.5px;color:#60a5fa;text-align:center;line-height:1.8;margin-top:6px">وضع معاينة: مفيش أي كتابة في فايربيز، والأوقات مضغوطة.</div>':'')
+      +'</div>';
+    d.innerHTML=html;
+    Array.prototype.forEach.call(d.querySelectorAll('[data-gate-id]'),function(b){
+      b.onclick=function(){ act(b.getAttribute('data-gate-id'), b.getAttribute('data-gate-act')); };
+    });
+    try{ document.documentElement.style.overflow='hidden'; }catch(e){}
+    paintCounters(list);
+  }
+
+  function paintCounters(list){
+    list.forEach(function(it){
+      var e2=document.getElementById('plp-gate-item-'+it.id);
+      if(!e2) return;
+      var st=myState(), du=+st.deferUntil||0, lc=+st.lastChanceUntil||0;
+      if(it.s==='claimed'){ e2.textContent='تحت المراجعة — هرجع أأكد عليك'+(it.answerNote?' · السبب: '+it.answerNote:''); return; }
+      if(lc && Date.now()>=lc) e2.textContent='خلص الوقت';
+      else if(lc && Date.now()>=du) e2.textContent='فرصة أخيرة — باقي '+fmtLeft(lc-Date.now());
+      else if(du && Date.now()<du) e2.textContent='مؤجل لحد '+new Date(du).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+      else e2.textContent='';
+    });
+  }
+
+  function showWarn(kind, st){
+    if(kind==='deferred'){ hideWarn(); return; }
+    var lc=+st.lastChanceUntil||0, left=lc-Date.now();
+    var w=document.getElementById(WARN_ID);
+    if(!w){
+      w=document.createElement('div'); w.id=WARN_ID;
+      w.setAttribute('style','position:fixed;top:0;left:0;right:0;z-index:2147483599;background:#7f1d1d;color:#fff;font-family:Cairo,sans-serif;font-size:12.5px;padding:9px 12px;display:flex;gap:10px;align-items:center;justify-content:center;direction:rtl;box-shadow:0 4px 14px rgba(0,0,0,.4)');
+      (document.body||document.documentElement).appendChild(w);
+    }
+    w.innerHTML='<span>⏳ باقي <b id="plp-gate-warn-cd">'+fmtLeft(left)+'</b> — السيستم هيتقفل خالص لما الوقت يخلص ومش هيتفتح غير لما الإدارة تفتحه</span>';
+  }
+  function paintWarn(){
+    var st=myState(); var lc=+st.lastChanceUntil||0;
+    if(!lc) return;
+    var el=document.getElementById('plp-gate-warn-cd');
+    if(el) el.textContent=fmtLeft(lc-Date.now());
+    var cd=document.getElementById('plp-gate-cd');
+    if(cd) cd.textContent='باقي '+fmtLeft(lc-Date.now());
+  }
+
+  function doLock(st){
+    if(NOWRITE) return;
+    try{
+      if(st.state==='locked') return;
+      var it=firstOpen()||{};
+      _fbRTDB.ref('data/shared/issuesGate/users/'+ukey()).update({
+        state:'locked', lockedAt:Date.now(), itemId:(it.id||''), itemTitle:(it.t||''),
+        user:(whoami()||{}).name||ukey()
+      });
+    }catch(e){}
+  }
+
+  function act(id, what){
+    try{
+      var it=items[id]||{}, ts=Date.now(), by=(whoami()||{}).name||'';
+      var st=myState();
+      if(what==='defermenu'){
+        var menu=document.getElementById('plp-gate-menu-'+id);
+        if(menu) menu.style.display='flex';
+        return;
+      }
+      if(what==='cancelreason'){
+        var rb=document.getElementById('plp-gate-reason-'+id);
+        if(rb) rb.style.display='none';
+        return;
+      }
+      if(what==='done'){
+        var box=document.getElementById('plp-gate-reason-'+id);
+        if(box) box.style.display='block';
+        var ta=document.getElementById('plp-gate-reason-txt-'+id);
+        if(ta){ try{ ta.focus(); }catch(e){} }
+        return;
+      }
+      if(what==='confirmdone'){
+        var el=document.getElementById('plp-gate-reason-txt-'+id);
+        var reason=(el&&el.value||'').trim();
+        if(reason.length<3){
+          try{ toast('لازم تكتبي السبب الأول — إيه اللي كان المشكلة أو اتحلت إزاي','err'); }catch(e){}
+          if(el){ try{ el.focus(); el.style.borderColor='#ef4444'; }catch(e){} }
+          return;
+        }
+        it._reason=reason;
+        what='done';
+      }
+      if(what==='defer1' || what==='defer24'){
+        if(+st.deferCount>0) return;
+        var add=(what==='defer1'?H1():D1());
+        var du=ts+add, lc=du+LAST1();
+        var patch={deferUntil:du,deferKind:(what==='defer1'?'hour':'day'),lastChanceUntil:lc,deferCount:((+st.deferCount||0)+1),deferBy:by,deferAt:ts};
+        if(!NOWRITE && _fbRTDB) _fbRTDB.ref('data/shared/issuesGate/users/'+ukey()).update(patch);
+        users[ukey()]=Object.assign({},st,patch);
+        render();
+        return;
+      }
+      var answerText='اتحلت';
+      var patch2={answeredAt:ts, answeredBy:by, answer:'done', answerNote:(it._reason||''), s:'claimed', claimedAt:ts, up:ts, by:by};
+      var fs=+it.firstShownAt||0;
+      if(fs && (ts-fs) > 30*60*1000){ patch2.late=true; patch2.lateMin=Math.round((ts-fs)/60000); }
+      if(!NOWRITE && _fbRTDB){
+        _fbRTDB.ref('data/shared/issues/items/'+id).update(patch2);
+        if(st.state==='locked'){
+          var stPatch={state:'pending', answeredAt:ts, answer:answerText, answerText:answerText,
+                       itemId:id, itemTitle:(it.t||''), user:by, userKey:ukey()};
+          _fbRTDB.ref('data/shared/issuesGate/users/'+ukey()).update(stPatch);
+          users[ukey()]=Object.assign({},st,stPatch);
+        }
+      } else if(st.state==='locked'){
+        users[ukey()]=Object.assign({},st,{state:'pending',answeredAt:ts,answer:answerText,answerText:answerText,itemId:id,itemTitle:(it.t||''),user:by});
+      }
+      items[id]=Object.assign({},it,patch2);
+      try{ toast('هراجع السيستم وأرجع أرد عليك وأأكد عليك','ok'); }catch(e){}
+      render();
+      try{ if(window._gatesCheck) setTimeout(function(){ try{_gatesCheck();}catch(e){} },600); }catch(e){}
+    }catch(e){}
+  }
+
+  // ===== تاب «الحسابات المقفولة» (للأدمن) =====
+  function lockedList(){
+    var out=[];
+    Object.keys(users||{}).forEach(function(k){
+      var u=users[k]||{};
+      if(u.state==='locked' || u.state==='pending') out.push(Object.assign({__key:k},u));
+    });
+    out.sort(function(a,b){ return (+b.lockedAt||0)-(+a.lockedAt||0); });
+    return out;
+  }
+  function renderFab(){
+    if(!isAdmin() && !ADMINVIEW){ var f=document.getElementById(FAB_ID); if(f&&f.parentNode) f.parentNode.removeChild(f); return; }
+    var n=lockedList().length;
+    var f=document.getElementById(FAB_ID);
+    if(!f){
+      f=document.createElement('button'); f.id=FAB_ID;
+      f.setAttribute('style','position:fixed;bottom:18px;left:18px;z-index:2147483550;background:#7f1d1d;color:#fff;border:none;border-radius:12px;padding:10px 14px;font-family:Cairo,sans-serif;font-weight:800;font-size:12.5px;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.45);direction:rtl');
+      f.onclick=function(){ togglePanel(); };
+      (document.body||document.documentElement).appendChild(f);
+    }
+    f.textContent='🔒 الحسابات المقفولة'+(n?' ('+n+')':'');
+  }
+  function togglePanel(){
+    var p=document.getElementById(PANEL_ID);
+    if(p){ p.parentNode.removeChild(p); return; }
+    renderPanel();
+  }
+  function renderPanel(){
+    var p=document.getElementById(PANEL_ID);
+    if(!p){
+      p=document.createElement('div'); p.id=PANEL_ID;
+      p.setAttribute('style','position:fixed;inset:0;z-index:2147483650;background:rgba(8,10,14,.86);display:flex;align-items:flex-start;justify-content:center;padding:18px;overflow:auto;direction:rtl;font-family:Cairo,sans-serif');
+      (document.body||document.documentElement).appendChild(p);
+    }
+    var list=lockedList();
+    var rows='';
+    if(!list.length) rows='<div style="color:#8a93a5;font-size:12.5px;text-align:center;padding:14px">مفيش حسابات مقفولة</div>';
+    list.forEach(function(u){
+      var when=u.lockedAt?new Date(+u.lockedAt).toLocaleString('ar-EG',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}):'—';
+      var ans=u.answeredAt?('ردّت: «'+esc(u.answerText||u.answer||'')+'» على «'+esc(u.itemTitle||'')+'» — '+new Date(+u.answeredAt).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})):'لسه ما ردّتش';
+      rows+='<div style="border:1px solid #2a3038;border-radius:12px;padding:11px 12px;margin-bottom:10px;background:#171b22">'
+        +'<div style="font-size:13px;font-weight:900">'+esc(u.user||u.__key)+' <span style="font-size:11px;color:'+(u.state==='pending'?'#fbbf24':'#ef4444')+'">'+(u.state==='pending'?'مستني موافقة':'مقفول')+'</span></div>'
+        +'<div style="font-size:11.5px;color:#c2cad6;margin-top:5px">مقفول من: '+when+'</div>'
+        +'<div style="font-size:11.5px;color:#c2cad6;margin-top:3px">'+ans+'</div>'
+        +'<button data-unlock="'+esc(u.__key)+'" style="margin-top:9px;padding:8px 16px;border:none;border-radius:9px;background:#16a34a;color:#fff;font-family:inherit;font-weight:900;font-size:12px;cursor:pointer">افتح</button>'
+        +'</div>';
+    });
+    p.innerHTML='<div style="max-width:560px;width:100%;background:#12151b;border:1px solid #c9a84c;border-radius:16px;padding:18px;color:#eef2f7">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">'
+      +'<div style="font-size:16px;font-weight:900">🔒 الحسابات المقفولة</div>'
+      +'<button id="plp-lock-close" style="background:#2a3038;color:#eef2f7;border:none;border-radius:8px;padding:6px 12px;font-family:inherit;font-weight:800;cursor:pointer">إغلاق</button>'
+      +'</div>'+rows
+      +(ADMINVIEW||NOWRITE?'<div style="font-size:10.5px;color:#60a5fa;text-align:center;margin-top:6px">وضع معاينة</div>':'')
+      +'</div>';
+    var cb=document.getElementById('plp-lock-close'); if(cb) cb.onclick=togglePanel;
+    Array.prototype.forEach.call(p.querySelectorAll('[data-unlock]'),function(b){
+      b.onclick=function(){ unlock(b.getAttribute('data-unlock')); };
+    });
+  }
+  function unlock(key){
+    try{
+      if(!isAdmin() && !NOWRITE) return;
+      var by=(whoami()||{}).name||'';
+      var patch={state:'open', unlockedAt:Date.now(), unlockedBy:by, deferUntil:0, lastChanceUntil:0, deferCount:0, answerText:'', itemTitle:'', answeredAt:0};
+      if(!NOWRITE && _fbRTDB) _fbRTDB.ref('data/shared/issuesGate/users/'+key).update(patch);
+      users[key]=Object.assign({},users[key],patch);
+      renderPanel(); renderFab(); render();
+    }catch(e){}
+  }
+
+  // u20261227-86: تنزيل المحتوى النهائي مرة واحدة (يقفل البنود القديمة ويكتب الـ٨ بنود الجديدة)
+  var _seeded=false;
+  function seedFinal(){
+    if(NOWRITE || _seeded || !_fbRTDB) return;
+    _seeded=true;
+    try{
+      _fbRTDB.ref('data/shared/issues/gateContent').once('value').then(function(sn){
+        var cur=sn.val();
+        if(cur && cur.v==='final-1') return;
+        var upd={};
+        Object.keys(items||{}).forEach(function(k){ upd['items/'+k+'/s']='done'; upd['items/'+k+'/up']=Date.now(); });
+        FINAL_ITEMS.forEach(function(it){
+          upd['items/'+it.id]={id:it.id, g:it.g, t:it.t, s:'open', ts:Date.now(), by:'النظام'};
+        });
+        upd['gateContent']={v:'final-1', at:Date.now()};
+        try{ logActivity('issues.seed',{note:'تنزيل المحتوى النهائي لبوابة المشاكل',count:FINAL_ITEMS.length}); }catch(e){}
+        return _fbRTDB.ref('data/shared/issues').update(upd);
+      }).catch(function(){ _seeded=false; });
+    }catch(e){ _seeded=false; }
+  }
+  function listen(){
+    try{
+      if(typeof _fbRTDB==='undefined'||!_fbRTDB) return false;
+      _fbRTDB.ref('data/shared/issues').on('value',function(snap){
+        var v=snap.val()||{}; items=(v&&v.items)||{};
+        if(!started) return;
+        seedFinal();
+        render(); renderFab();
+      },function(){});
+      _fbRTDB.ref('data/shared/issuesGate').on('value',function(snap){
+        var v=snap.val()||{}; offFlag=(v&&v.off===true); users=(v&&v.users)||{};
+        if(NOWRITE && ADMINVIEW && !Object.keys(users).length) users=demoUsers();
+        if(!started) return;
+        render(); renderFab(); paintWarn();
+        if(document.getElementById(PANEL_ID)) renderPanel();
+      },function(){});
+      return true;
+    }catch(e){ return false; }
+  }
+  // زر المشاكل في الهيدر ينبض زي بلاغ المناديب
+  function pulseBadge(){
+    try{
+      if(!document.getElementById('plp-pulse-css')){
+        var stl=document.createElement('style'); stl.id='plp-pulse-css';
+        stl.textContent='@keyframes plpIssPulse{0%{box-shadow:0 0 0 0 rgba(225,29,72,.55)}70%{box-shadow:0 0 0 9px rgba(225,29,72,0)}100%{box-shadow:0 0 0 0 rgba(225,29,72,0)}}'
+          +'#issues-btn.plp-pulse{animation:plpIssPulse 1.8s infinite}';
+        (document.head||document.documentElement).appendChild(stl);
+      }
+      var b=document.getElementById('issues-btn'); if(!b) return;
+      var n=openItems().length;
+      if(n>0) b.classList.add('plp-pulse'); else b.classList.remove('plp-pulse');
+    }catch(e){}
+  }
+  function boot(){
+    if(started) return; started=true;
+    listen(); render(); renderFab();
+    var tries=0;
+    var t=setInterval(function(){ tries++; if(listen()||tries>240) clearInterval(t); },1500);
+    setInterval(function(){ render(); renderFab(); paintWarn(); pulseBadge(); recheckClaimed(); },5000);
+    setTimeout(function(){ render(); renderFab(); },3000);
+    if(ADMINVIEW) setTimeout(function(){ renderPanel(); },1500);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
+  window._issuesGate={show:render,hide:hide,act:act,pick:function(){return {items:openItems(),state:myState()};},
+                      isOpen:function(){ return !!document.getElementById(GATE_ID); },
+                      locked:lockedList, unlock:unlock, panel:renderPanel};
+})();
+</script>
+
+<!-- ===== u20261227-86: قفل التعديل بعد الأرشفة ===== -->
+<script>
+/* أي حالة مؤرشفة = read-only. التعديل مرفوض برسالة «الحالة مؤرشفة — التعديل بإذن الإدارة».
+   الأدمن (أحمد/مريم) بس يقدر يفتح التعديل، والفتح/القفل بيتسجل في سجل النشاط. */
+(function(){
+  'use strict';
+  var UNLOCK={};
+  var FIELDS=['price','qty','product','productId','color','teeth','client','clientId','noteName','notes',
+              'total','grossTotal','discount','delegate','date','technicians','invId','proofTechNotes','archNotes'];
+  function me(){
+    try{ if(window._currentUser && window._currentUser.role) return window._currentUser; }catch(e){}
+    try{ return JSON.parse(localStorage.getItem('plp_session')||'null')||{}; }catch(e){ return {}; }
+  }
+  function isAdmin(){ return (me()||{}).role==='admin'; }
+  function unlocked(id){ return !!(UNLOCK[String(id)] && UNLOCK[String(id)].at); }
+  function inArchive(id){ try{ return (DB.get('archive')||[]).some(function(r){ return String(r.id)===String(id); }); }catch(e){ return false; } }
+  function msg(){ try{ toast('الحالة مؤرشفة — التعديل بإذن الإدارة','err'); }catch(e){} }
+  function changedLocked(cur, list){
+    var out=[];
+    (list||[]).forEach(function(nr){
+      if(!nr || nr.id==null) return;
+      var old=cur[String(nr.id)];
+      if(!old || typeof old!=='object') return;
+      if(unlocked(nr.id)) return;
+      for(var i=0;i<FIELDS.length;i++){
+        var f=FIELDS[i];
+        if(JSON.stringify(old[f]===undefined?null:old[f])!==JSON.stringify(nr[f]===undefined?null:nr[f])){ out.push({id:nr.id,field:f}); return; }
+      }
+    });
+    return out;
+  }
+  window._archChangedLocked=changedLocked;   // للاختبار
+  window._archWriteGuard=function(key,cur,list){
+    try{
+      if(key!=='archive') return true;
+      if(isAdmin()) return true;
+      var bad=changedLocked(cur,list);
+      if(!bad.length) return true;
+      msg();
+      try{ logActivity('archive.edit.blocked',{note:'محاولة تعديل حالة مؤرشفة',fields:bad.slice(0,3).map(function(x){return x.field;})}); }catch(e){}
+      return false;
+    }catch(e){ return true; }
+  };
+  window._archReturnGuard=function(ids){
+    try{
+      if(isAdmin()) return true;
+      var bad=(ids||[]).filter(function(id){ return inArchive(id) && !unlocked(id); });
+      if(!bad.length) return true;
+      msg();
+      try{ logActivity('archive.back.blocked',{note:'محاولة إرجاع حالة مؤرشفة',count:bad.length}); }catch(e){}
+      return false;
+    }catch(e){ return true; }
+  };
+  function addBtns(id){
+    try{
+      if(!isAdmin()) return;
+      var body=document.getElementById('rdm-body'); if(!body) return;
+      var old=document.getElementById('arch-lock-btn'); if(old&&old.parentNode) old.parentNode.removeChild(old);
+      var on=unlocked(id);
+      var b=document.createElement('button');
+      b.id='arch-lock-btn';
+      b.textContent=on?'🔒 قفل التعديل تاني':'🔓 فتح التعديل (أدمن)';
+      b.setAttribute('style','margin-top:12px;width:100%;padding:10px;border:none;border-radius:9px;background:'+(on?'#3d4654':'#c9a84c')+';color:'+(on?'#eef2f7':'#141414')+';font-family:Cairo,sans-serif;font-weight:800;font-size:12.5px;cursor:pointer');
+      b.onclick=function(){
+        try{
+          var by=(me()||{}).name||'';
+          if(!_fbRTDB) return;
+          var rec=(DB.get('archive')||[]).find(function(x){ return String(x.id)===String(id); })||{};
+          if(on){ _fbRTDB.ref('data/shared/archiveUnlock/'+id).remove(); delete UNLOCK[String(id)]; }
+          else { _fbRTDB.ref('data/shared/archiveUnlock/'+id).set({by:by,at:Date.now()}); UNLOCK[String(id)]={by:by,at:Date.now()}; }
+          try{ logActivity(on?'archive.lock':'archive.unlock',{note:(on?'قفل':'فتح')+' التعديل على حالة مؤرشفة',caseId:rec.caseId||'',client:rec.client||''}); }catch(e){}
+          try{ toast(on?'تم قفل التعديل 🔒':'تم فتح التعديل — مسجل باسمك 🔓'); }catch(e){}
+          addBtns(id);
+        }catch(e){}
+      };
+      body.appendChild(b);
+    }catch(e){}
+  }
+  try{
+    var orig=window.openRowDetail;
+    window.openRowDetail=function(id,src){
+      var r=orig.apply(this,arguments);
+      try{ if(src==='archive') setTimeout(function(){ addBtns(id); },60); }catch(e){}
+      return r;
+    };
+  }catch(e){}
+  function listen(){
+    try{
+      if(typeof _fbRTDB==='undefined'||!_fbRTDB) return false;
+      _fbRTDB.ref('data/shared/archiveUnlock').on('value',function(s){ UNLOCK=s.val()||{}; },function(){});
+      return true;
+    }catch(e){ return false; }
+  }
+  var n=0; var t=setInterval(function(){ n++; if(listen()||n>60) clearInterval(t); },1500);
+  listen();
+})();
+</script>
+
+<!-- ===== u20261227-86: منع الصنف المدموج من البداية ===== -->
+<script>
+/* لو حد حاول يسجل صنفين في بند واحد (زرعة جوه بورسلين، أو صنفين بسعر واحد) — الحفظ يترفض
+   برسالة واضحة. بيطبق على الإدخال الجديد بس — مفيش أي لمس للحالات القديمة. */
+(function(){
+  'use strict';
+  var IMPLANT=/زرع(ة|ه|ات|ا)|زراع(ة|ه|ات)|implant|fixture/i;
+  function names(){
+    try{
+      var ps=DB.get('prices')||[];
+      return ps.map(function(p){ return String((p&&p.name)||'').trim(); }).filter(function(n){ return n.length>=3; });
+    }catch(e){ return []; }
+  }
+  function norm(s){ return String(s||'').replace(/[\u064B-\u0652]/g,'').replace(/\s+/g,' ').trim(); }
+  window._mergedItemCheck=function(o){
+    try{
+      o=o||{};
+      var product=norm(o.product), noteName=norm(o.noteName), notes=norm(o.notes);
+      var blob=noteName+' '+notes;
+      // ١) زرعة جوه بند تاني
+      if(!IMPLANT.test(product) && IMPLANT.test(blob)){
+        return 'الزرعة تتسجل بند لوحدها — ضيف سطر جديد للزرعة بسعرها';
+      }
+      // ٢) اسم صنف تاني مكتوب جوه البند
+      var other=names().filter(function(n){
+        var nn=norm(n);
+        if(!nn || nn===product) return false;
+        if(product && (product.indexOf(nn)>=0 || nn.indexOf(product)>=0)) return false;
+        return blob.indexOf(nn)>=0;
+      });
+      if(other.length){
+        return 'كل صنف يتسجل بند لوحده بسعره — ضيف سطر جديد لـ«'+other[0]+'»';
+      }
+      return null;
+    }catch(e){ return null; }
+  };
+  // ٣) صنفين بسعر واحد في نفس الحالة
+  window._mergedSamePrice=function(o){
+    try{
+      o=o||{};
+      var caseNo=o.caseNo, product=norm(o.product), price=+o.price||0;
+      if(!caseNo || !price) return null;
+      var all=(DB.get('dafter')||[]).concat(DB.get('proof')||[]);
+      var hit=all.filter(function(r){
+        if(!r) return false;
+        if(String(_extractCaseNo(r.noteName||'')||'')!==String(caseNo)) return false;
+        if(norm(r.product)===product) return false;
+        return Math.abs((+r.price||0)-price)<0.005;
+      });
+      if(hit.length) return 'الحالة فيها صنفين بسعر واحد — كل صنف بسعره في سطر لوحده';
+      return null;
+    }catch(e){ return null; }
+  };
+})();
+</script>
+
+<!-- ===== u20261227-86: إضافة بند يدوي في لوحة المشاكل (أدمن) ===== -->
+<script>
+(function(){
+  'use strict';
+  var FAB='plp-issue-add-fab', MOD='plp-issue-add-modal';
+  function me(){ try{ if(window._currentUser&&window._currentUser.role) return window._currentUser; }catch(e){} try{ return JSON.parse(localStorage.getItem('plp_session')||'null')||{}; }catch(e){ return {}; } }
+  function isAdmin(){ return (me()||{}).role==='admin'; }
+  function fab(){
+    if(!isAdmin()){ var f=document.getElementById(FAB); if(f&&f.parentNode) f.parentNode.removeChild(f); return; }
+    if(document.getElementById(FAB)) return;
+    var b=document.createElement('button'); b.id=FAB; b.textContent='➕ إضافة بند';
+    b.setAttribute('style','position:fixed;bottom:18px;right:18px;z-index:2147483550;background:#c9a84c;color:#141414;border:none;border-radius:12px;padding:10px 14px;font-family:Cairo,sans-serif;font-weight:900;font-size:12.5px;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.45);direction:rtl');
+    b.onclick=open; (document.body||document.documentElement).appendChild(b);
+  }
+  function close(){ var m=document.getElementById(MOD); if(m&&m.parentNode) m.parentNode.removeChild(m); }
+  function open(){
+    close();
+    var m=document.createElement('div'); m.id=MOD;
+    m.setAttribute('style','position:fixed;inset:0;z-index:2147483650;background:rgba(8,10,14,.88);display:flex;align-items:center;justify-content:center;padding:18px;direction:rtl;font-family:Cairo,sans-serif');
+    m.innerHTML='<div style="max-width:520px;width:100%;background:#12151b;border:1px solid #c9a84c;border-radius:16px;padding:18px;color:#eef2f7">'
+      +'<div style="font-size:16px;font-weight:900;margin-bottom:12px">➕ بند جديد في لوحة المشاكل</div>'
+      +'<label style="font-size:12px;color:#c2cad6">عنوان البند *</label>'
+      +'<textarea id="ia-title" rows="3" style="width:100%;margin:6px 0 10px;background:#0d1015;border:1px solid #2a3038;border-radius:8px;color:#eef2f7;font-family:inherit;font-size:12.5px;padding:8px"></textarea>'
+      +'<label style="font-size:12px;color:#c2cad6">المطلوب / ملاحظة</label>'
+      +'<input id="ia-note" style="width:100%;margin:6px 0 10px;background:#0d1015;border:1px solid #2a3038;border-radius:8px;color:#eef2f7;font-family:inherit;font-size:12.5px;padding:8px">'
+      +'<label style="font-size:12px;color:#c2cad6">القسم</label>'
+      +'<select id="ia-group" style="width:100%;margin:6px 0 14px;background:#0d1015;border:1px solid #2a3038;border-radius:8px;color:#eef2f7;font-family:inherit;font-size:12.5px;padding:8px">'
+      +'<option value="acc">حسابات</option><option value="case">أرقام حالات</option><option value="tech">مراحل فنيين</option></select>'
+      +'<div style="display:flex;gap:8px"><button id="ia-save" style="flex:1;padding:11px;border:none;border-radius:9px;background:#16a34a;color:#fff;font-family:inherit;font-weight:900;cursor:pointer">حفظ البند</button>'
+      +'<button id="ia-cancel" style="flex:1;padding:11px;border:none;border-radius:9px;background:#2a3038;color:#eef2f7;font-family:inherit;font-weight:900;cursor:pointer">إلغاء</button></div>'
+      +'</div>';
+    (document.body||document.documentElement).appendChild(m);
+    document.getElementById('ia-cancel').onclick=close;
+    document.getElementById('ia-save').onclick=save;
+  }
+  function save(){
+    try{
+      var t=(document.getElementById('ia-title').value||'').trim();
+      if(!t){ try{ toast('اكتب عنوان البند','err'); }catch(e){} return; }
+      var n=(document.getElementById('ia-note').value||'').trim();
+      var g=document.getElementById('ia-group').value||'acc';
+      var id='man_'+Date.now();
+      var rec={id:id, t:t, n:n, g:g, s:'open', ts:Date.now(), by:(me()||{}).name||''};
+      if(typeof _fbRTDB==='undefined'||!_fbRTDB){ try{ toast('مفيش اتصال بفايربيز','err'); }catch(e){} return; }
+      _fbRTDB.ref('data/shared/issues/items/'+id).set(rec).then(function(){
+        try{ logActivity('issue.add',{note:'بند مشاكل جديد',title:t,group:g}); }catch(e){}
+        try{ toast('تمت إضافة البند ✅'); }catch(e){}
+        close();
+      }).catch(function(){ try{ toast('فشل الحفظ — جرّب تاني','err'); }catch(e){} });
+    }catch(e){}
+  }
+  setInterval(fab,5000); fab();
+})();
+</script>
+
 </body>
 </html>
 
