@@ -14269,14 +14269,16 @@ function _finCardSend(tr){
     return {caseNo:'T-'+String(t.num||''), patient:(t.receiver||t.accName||'—'),
       product:(t.type==='in'?'قبض':'صرف')+' · '+box, qty:1, price:+t.amount||0, total:+t.amount||0};
   });
+  // u20261227-79: الرصيد السالب ما يتكتبش كأنه مستحق — الخانة بتاخد وصفها الصح
+  const _bNeg=(before<-0.005), _aNeg=(after<-0.005);
   const tiles=[{label:'طريقة الدفع',value:(boxLabel[tr.box]||tr.box||'كاش')},
-               {label:'المستحق قبل',value:fmt(Math.abs(before))+' '+c},
+               {label:(_bNeg?'مدفوع زيادة':'المستحق قبل'),value:fmt(Math.abs(before))+' '+c},
                {label:'المدفوع',value:fmt(amt)+' '+c},
-               {label:(after<-0.005?'مدفوع زيادة':'الباقي'),value:fmt(Math.abs(after))+' '+c}];
+               {label:(_aNeg?'مدفوع زيادة':'الباقي'),value:fmt(Math.abs(after))+' '+c}];
   const payload={type:'invoice',themeKey:'fin',clientName:tr.accName||cl.name||'',date:tr.date||today(),
     rows:rows,totals:{before:Math.abs(before),invoice:amt,due:Math.abs(after)},
     title:'آخر ٥ حركات مالية',headChip:(isIn?'إشعار قبض':'إشعار صرف'),headIcon:'coin',
-    moneyLabels:['المستحق قبل','المدفوع',(after<-0.005?'مدفوع زيادة':'الباقي')],
+    moneyLabels:[(_bNeg?'مدفوع زيادة':'المستحق قبل'),'المدفوع',(_aNeg?'مدفوع زيادة':'الباقي')],
     tiles:tiles,rawName:true,scale:_CARD_SCALE};
   _cardLoading(true);
   _loadPLCard(function(err){
@@ -27615,10 +27617,13 @@ function _cardSendNow(key,it){
     if(!rows.length){ _fbRTDB.ref('support/cardq/'+key).remove(); return; }
     var inv=rows.reduce(function(a,r){ return a+(+r.total||0); },0);
     var due=0; try{ due=_clientAccountSummary(it.client).totalDebt; }catch(e){}
-    var payload={type:it.type,clientName:it.client,phone:it.phone||'',date:(typeof dateAr==='function'?dateAr():''),rows:rows,totals:{before:due-inv,invoice:inv,due:due}};
+    // u20261227-79: نفس المعالجة لكارت الحالات — لو الرصيد قبل سالب الخانة تقول «مدفوع زيادة»
+    var _bVal=due-inv, _dVal=due;
+    var _bNegI=(_bVal<-0.005), _dNegI=(_dVal<-0.005);
+    var payload={type:it.type,clientName:it.client,phone:it.phone||'',date:(typeof dateAr==='function'?dateAr():''),rows:rows,totals:{before:_bVal,invoice:inv,due:_dVal}};
     _loadPLCard(function(err){
       if(err||!window.PLCard) return;
-      PLCard.renderNoticeCard({type:payload.type,clientName:payload.clientName,rawName:false,date:payload.date,rows:payload.rows,totals:payload.totals,phone:payload.phone,scale:_CARD_SCALE,moneyLabels:['المديونية قبل الفاتورة','إجمالي الفاتورة','الإجمالي']}).then(function(u){
+      PLCard.renderNoticeCard({type:payload.type,clientName:payload.clientName,rawName:false,date:payload.date,rows:payload.rows,totals:payload.totals,phone:payload.phone,scale:_CARD_SCALE,moneyLabels:[(_bNegI?'مدفوع زيادة قبل الفاتورة':'المديونية قبل الفاتورة'),'إجمالي الفاتورة',(_dNegI?'مدفوع زيادة':'الإجمالي')]}).then(function(u){
         var blob=_dataURLtoBlob(u);
         _chatCardImage(blob,function(cu){
           if(!cu||cu.length>680000) return;
@@ -31253,7 +31258,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-78';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-79';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
