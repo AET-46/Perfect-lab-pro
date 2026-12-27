@@ -31258,7 +31258,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-80';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-81';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -32459,7 +32459,7 @@ window._plpShareImg=function(dataUrl, name, phone){
   var GATE_ID='plp-issues-gate';
   var FORCED=false;
   try{ FORCED=/[?&]gate=1/.test(location.search); }catch(e){}
-  var items={}, answers={}, offFlag=false, listening=false, started=false;
+  var items={}, answers={}, offFlag=false, listening=false, started=false, snoozeUntil=0;
 
   function whoami(){
     try{ if(window._currentUser && window._currentUser.role) return window._currentUser; }catch(e){}
@@ -32471,12 +32471,14 @@ window._plpShareImg=function(dataUrl, name, phone){
     try{ if(localStorage.getItem('plpIssuesGate')==='off') return true; }catch(e){}
     return offFlag===true;
   }
+  var WINDOW_MS=24*60*60*1000;   // u20261227-81: الحجب على بنود آخر ٢٤ ساعة بس
   function openList(){
-    var out=[];
+    var out=[], cut=Date.now()-WINDOW_MS;
     try{ Object.keys(items||{}).forEach(function(k){
       var v=items[k]; if(!v||!v.t) return;
       if((v.s||'open')==='done') return;
       if(v.answeredAt) return;
+      if((v.ts||0) < cut) return;        // قديم — يفضل في تاب المشاكل بس
       out.push(v);
     }); }catch(e){}
     out.sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
@@ -32502,6 +32504,7 @@ window._plpShareImg=function(dataUrl, name, phone){
         +'<div style="display:flex;gap:8px;margin-top:9px">'
         +'<button data-gate-id="'+esc(it.id)+'" data-gate-act="done" style="flex:1;padding:9px;border:none;border-radius:9px;background:#16a34a;color:#fff;font-family:inherit;font-weight:800;font-size:12.5px;cursor:pointer">اتحلت</button>'
         +'<button data-gate-id="'+esc(it.id)+'" data-gate-act="del" style="flex:1;padding:9px;border:none;border-radius:9px;background:#3d4654;color:#eef2f7;font-family:inherit;font-weight:800;font-size:12.5px;cursor:pointer">هحذفها أنا</button>'
+        +'<button data-gate-id="'+esc(it.id)+'" data-gate-act="later" style="flex:1;padding:9px;border:none;border-radius:9px;background:#c9a84c;color:#141414;font-family:inherit;font-weight:800;font-size:12.5px;cursor:pointer">هحلها بعد نص ساعة</button>'
         +'</div></div>';
     });
     html+='<div style="font-size:10.5px;color:#8a93a5;text-align:center;line-height:1.8">الرد هنا بيسجل حالتك على البند بس — مفيش أي تعديل على بيانات الشغل.</div></div>';
@@ -32513,6 +32516,7 @@ window._plpShareImg=function(dataUrl, name, phone){
   function show(){
     if(disabled()) return hide();
     if(!FORCED && isAdmin()) return hide();
+    if(snoozeUntil && Date.now() < snoozeUntil) return hide();
     var list=openList();
     if(!list.length) return hide();
     markShown(list);
@@ -32536,6 +32540,18 @@ window._plpShareImg=function(dataUrl, name, phone){
     try{
       var it=items[id]||{};
       var ts=Date.now();
+      if(act==='later'){
+        var by0=(whoami()||{}).name||'';
+        var until=ts+30*60*1000;
+        snoozeUntil=until;
+        if(typeof _fbRTDB!=='undefined' && _fbRTDB){
+          _fbRTDB.ref('data/shared/issuesGate').update({snoozeUntil:until,snoozedAt:ts,snoozedBy:by0}).catch(function(){});
+          _fbRTDB.ref('data/shared/issues/items/'+id).update({snoozedAt:ts,snoozeBy:by0,snoozeCount:((+it.snoozeCount||0)+1),snoozeUntil:until}).catch(function(){});
+        }
+        items[id]=Object.assign({},it,{snoozedAt:ts,snoozeBy:by0,snoozeCount:((+it.snoozeCount||0)+1),snoozeUntil:until});
+        hide();
+        return;
+      }
       var by=(whoami()||{}).name||'';
       var patch={answeredAt:ts, answeredBy:by, answer:(act==='done'?'done':'will-delete'), s:(act==='done'?'done':'fixing'), up:ts, by:by};
       var fs=+it.firstShownAt||0;
@@ -32556,7 +32572,10 @@ window._plpShareImg=function(dataUrl, name, phone){
         var v=snap.val()||{}; items=(v&&v.items)||{}; show();
       },function(){});
       _fbRTDB.ref('data/shared/issuesGate').on('value',function(snap){
-        var v=snap.val()||{}; offFlag=(v&&v.off===true); show();
+        var v=snap.val()||{};
+        offFlag=(v&&v.off===true);
+        snoozeUntil=+v.snoozeUntil||0;
+        show();
       },function(){});
       return true;
     }catch(e){ return false; }
