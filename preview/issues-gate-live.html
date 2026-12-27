@@ -6966,6 +6966,8 @@ function _listRowWrite(key, list, delIds){
   const ref=_fbRTDB.ref('data/shared/'+key);
   return ref.once('value').then(snap=>{
     const cur=snap.val()||{};
+    // u20261227-86: قفل التعديل بعد الأرشفة — أي تغيير في بيانات حالة مؤرشفة بيترفض على غير الأدمن
+    try{ if(window._archWriteGuard && !window._archWriteGuard(key,cur,list)) return; }catch(e){}
     // u20261226-48: أي صف على السيرفر ومش في القايمة الجديدة ومش مطلوب حذفه = ضاع، وبيتسجل فورًا
     try{
       const _lost=_lostRows(key,cur,list,delIds);
@@ -13989,6 +13991,8 @@ function arcF(f,el){_arcF=f;renderArchive()}
 function returnToProof(){
   if(!can('archive.back')){toast('ليس لديك صلاحية الإرجاع للبروفه','err');return;}
   const ids=getSel('archive-tb');if(!ids.length){toast('اختر حالة أولاً','err');return}
+  // u20261227-86: الحالة المؤرشفة مقفولة — الإرجاع للبروفه بإذن الإدارة
+  try{ if(window._archReturnGuard && !window._archReturnGuard(ids)) return; }catch(e){}
   // FIX #REDO-PAY-FACTOR: نفس منطق إرجاع الدفتر — قرار يدوي لكامل/نص الثمن لكل عملية إرجاع.
   const pfIn=prompt('نسبة أجر الفنيين لهذه الإعادة:\nاكتب 1 لكامل الثمن، أو 0.5 لنص الثمن','1');
   if(pfIn===null)return;
@@ -32916,6 +32920,104 @@ window._plpShareImg=function(dataUrl, name, phone){
   window._issuesGate={show:render,hide:hide,act:act,pick:function(){return {items:openItems(),state:myState()};},
                       isOpen:function(){ return !!document.getElementById(GATE_ID); },
                       locked:lockedList, unlock:unlock, panel:renderPanel};
+})();
+</script>
+
+<!-- ===== u20261227-86: قفل التعديل بعد الأرشفة ===== -->
+<script>
+/* أي حالة مؤرشفة = read-only. التعديل مرفوض برسالة «الحالة مؤرشفة — التعديل بإذن الإدارة».
+   الأدمن (أحمد/مريم) بس يقدر يفتح التعديل، والفتح/القفل بيتسجل في سجل النشاط. */
+(function(){
+  'use strict';
+  var UNLOCK={};
+  var FIELDS=['price','qty','product','productId','color','teeth','client','clientId','noteName','notes',
+              'total','grossTotal','discount','delegate','date','technicians','invId','proofTechNotes','archNotes'];
+  function me(){
+    try{ if(window._currentUser && window._currentUser.role) return window._currentUser; }catch(e){}
+    try{ return JSON.parse(localStorage.getItem('plp_session')||'null')||{}; }catch(e){ return {}; }
+  }
+  function isAdmin(){ return (me()||{}).role==='admin'; }
+  function unlocked(id){ return !!(UNLOCK[String(id)] && UNLOCK[String(id)].at); }
+  function inArchive(id){ try{ return (DB.get('archive')||[]).some(function(r){ return String(r.id)===String(id); }); }catch(e){ return false; } }
+  function msg(){ try{ toast('الحالة مؤرشفة — التعديل بإذن الإدارة','err'); }catch(e){} }
+  function changedLocked(cur, list){
+    var out=[];
+    (list||[]).forEach(function(nr){
+      if(!nr || nr.id==null) return;
+      var old=cur[String(nr.id)];
+      if(!old || typeof old!=='object') return;
+      if(unlocked(nr.id)) return;
+      for(var i=0;i<FIELDS.length;i++){
+        var f=FIELDS[i];
+        if(JSON.stringify(old[f]===undefined?null:old[f])!==JSON.stringify(nr[f]===undefined?null:nr[f])){ out.push({id:nr.id,field:f}); return; }
+      }
+    });
+    return out;
+  }
+  window._archChangedLocked=changedLocked;   // للاختبار
+  window._archWriteGuard=function(key,cur,list){
+    try{
+      if(key!=='archive') return true;
+      if(isAdmin()) return true;
+      var bad=changedLocked(cur,list);
+      if(!bad.length) return true;
+      msg();
+      try{ logActivity('archive.edit.blocked',{note:'محاولة تعديل حالة مؤرشفة',fields:bad.slice(0,3).map(function(x){return x.field;})}); }catch(e){}
+      return false;
+    }catch(e){ return true; }
+  };
+  window._archReturnGuard=function(ids){
+    try{
+      if(isAdmin()) return true;
+      var bad=(ids||[]).filter(function(id){ return inArchive(id) && !unlocked(id); });
+      if(!bad.length) return true;
+      msg();
+      try{ logActivity('archive.back.blocked',{note:'محاولة إرجاع حالة مؤرشفة',count:bad.length}); }catch(e){}
+      return false;
+    }catch(e){ return true; }
+  };
+  function addBtns(id){
+    try{
+      if(!isAdmin()) return;
+      var body=document.getElementById('rdm-body'); if(!body) return;
+      var old=document.getElementById('arch-lock-btn'); if(old&&old.parentNode) old.parentNode.removeChild(old);
+      var on=unlocked(id);
+      var b=document.createElement('button');
+      b.id='arch-lock-btn';
+      b.textContent=on?'🔒 قفل التعديل تاني':'🔓 فتح التعديل (أدمن)';
+      b.setAttribute('style','margin-top:12px;width:100%;padding:10px;border:none;border-radius:9px;background:'+(on?'#3d4654':'#c9a84c')+';color:'+(on?'#eef2f7':'#141414')+';font-family:Cairo,sans-serif;font-weight:800;font-size:12.5px;cursor:pointer');
+      b.onclick=function(){
+        try{
+          var by=(me()||{}).name||'';
+          if(!_fbRTDB) return;
+          var rec=(DB.get('archive')||[]).find(function(x){ return String(x.id)===String(id); })||{};
+          if(on){ _fbRTDB.ref('data/shared/archiveUnlock/'+id).remove(); delete UNLOCK[String(id)]; }
+          else { _fbRTDB.ref('data/shared/archiveUnlock/'+id).set({by:by,at:Date.now()}); UNLOCK[String(id)]={by:by,at:Date.now()}; }
+          try{ logActivity(on?'archive.lock':'archive.unlock',{note:(on?'قفل':'فتح')+' التعديل على حالة مؤرشفة',caseId:rec.caseId||'',client:rec.client||''}); }catch(e){}
+          try{ toast(on?'تم قفل التعديل 🔒':'تم فتح التعديل — مسجل باسمك 🔓'); }catch(e){}
+          addBtns(id);
+        }catch(e){}
+      };
+      body.appendChild(b);
+    }catch(e){}
+  }
+  try{
+    var orig=window.openRowDetail;
+    window.openRowDetail=function(id,src){
+      var r=orig.apply(this,arguments);
+      try{ if(src==='archive') setTimeout(function(){ addBtns(id); },60); }catch(e){}
+      return r;
+    };
+  }catch(e){}
+  function listen(){
+    try{
+      if(typeof _fbRTDB==='undefined'||!_fbRTDB) return false;
+      _fbRTDB.ref('data/shared/archiveUnlock').on('value',function(s){ UNLOCK=s.val()||{}; },function(){});
+      return true;
+    }catch(e){ return false; }
+  }
+  var n=0; var t=setInterval(function(){ n++; if(listen()||n>60) clearInterval(t); },1500);
+  listen();
 })();
 </script>
 
