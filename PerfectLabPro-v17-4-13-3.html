@@ -6494,16 +6494,10 @@ window._plpGuardBuild = 'u20261227-61';
     // FIX #GUARD-LOG (u20261226-39): كل رفض بيتسجل في سجل النشاط — كان بيضيع في الكونسول ومحدش يعرف سببه
     // u20261227-75: رقم النسخة في السجل عشان نعرف الرفض جاي من تاب قديم ولا من فقد حقيقي
     try{ logActivity('guard.blocked',{note:String(reason).slice(0,140),build:_guardBuild(),srv:srvBuild()}); }catch(e){}
-    // FIX #NO-RELOAD-WHILE-WRITING (u20261226-39): ممنوع reload والتاب فيه كتابة معلّقة —
-    // كان بيقطع كتابة الأرشيف الكبيرة في النص بعد ما الصف اتشال من المصدر.
-    var _tries=0;
-    var _go=function(){
-      var pend=0;
-      try{ pend=(typeof DB!=='undefined'&&DB._wt)?Object.keys(DB._wt).length:0; }catch(e){ pend=0; }
-      if(pend&&_tries<40){ _tries++; setTimeout(_go,500); return; }
-      reload(srvBuild());
-    };
-    setTimeout(_go, 1500);
+    // u20261227-76: الحارس مبقاش بيعمل reload خالص — بيمنع الكتابة بس ويبلّغ،
+    // والتحديث بيمشي من مساره الآمن (بعد ما المستخدم يخلص، من غير ما يقطع كتابة).
+    try{ window._plpUpdateRequired = true; }catch(e){}
+    try{ if(window.plpCheckUpdate) setTimeout(function(){ try{ window.plpCheckUpdate(); }catch(e){} }, 900); }catch(e){}
     return false;
   }
   // u20261227-74: الحارس كان بيرفض بسبب فرق ناتج من عمليات نفس التاب (نقل حالات
@@ -31230,7 +31224,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-75';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-76';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -31323,6 +31317,8 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
   }
   function doReload(remote){
     try{
+      // u20261227-76: حارس نهائي — مفيش reload طول ما فيه إدخال مفتوح أو حفظ شغال
+      if(_updBusy()){ _updWaitBanner(); _updPollStart(remote); return; }
       var a = _attGet(remote);
       if (a.n >= MAX_TRIES){
         // u20261227-52: بدل شاشة «اقفل وافتح» — إعادة محاولة تلقائية كل دقيقة
@@ -31379,8 +31375,8 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
       var el = document.getElementById('plp-update-txt');
       if (left <= 0){
         clearInterval(_cdTimer); _cdTimer = null;
-        var forced = _updReqSince && (Date.now() - _updReqSince) > 240000;
-        if (!forced && (isBusy() || !isIdle())){
+        // u20261227-76: مفيش استثناء زمني — ممنوع reload والمستخدم بيكتب أو فاتح نافذة
+        if (isBusy() || !isIdle()){
           if (el) el.textContent = '⬆️ فيه نسخة جديدة من البرنامج — احفظ شغلك وهيتم التحديث لوحده';
           scheduleRetry();
           return;
@@ -31450,6 +31446,33 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     d.innerHTML='<div style="max-width:460px;width:100%;background:#12151b;border:1px solid #c9a84c;border-radius:16px;padding:24px;text-align:center;color:#e8eaf0">'+html+'</div>';
     return d;
   }
+  // u20261227-76: ممنوع أي reload والمستخدم بيكتب أو فاتح نافذة إدخال.
+  // بدل شاشة بتحجب الشاشة وتعد ١٥ ثانية وتعمل reload في نص الكتابة، بنعرض شريط
+  // صغير مش بيحجب حاجة، وبنستنى لحد ما يقفل النافذة أو يسيب خانة الإدخال.
+  var _updPoll = null;
+  function _updScreenClose(){ try{ var d=document.getElementById('plp-force-upd'); if(d&&d.parentNode) d.parentNode.removeChild(d); }catch(e){} }
+  function _updWaitBanner(){
+    _updScreenClose();
+    if(_banner) return;
+    try{
+      var d=document.createElement('div');
+      d.id='plp-update-banner';
+      d.setAttribute('style','position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:99999;background:#1a1d24;color:#e8eaf0;border:1px solid #c9a84c;border-radius:12px;padding:10px 14px;font-family:Cairo,sans-serif;font-size:12px;display:flex;gap:10px;align-items:center;box-shadow:0 10px 28px rgba(0,0,0,.5);direction:rtl;max-width:92vw');
+      d.innerHTML='<span>⬆️ فيه نسخة جديدة — هيتم التحديث بعد ما تخلص اللي في إيدك</span>';
+      (document.body||document.documentElement).appendChild(d);
+      _banner=d;
+    }catch(e){}
+  }
+  function _updBusy(){ try{ return isBusy() || !!window.__plpSaving; }catch(e){ return false; } }
+  function _updPollStart(remote){
+    if(_updPoll) return;
+    _updPoll=setInterval(function(){
+      if(_updBusy()) return;
+      clearInterval(_updPoll); _updPoll=null;
+      removeBanner();
+      setTimeout(function(){ doReload(remote); }, 1500);
+    }, 2000);
+  }
   function forceUpdate(remote){
     if(_forceStarted[remote]) return;
     _forceStarted[remote]=true;
@@ -31467,14 +31490,11 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     forceUpdate2(remote, dirty);
   }
   function forceUpdate2(remote, dirty){
-    if(dirty){
-      var left=15;
-      _updScreen('<div style="font-size:40px">⚠️</div><div style="font-size:17px;font-weight:900;color:#fbbf24;margin:8px 0 6px">احفظ حالًا — في تحديث للبرنامج</div><div style="font-size:13px;color:#c2cad6;line-height:1.9">فيه نسخة جديدة لازم تتركب. لو لسه بتكتب، احفظ اللي كتبته دلوقتي.<br>التحديث هيتم تلقائي خلال <b id="plp-upd-left">15</b> ثانية.</div>');
-      var iv2=setInterval(function(){
-        left--;
-        var el=document.getElementById('plp-upd-left'); if(el) el.textContent=String(Math.max(left,0));
-        if(left<=0){ clearInterval(iv2); doReload(remote); }
-      },1000);
+    var _b=false; try{ _b=_updBusy(); }catch(e){}
+    if(dirty || _b){
+      // u20261227-76: شريط مش بيحجب الشاشة + استنى لحد ما يخلص (مفيش عد تنازلي ولا reload)
+      _updWaitBanner();
+      _updPollStart(remote);
       return;
     }
     _updScreen('<div style="font-size:40px">🔄</div><div style="font-size:17px;font-weight:900;color:#fbbf24;margin:8px 0 6px">في تحديث — جاري التحديث</div><div style="font-size:13px;color:#c2cad6">الصفحة هتفتح تاني لوحدها بعد لحظة…</div>');
