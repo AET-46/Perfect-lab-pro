@@ -31180,7 +31180,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-70';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-71';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -32096,12 +32096,15 @@ window._plpShareImg=function(dataUrl, name, phone){
 </div>
 
 <script>
-/* ===== u20261227-70: لوحة المشاكل — زر في الهيدر + 3 مجموعات + حالة لكل بند =====
+/* ===== u20261227-71: لوحة المشاكل — زر في الهيدر + 3 مجموعات + حالة لكل بند =====
    التخزين: data/shared/issues (بيتزامن لوحده مع باقي المفاتيح).
-   تغيير الحالة للأدمن بس (role === 'admin')، والكتابة بقت على مستوى البند نفسه
-   عشان جهازين ما يمسحوش حالة بعض. */
+   u20261227-71: البنود محفوظة كنسخة ثابتة جوه الكود (SEED) فاللوحة ما تبقاش فاضية أبدًا:
+   بنعرض النسخة المحلية فورًا، ولما داتا فايربيز توصل بنعمل دمج (الحالة/تاريخ التعديل/مين).
+   الزرع مرة واحدة بـtransaction، ولو فشل بنعيد 3 مرات كل 10 ثواني مع سبب واضح في الكونسول.
+   العدّاد وأزرار المجموعات والبنود كلهم بيقروا نفس القايمة (merged). */
 (function(){
   'use strict';
+  var SEED_TS=1798378276348;
   var GROUPS=[{k:'acc',t:'حسابات وموردين'},{k:'case',t:'أرقام الحالات'},{k:'tech',t:'مراحل الفنيين'}];
   var ST={
     open:{t:'مفتوح',c:'#e11d48',bg:'rgba(225,29,72,.14)'},
@@ -32140,18 +32143,33 @@ window._plpShareImg=function(dataUrl, name, phone){
      t:'الحالة ١٢٩/١١ (د محمد نبيل الشبلي / احمد الصادق) — زيركون وعليها ٧ مراحل بإجمالي ١٣٩ ج: بناء بورسلين ٤٠ · تصميم زيركون ٢٥ · تصميم معدن ١٠ · تفنيش زيركون ١٥ · تفنيش معدن ٧ · خراطة ٧ · ليزر ٣٥. المفروض لزيركون: تصميم زيركون + تفنيش زيركون + خراطة = ٤٧ ج. الزيادة: بناء بورسلين + تصميم معدن + تفنيش معدن + ليزر = ٩٢ ج.',
      n:'المطلوب: نشيل المراحل الزيادة (٩٢ ج).'}
   ];
-  var items={}, cur='acc', ref=null, seedTried=false;
+  var items={}, cur='acc', ref=null, synced=false, seedTries=0, rebindTries=0, retryTimer=null;
 
   function isAdmin(){ try{ return !!(window._currentUser && window._currentUser.role==='admin'); }catch(e){ return false; } }
   function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
   function fmt(ms){ if(!ms) return ''; var d=new Date(ms); function p(n){ return n<10?('0'+n):(''+n); } return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear(); }
-  function arr(){
-    var o=[];
-    try{ Object.keys(items||{}).forEach(function(k){ var v=items[k]; if(v && v.t) o.push(v); }); }catch(e){}
-    o.sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
-    return o;
+
+  // البنود المحلية (نسخة ثابتة) — بتتعرض فورًا قبل أي داتا من فايربيز
+  function localMap(){
+    var m={};
+    SEED.forEach(function(x){ m[x.id]={id:x.id,g:x.g,t:x.t,n:x.n,s:'open',ts:SEED_TS,up:0,by:'',local:true}; });
+    return m;
   }
-  function openCount(){ return arr().filter(function(x){ return (x.s||'open')!=='done'; }).length; }
+  // دمج: النص من فايربيز لو موجود، والحالة/تاريخ التعديل/مين من فايربيز؛ والباقي محلي
+  function merged(){
+    var m=localMap();
+    Object.keys(items||{}).forEach(function(k){
+      var v=items[k]; if(!v || !v.t) return;
+      var b=m[k]||{id:k,g:v.g||'acc',t:v.t,n:v.n||'',s:'open',ts:v.ts||SEED_TS,up:0,by:''};
+      m[k]={ id:k, g:v.g||b.g, t:v.t||b.t, n:(v.n!=null?v.n:b.n), s:v.s||'open',
+             ts:v.ts||b.ts, up:v.up||0, by:v.by||'', local:false };
+    });
+    var out=Object.keys(m).map(function(k){ return m[k]; });
+    out.sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
+    return out;
+  }
+  function openCount(list){ return (list||merged()).filter(function(x){ return (x.s||'open')!=='done'; }).length; }
+
   function badge(){
     try{
       var n=openCount(), b=document.getElementById('iss-count');
@@ -32174,7 +32192,7 @@ window._plpShareImg=function(dataUrl, name, phone){
   }
   function render(){
     var g=document.getElementById('iss-groups'); if(!g) return;
-    var all=arr();
+    var all=merged();
     g.innerHTML=GROUPS.map(function(x){
       var gi=all.filter(function(i){ return i.g===x.k; });
       var op=gi.filter(function(i){ return (i.s||'open')!=='done'; }).length;
@@ -32183,7 +32201,8 @@ window._plpShareImg=function(dataUrl, name, phone){
     }).join('');
     var list=document.getElementById('iss-list'); if(!list) return;
     var body=all.filter(function(i){ return i.g===cur; });
-    list.innerHTML = body.length ? body.map(card).join('') : '<div style="text-align:center;color:var(--text3);font-size:12px;padding:20px">مفيش بنود هنا</div>';
+    var note = synced ? '' : '<div style="font-size:10.5px;color:var(--text3);margin-bottom:8px">البنود دي من النسخة المحفوظة في البرنامج — الحالات هتتحدّث أول ما المزامنة توصل.</div>';
+    list.innerHTML = note + (body.length ? body.map(card).join('') : '<div style="text-align:center;color:var(--text3);font-size:12px;padding:20px">مفيش بنود هنا</div>');
   }
   function set(id,status){
     if(!isAdmin()){ try{ toast('تغيير الحالة للأدمن بس','err'); }catch(e){} return; }
@@ -32193,14 +32212,29 @@ window._plpShareImg=function(dataUrl, name, phone){
     try{
       _fbRTDB.ref('data/shared/issues/items/'+id).update({s:status,up:Date.now(),by:by})
         .then(function(){ try{ toast('اتحفظ','ok'); }catch(e){} })
-        .catch(function(e){ try{ toast('مش قادر أحفظ: '+((e&&e.code)||''),'err'); }catch(_){} });
-    }catch(e){}
+        .catch(function(e){ console.warn('ISSUES_SAVE_FAIL',(e&&e.code)||e); try{ toast('مش قادر أحفظ: '+((e&&e.code)||''),'err'); }catch(_){} });
+    }catch(e){ console.warn('ISSUES_SAVE_THROW',e&&e.message); }
   }
-  function seedNow(){
+  function ensureSeed(){
     if(!ref) return;
+    if(seedTries>=3) return;
+    seedTries++;
     var o={v:1,seededAt:Date.now(),items:{}};
     SEED.forEach(function(x){ o.items[x.id]={id:x.id,g:x.g,t:x.t,n:x.n,s:'open',ts:Date.now(),up:0,by:''}; });
-    try{ ref.set(o).catch(function(e){ console.warn('issues seed:',e&&e.code); }); }catch(e){}
+    try{
+      ref.transaction(function(cur){
+        if(cur) return;            // فيه داتا — ما نلمسهاش
+        return o;                  // فاضي — نزرع
+      }, function(err, committed){
+        if(err){ console.warn('ISSUES_SEED_FAIL',(err&&err.code)||err); scheduleRetry(); return; }
+        console.log(committed?'ISSUES_SEED_OK':'ISSUES_SEED_EXISTS');
+        if(!committed) scheduleRetry();
+      });
+    }catch(e){ console.warn('ISSUES_SEED_THROW',e&&e.message); scheduleRetry(); }
+  }
+  function scheduleRetry(){
+    if(retryTimer || seedTries>=3) return;
+    retryTimer=setTimeout(function(){ retryTimer=null; if(synced) return; if(ref) ensureSeed(); else bind(); },10000);
   }
   function bind(){
     try{
@@ -32210,26 +32244,36 @@ window._plpShareImg=function(dataUrl, name, phone){
       ref.on('value',function(snap){
         try{
           var v=snap.val()||{};
-          items=(v&&v.items)||{};
+          items=(v && v.items) || {};
+          if(snap.exists()){ synced=true; if(retryTimer){ clearTimeout(retryTimer); retryTimer=null; } }
+          else if(!seedTries){ ensureSeed(); }
+          else { scheduleRetry(); }
           badge();
           var ov=document.getElementById('ov-issues');
           if(ov && ov.classList.contains('open')) render();
-          if(!snap.exists() && !seedTried){ seedTried=true; seedNow(); }
-        }catch(e){}
-      },function(){});
+        }catch(e){ console.warn('ISSUES_SNAP_ERR',e&&e.message); }
+      },function(err){
+        console.warn('ISSUES_LISTEN_FAIL',(err&&err.code)||err);
+        try{ ref.off(); }catch(e){}
+        ref=null;
+        if(rebindTries<3){ rebindTries++; setTimeout(function(){ bind(); },5000); }
+      });
       return true;
-    }catch(e){ return false; }
+    }catch(e){ console.warn('ISSUES_BIND_ERR',e&&e.message); return false; }
   }
   function open(){
     try{ openOv('ov-issues'); }catch(e){}
     bind(); render(); badge();
   }
-  window._ISS={ group:function(k){ cur=k; render(); }, set:set, open:open, refresh:function(){ render(); badge(); } };
+  window._ISS={ group:function(k){ cur=k; render(); }, set:set, open:open,
+                refresh:function(){ render(); badge(); }, merged:merged, isSynced:function(){ return synced; } };
   window.openIssues=open;
   function boot(){
     var tries=0;
-    bind();
+    bind(); render(); badge();
     var t=setInterval(function(){ tries++; if(bind()||tries>240){ clearInterval(t); } },1500);
+    // مهلة 3 ثواني: لو مفيش داتا، بنرسم البنود المحلية
+    setTimeout(function(){ try{ render(); badge(); }catch(e){} },3000);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
 })();
