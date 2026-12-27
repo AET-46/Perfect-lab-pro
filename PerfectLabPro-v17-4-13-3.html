@@ -6461,7 +6461,7 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261227-60';
+window._plpGuardBuild = 'u20261227-61';
   // FIX #GUARDBUILD (u20261226-44): الرقم ده كان مكتوب بالإيد وثابت على u20261226-7 — لو رقم إصدار السيرفر
   // بقى object فيه build، كل كتابة على كل جهاز كانت هتترفض «النسخة قديمة». دلوقتي بياخد الرقم الحقيقي من الملف.
   function _guardBuild(){
@@ -30995,7 +30995,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-60';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-61';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -31615,20 +31615,48 @@ window._plpShareImg=function(dataUrl, name, phone){
       if(!$('sup-panel').classList.contains('open')) fab.style.display='flex';
       fab.style.left=Math.round(r.left)+'px';
       fab.style.bottom=Math.round(window.innerHeight-r.top+gap)+'px';
-      var pn=$('sup-panel');
-      if(pn){
-        var pb=Math.round(window.innerHeight-r.top+gap+56);
-        pn.style.bottom=pb+'px';
-        // u20261227-59: النافذة تفضل جوه الشاشة — على الموبايل كانت بتطلع فوق وبيتقص راسها
-        var avail=window.innerHeight-pb-10;
-        var h=Math.max(200,Math.min(520,avail));
-        pn.style.height=h+'px';
-        pn.style.maxHeight=h+'px';
-      }
+      fitPanel();
     }catch(e){}
   }
+  // u20261227-61: قياس النافذة من visualViewport (المساحة الظاهرة فعلاً على الموبايل)
+  function _vv(){
+    try{
+      var v=window.visualViewport;
+      if(v && v.height) return {h:v.height, w:v.width, top:v.offsetTop||0, left:v.offsetLeft||0};
+    }catch(e){}
+    return {h:window.innerHeight, w:window.innerWidth, top:0, left:0};
+  }
+  function fitPanel(){
+    try{
+      var pn=$('sup-panel'); if(!pn) return;
+      var v=_vv();
+      var phone = (v.w<=560) || (v.h<=640);
+      if(phone){
+        // على الموبايل: شيت بعرض الشاشة، راسه فوق دايمًا والمحتوى بيتمرر جواه
+        pn.style.left='8px'; pn.style.right='8px'; pn.style.width='auto';
+        pn.style.top=Math.round(v.top+8)+'px';
+        pn.style.bottom='auto';
+        var hh=Math.round(v.h-16);
+        pn.style.height=hh+'px'; pn.style.maxHeight=hh+'px';
+      }else{
+        var nb=document.getElementById('note-fab');
+        var r=nb?nb.getBoundingClientRect():{top:v.h-120};
+        var gap=12;
+        var pb=Math.round(v.h-r.top+gap+56);
+        pn.style.left=''; pn.style.right=''; pn.style.width='';
+        pn.style.bottom=pb+'px'; pn.style.top='auto';
+        var avail=v.h-pb-10;
+        var h2=Math.max(200,Math.min(520,avail));
+        pn.style.height=h2+'px'; pn.style.maxHeight=h2+'px';
+      }
+      var msgs=document.getElementById('sup-msgs');
+      if(msgs){ try{ msgs.scrollTop=msgs.scrollHeight; }catch(e){} }
+    }catch(e){}
+  }
+
   function openPanel(){
     $('sup-panel').classList.add('open');
+    try{ fitPanel(); }catch(e){}
     $('sup-fab').style.display='none';
     if(isAdmin()){ $('sup-thr-btn').style.display='block'; loadThreads(); }
     render(); markRead(); refreshBadge();
@@ -31714,6 +31742,13 @@ window._plpShareImg=function(dataUrl, name, phone){
     try{ watchIndex(); }catch(e){ console.warn('chat watchIndex:',e); }
     placeFab();
     window.addEventListener('resize',placeFab);
+    try{
+      if(window.visualViewport){
+        window.visualViewport.addEventListener('resize',fitPanel);
+        window.visualViewport.addEventListener('scroll',fitPanel);
+      }
+    }catch(e){}
+    window.addEventListener('orientationchange',function(){ setTimeout(fitPanel,250); });
     setInterval(placeFab,2000);
     // u20261226-54: أي بوابة تفتح → الزراير العائمة كلها تختفي (شات + ملاحظات + AI)
     try{
