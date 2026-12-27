@@ -5393,7 +5393,26 @@ _startFbMonitor();
 // عقدة مستقلة، فكتابة حركة جديدة من جهاز لا تمسح حركة جهاز آخر أُضيفت في نفس اللحظة).
 function _treasuryValToArray(v){
   if(Array.isArray(v)) return v.filter(Boolean);
-  if(v && typeof v==='object') return Object.values(v).filter(Boolean);
+  if(v && typeof v==='object'){
+    // u20261227-84: نفس الصف كان ممكن يكون متخزن مرتين (مفتاح رقمي قديم + مفتاح id)،
+    // فالقايمة كانت بتظهر بأضعاف. بنرجّع نسخة واحدة لكل id، وبنفضّل نسخة مفتاح الـid
+    // لأنها الأحدث (الكتابة الجراحية بتحدّثها). الصفوف اللي مفيهاش id بتفضل زي ما هي.
+    const byId={};
+    Object.keys(v).forEach(function(k){
+      const r=v[k];
+      if(!r || typeof r!=='object' || r.id==null) return;
+      if(!/^\d+$/.test(k)) byId[String(r.id)]=r;
+    });
+    const seen={}, out=[];
+    Object.keys(v).forEach(function(k){
+      const r=v[k];
+      if(!r) return;
+      const id=(typeof r==='object' && r.id!=null)?String(r.id):'';
+      if(id){ if(seen[id]) return; seen[id]=1; out.push(byId[id]||r); }
+      else out.push(r);
+    });
+    return out;
+  }
   return [];
 }
 // FIX #KEYEDLIST-OBJECT-SHAPE-BUG: نفس علة الخزنة بالظبط لكن لـ sup_payments و
@@ -5595,6 +5614,8 @@ const DB = {
       // الميجريشنز (migrateTreasuryClientId وأخواتها) هتتأجل لو المزامنة فشلت، بدل ما
       // تشتغل على كاش محلي قديم ممكن يكون فيه سجلات محذوفة/متغيرة من جهاز تاني.
       this._syncOK = true;
+      // u20261227-84: نضّف المفاتيح الرقمية القديمة مرة واحدة بعد المزامنة (sup_payments/purchases)
+      try{ _keyedMigrateOnce('sup_payments'); _keyedMigrateOnce('purchases'); }catch(e){}
       // FIX #NID-AFTER-SYNC: الأرقام المحجوزة قبل تحميل البيانات بتتحسب من غير أرضية،
       // فبنجدد الحجز بعد أول مزامنة عشان الأرضية تبقى أعلى رقم موجود فعلاً.
       try{ if(typeof _nidWarmUp==='function') _nidWarmUp(); }catch(e){}
@@ -6995,6 +7016,59 @@ function _dafterRowWrite(list, delIds){
     return ref.update(upd);
   });
 }
+// u20261227-84: أي مفتاح رقمي قديم (شكل مصفوفة) صفه موجود بمفتاح id في نفس الكتابة = يتشال.
+// الصفوف اللي مش في القايمة المحلية مبتلمسش خالص.
+function _keyedNumericDrops(cur, updates){
+  const out=[];
+  try{
+    Object.keys(cur||{}).forEach(function(k){
+      if(!/^\d+$/.test(k)) return;
+      const r=cur[k];
+      const id=(r && typeof r==='object' && r.id!=null)?String(r.id):'';
+      if(!id) return;
+      if(Object.prototype.hasOwnProperty.call(updates,id) && updates[id]!==null) out.push(k);
+    });
+  }catch(e){}
+  return out;
+}
+// u20261227-84: ترحيل مرة واحدة عند التحميل — بنشيل المفتاح الرقمي القديم بس لو الصف نفسه
+// موجود بالفعل بمفتاح id في نفس السنابشوت (يعني مفيش صف بيتشال). أي مفتاح رقمي مالوش
+// مقابل بمفتاح id بيتسيب زي ما هو وبيتسجل في سجل النشاط.
+var _keyedMigrated = {};
+function _keyedNumericDropsExisting(cur){
+  const drop=[], skipped=[];
+  try{
+    Object.keys(cur||{}).forEach(function(k){
+      if(!/^\d+$/.test(k)) return;
+      const r=cur[k];
+      const id=(r && typeof r==='object' && r.id!=null)?String(r.id):'';
+      if(id && Object.prototype.hasOwnProperty.call(cur,id)) drop.push(k);
+      else skipped.push(k);
+    });
+  }catch(e){}
+  return {drop:drop, skipped:skipped};
+}
+function _keyedMigrateOnce(key){
+  try{
+    if(!_fbRTDB || _keyedMigrated[key]) return;
+    if(window._writeGuard && !window._writeGuard(key)) return;
+    _keyedMigrated[key]=true;
+    _fbRTDB.ref('data/shared/'+key).once('value').then(function(snap){
+      const cur=snap.val()||{};
+      if(!cur || typeof cur!=='object' || Array.isArray(cur)) return;
+      const res=_keyedNumericDropsExisting(cur);
+      if(res.skipped.length){
+        try{ logActivity('keyed.migrate.blocked',{store:key,count:res.skipped.length,note:'مفاتيح رقمية من غير مقابل بمفتاح id — متلمستش'}); }catch(e){}
+      }
+      if(!res.drop.length) return;
+      const upd={};
+      res.drop.forEach(function(k){ upd[k]=null; });
+      return _fbRTDB.ref('data/shared/'+key).update(upd).then(function(){
+        try{ logActivity('keyed.migrate',{store:key,count:res.drop.length,note:'شيل مفاتيح رقمية قديمة — الصفوف موجودة بمفتاح id'}); }catch(e){}
+      });
+    }).catch(function(){});
+  }catch(e){}
+}
 function _saveKeyedList(key, list){
   // u20261226-48: الصفوف اللي عليها شاهد قبر مبتترجعش + تسجيل أي صف هيختفي من القايمة
   list=_tombGuardList(key, list||[]);
@@ -7030,8 +7104,18 @@ function _saveKeyedList(key, list){
   _keyedPrevSnapshot[key] = list.map(r=>({...r}));
   if(!hasChanges) return;
   try{
-    _fbRTDB.ref('data/shared/'+key).update(updates)
-      .catch(e=>{ console.warn('⚠️ '+key+' FB write:', e.code||e); DB._notifySyncFail(); });
+    // u20261227-84: ترحيل آمن مرة واحدة — لو العقدة لسه فيها مفاتيح رقمية قديمة (شكل مصفوفة)،
+    // بنكتب الصفوف بمفتاح id ونمسح المفتاح الرقمي في نفس الـupdate. مفتاح رقمي بيتشال بس لو
+    // الصف بتاعه مكتوب بمفتاح id في نفس العملية — أي صف مش في القايمة المحلية بيتسيب زي ما هو.
+    _fbRTDB.ref('data/shared/'+key).once('value').then(function(snap){
+      const cur=snap.val()||{};
+      const _drop=_keyedNumericDrops(cur, updates);
+      if(_drop.length){
+        _drop.forEach(function(k){ updates[k]=null; });
+        try{ logActivity('keyed.migrate',{store:key,count:_drop.length,note:'مفاتيح رقمية قديمة اتحولت لمفتاح id'}); }catch(e){}
+      }
+      return _fbRTDB.ref('data/shared/'+key).update(updates);
+    }).catch(e=>{ console.warn('⚠️ '+key+' FB write:', e.code||e); DB._notifySyncFail(); });
   }catch(e){ console.warn('⚠️ '+key+' FB write ex:', e); }
 }
 
@@ -7129,7 +7213,12 @@ function _forceResendKeyedList(key){
   if(!list.length) return Promise.resolve(0);
   const updates={};
   list.forEach(r=>{ if(r && r.id) updates[r.id]=_sanitizeForFB(r); });
-  return _fbRTDB.ref('data/shared/'+key).update(updates).then(()=>list.length);
+  // u20261227-84: نفس الترحيل الآمن هنا كمان
+  return _fbRTDB.ref('data/shared/'+key).once('value').then(function(snap){
+    const _drop=_keyedNumericDrops(snap.val()||{}, updates);
+    if(_drop.length) _drop.forEach(function(k){ updates[k]=null; });
+    return _fbRTDB.ref('data/shared/'+key).update(updates);
+  }).then(()=>list.length);
 }
 async function _forceSyncTreasuryNow(){
   const statusEl=document.getElementById('tr-resync-status');
@@ -31258,7 +31347,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-79';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-84';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
