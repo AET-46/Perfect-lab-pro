@@ -31258,7 +31258,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-82';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-83';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -32462,11 +32462,18 @@ window._plpShareImg=function(dataUrl, name, phone){
 (function(){
   'use strict';
   var GATE_ID='plp-issues-gate';
-  var FORCED=false;
-  try{ FORCED=/[?&]gate=1/.test(location.search); }catch(e){}
+  var FORCED=false, NOWRITE=false;
+  try{
+    FORCED=/[?&]gate=(1|force)/.test(location.search);
+    NOWRITE=/[?&]gate=force/.test(location.search);   // u20261227-83: معاينة بس — مفيش أي كتابة
+  }catch(e){}
   var items={}, offFlag=false, listening=false, started=false;
   var tick=null;
   var HOUR=3600000, DAY=24*HOUR, WINDOW_MS=24*HOUR;
+  // في وضع المعاينة الأوقات مضغوطة عشان يقدر يشوف التأجيل والفرصة الأخيرة والقفل بسرعة
+  function H1(){ return NOWRITE?30000:HOUR; }
+  function D1(){ return NOWRITE?60000:DAY; }
+  function LAST1(){ return NOWRITE?30000:HOUR; }
 
   function whoami(){
     try{ if(window._currentUser && window._currentUser.role) return window._currentUser; }catch(e){}
@@ -32574,7 +32581,9 @@ window._plpShareImg=function(dataUrl, name, phone){
         +'<button data-gate-id="'+esc(it.id)+'" data-gate-act="defer24" style="flex:1;padding:8px;border:none;border-radius:9px;background:#1e40af;color:#fff;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer">يوم</button>'
         +'</div></div>';
     });
-    html+='<div style="font-size:10.5px;color:#8a93a5;text-align:center;line-height:1.8">الرد هنا بيسجل حالتك على البند بس — مفيش أي تعديل على بيانات الشغل.</div></div>';
+    html+='<div style="font-size:10.5px;color:#8a93a5;text-align:center;line-height:1.8">الرد هنا بيسجل حالتك على البند بس — مفيش أي تعديل على بيانات الشغل.</div>'
+      +(NOWRITE?'<div style="font-size:10.5px;color:#60a5fa;text-align:center;line-height:1.8;margin-top:6px">وضع معاينة: مفيش أي كتابة في فايربيز، والأوقات مضغوطة (الساعة = ٣٠ ثانية، اليوم = دقيقة).</div>':'')
+      +'</div>';
     d.innerHTML=html;
     Array.prototype.forEach.call(d.querySelectorAll('[data-gate-id]'),function(b){
       b.onclick=function(){ act(b.getAttribute('data-gate-id'), b.getAttribute('data-gate-act')); };
@@ -32624,6 +32633,7 @@ window._plpShareImg=function(dataUrl, name, phone){
     try{
       list.forEach(function(it){
         if(it.firstShownAt) return;
+        if(NOWRITE) return;
         if(typeof _fbRTDB==='undefined'||!_fbRTDB) return;
         _fbRTDB.ref('data/shared/issues/items/'+it.id).update({firstShownAt:Date.now()}).catch(function(){});
       });
@@ -32639,10 +32649,10 @@ window._plpShareImg=function(dataUrl, name, phone){
       }
       if(what==='defer1' || what==='defer24'){
         if(+it.deferCount>0) return;          // مفيش تأجيل تاني
-        var add=(what==='defer1'?HOUR:DAY);
-        var du=ts+add, lc=du+HOUR;            // بعد التأجيل: ساعة فرصة أخيرة
+        var add=(what==='defer1'?H1():D1());
+        var du=ts+add, lc=du+LAST1();         // بعد التأجيل: ساعة (مضغوطة في المعاينة) فرصة أخيرة
         var patch={deferUntil:du,deferKind:(what==='defer1'?'hour':'day'),lastChanceUntil:lc,deferCount:((+it.deferCount||0)+1),deferBy:by,deferAt:ts};
-        if(typeof _fbRTDB!=='undefined' && _fbRTDB) _fbRTDB.ref('data/shared/issues/items/'+id).update(patch).catch(function(){});
+        if(!NOWRITE && typeof _fbRTDB!=='undefined' && _fbRTDB) _fbRTDB.ref('data/shared/issues/items/'+id).update(patch).catch(function(){});
         items[id]=Object.assign({},it,patch);
         render();
         return;
@@ -32650,7 +32660,7 @@ window._plpShareImg=function(dataUrl, name, phone){
       var patch2={answeredAt:ts, answeredBy:by, answer:(what==='done'?'done':'will-delete'), s:(what==='done'?'done':'fixing'), up:ts, by:by};
       var fs=+it.firstShownAt||0;
       if(fs && (ts-fs) > 30*60*1000){ patch2.late=true; patch2.lateMin=Math.round((ts-fs)/60000); }
-      if(typeof _fbRTDB!=='undefined' && _fbRTDB) _fbRTDB.ref('data/shared/issues/items/'+id).update(patch2).catch(function(){});
+      if(!NOWRITE && typeof _fbRTDB!=='undefined' && _fbRTDB) _fbRTDB.ref('data/shared/issues/items/'+id).update(patch2).catch(function(){});
       items[id]=Object.assign({},it,patch2);
       render();
     }catch(e){}
