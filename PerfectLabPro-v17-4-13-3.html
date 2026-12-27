@@ -31347,7 +31347,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-84';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-85';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -31470,10 +31470,36 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 
   // FIX #STALE-LOCK (٢٦ ديسمبر): نسخة قديمة = شاشة حجب كاملة. لو version.json مش رجع → مفيش حجب خالص.
   function _vNum(v){ try{ var m=String(v||'').match(/(\d{8})[-._]?(\d+)?/); return m?(parseInt(m[1],10)*1000+(parseInt(m[2]||'0',10)||0)):0; }catch(e){ return 0; } }
-  function hideStaleLock(){ var el=document.getElementById('plp-stale-lock'); if(el) el.remove(); try{ document.documentElement.style.overflow=''; }catch(e){} }
+  function hideStaleLock(){ var el=document.getElementById('plp-stale-lock'); if(el) el.remove(); try{ _hideStaleAdminBanner(); }catch(e){} try{ document.documentElement.style.overflow=''; }catch(e){} }
+  // ===== u20261227-85: منع النسخة القديمة نهائيًا =====
+  // مفتاح إيقاف: localStorage.plpStaleGuard='off' أو ?stale=off
+  function _staleGuardOff(){
+    try{ if(/[?&]stale=off/.test(location.search)) return true; }catch(e){}
+    try{ if(localStorage.getItem('plpStaleGuard')==='off') return true; }catch(e){}
+    return false;
+  }
+  function _isAdminSession(){
+    try{ if(window._currentUser && window._currentUser.role) return window._currentUser.role==='admin'; }catch(e){}
+    try{ var s=JSON.parse(localStorage.getItem('plp_session')||'null'); return !!(s && s.role==='admin'); }catch(e){}
+    return false;
+  }
+  // الأدمن مش بيتقفل قدامه، بس بياخد تحذير ثابت وواضح
+  function _staleAdminBanner(remote){
+    try{
+      if(document.getElementById('plp-stale-warn')) return;
+      var d=document.createElement('div');
+      d.id='plp-stale-warn';
+      d.setAttribute('style','position:fixed;top:0;left:0;right:0;z-index:2147483600;background:#7f1d1d;color:#fff;font-family:Cairo,sans-serif;font-size:12.5px;padding:9px 12px;display:flex;gap:10px;align-items:center;justify-content:center;direction:rtl;box-shadow:0 4px 14px rgba(0,0,0,.4)');
+      d.innerHTML='<span>⚠️ النسخة اللي عندك قديمة — الحفظ مقفول لحد ما تحدّث</span>'
+        +'<a href="'+nonceUrl(remote)+'" style="background:#fbbf24;color:#1a1000;text-decoration:none;font-weight:900;padding:5px 12px;border-radius:7px">تحديث الآن</a>';
+      (document.body||document.documentElement).appendChild(d);
+      log('STALE WARN (admin)', remote);
+    }catch(e){}
+  }
+  function _hideStaleAdminBanner(){ var el=document.getElementById('plp-stale-warn'); if(el&&el.parentNode) el.parentNode.removeChild(el); }
   function showStaleLock(remote){
     if(document.getElementById('plp-stale-lock')) return;
-    var url=location.pathname+'?v='+encodeURIComponent(remote)+(location.hash||'');
+    var url=nonceUrl(remote);   // u20261227-85: cache-buster
     var d=document.createElement('div');
     d.id='plp-stale-lock';
     d.setAttribute('style','position:fixed;inset:0;z-index:2147483700;background:rgba(8,10,14,.985);color:#e8eaf0;display:flex;align-items:center;justify-content:center;padding:18px;direction:rtl;font-family:Cairo,sans-serif');
@@ -31626,6 +31652,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 
   async function check(){
     if (_checking) return null;
+    try{ if(/[?&]stale=force/.test(location.search) && !_staleGuardOff()){ showStaleLock('preview'); return 'preview'; } }catch(e){}
     if (!appReady()){ return null; }   // u20261227-60: لسه بيحمّل الجلسة — نستنى الدورة الجاية
     if (Date.now() - _lastCheck < MIN_GAP_MS && _lastCheck) return null;
     _checking = true; _lastCheck = Date.now();
@@ -31633,9 +31660,13 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
       var remote = await remoteVersion();
       if (!remote){ log('مفيش رقم إصدار منشور — لا حاجة لتحديث'); return null; }
       if (remote === PLP_BUILD){ try{ window._plpUpdateRequired = false; _updReqSince = 0; }catch(e){} try{ _attReset(remote); }catch(e){} hideStaleLock(); removeBanner(); return remote; }
-      if (_vNum(remote) > _vNum(PLP_BUILD)){   // u20261227-52: النسخة اللي عندنا أقدم → تحديث إجباري فوري
+      if (_vNum(remote) > _vNum(PLP_BUILD)){   // النسخة اللي عندنا أقدم
         try{ window._plpUpdateRequired = true; if(!_updReqSince) _updReqSince = Date.now(); }catch(e){}
-        forceUpdate(remote);
+        // u20261227-85: شاشة حجب كاملة بزرار تحديث بدل إعادة التحميل التلقائية.
+        // الأدمن مش بيتقفل قدامه (تحذير بس)، ومفتاح الإيقاف شغال زي باقي الحاجات.
+        if (_staleGuardOff()){ log('stale guard off'); return remote; }
+        if (_isAdminSession()){ _staleAdminBanner(remote); return remote; }
+        showStaleLock(remote);
         return remote;
       }
       if (_vNum(remote) < _vNum(PLP_BUILD)){ return remote; }                          // النسخة المنشورة أقدم → مفيش حجب ومفيش شريط
