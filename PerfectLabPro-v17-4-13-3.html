@@ -30995,7 +30995,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-61';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-62';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -31463,6 +31463,15 @@ window._plpShareImg=function(dataUrl, name, phone){
   var ROOT='support/threads';   // المسار النهائي بعد ما قواعد فايربيز تسمح
   var MAX_IMG=700*1024, MAX_AUD=500*1024, MAX_SEC=90;
   var me=null, myKey=null, threadKey=null, msgs=[], unread=0, curRec=null, recChunks=[], recTimer=null, inited=false;
+  // u20261227-62: مين الرد رايح له (الرد من غرفة الإدارة بيرجع لغرفة الموظف)
+  var _replyTo=null;
+  function updateReplyChip(){
+    try{
+      if(curRec) return;                       // وقت التسجيل ما نلمسش السطر
+      var n=$('sup-note'); if(!n) return;
+      n.textContent = _replyTo&&_replyTo.name ? ('الرد رايح لـ '+_replyTo.name) : '';
+    }catch(e){}
+  }
   function $(id){ return document.getElementById(id); }
   function safe(s){ return String(s==null?'':s).replace(/[.#$\[\]\/]/g,'_'); }
   function esc2(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
@@ -31479,6 +31488,7 @@ window._plpShareImg=function(dataUrl, name, phone){
     box.innerHTML=msgs.map(function(m){
       var mine=(m.from==='admin'&&isAdmin())||(m.from==='user'&&!isAdmin());
       var who=m.from==='admin'?('الإدارة'+(m.by?' — '+m.by:'')):(m.by||'موظف');
+      if(m.to) who=who+' ⟶ '+m.to;   // u20261227-62: الرد ده اتبعت لغرفة مين
       var body='';
       if(m.type==='image'&&m.media) body='<img src="'+esc2(m.media)+'" alt="صورة"><button class="sup-share" data-share="'+msgs.indexOf(m)+'">📤 مشاركة</button>';
       else if(m.type==='audio'&&m.media) body='<audio controls preload="none" src="'+esc2(m.media)+'"></audio>';
@@ -31523,17 +31533,39 @@ window._plpShareImg=function(dataUrl, name, phone){
       Object.keys(v).forEach(function(k){ var m=v[k]; if(m&&typeof m==='object'){ m.id=m.id||k; arr.push(m); } });
       arr.sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
       msgs=arr; render(); refreshBadge();
+      // u20261227-62: لو آخر رسالة في غرفة الإدارة جاية من موظف — الرد بيرجع لغرفته
+      try{
+        if(isAdmin()&&threadKey==='u_admin_room'){
+          var _last=arr.length?arr[arr.length-1]:null;
+          _replyTo=(_last&&_last.srcThread)?{thread:_last.srcThread,name:(_last.by||'موظف')}:null;
+          updateReplyChip();
+        }
+      }catch(e){}
     },function(e){ console.warn('chat listen:',e&&e.code); });
   }
 
   function send(type,payload){
     if(!threadKey||!myKey) return;
+    // u20261227-62: ناخد هدف الرد قبل أي كتابة — كتابة الرسالة بتحدّث القايمة فورًا وبتصفّر الهدف
+    var _tgt=(isAdmin()&&_replyTo)?_replyTo:null;
     var id='m_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
     var msg={ id:id, from:(isAdmin()?'admin':'user'), by:(me.name||me.uname||'مستخدم'), type:type||'text', ts:Date.now(), readBy:{} };
     if(type==='text') msg.text=payload||'';
     else msg.media=payload||'';
-    msgRef(id).set(msg).then(function(){ try{ $('sup-note').textContent=''; }catch(e){} })
+    msgRef(id).set(msg).then(function(){ try{ if(!curRec) $('sup-note').textContent=''; }catch(e){} })
       .catch(function(e){ try{ toast('مش قادر أبعت: '+(e&&e.code||''),'err'); }catch(_){} });
+    // u20261227-62: رسالة الموظف بتظهر كمان في غرفة الإدارة فورًا باسمه، والرد بيرجع لغرفته
+    try{
+      if(!isAdmin()){
+        _fbRTDB.ref(ROOT+'/u_admin_room/messages/'+id)
+          .set(Object.assign({},msg,{srcThread:threadKey,srcId:id})).catch(function(){});
+      }else if(_tgt&&_tgt.thread){
+        var cid='m_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+        _fbRTDB.ref(ROOT+'/'+_tgt.thread+'/messages/'+cid)
+          .set(Object.assign({},msg,{id:cid,via:'admin_room',to:_tgt.name})).catch(function(){});
+        _replyTo=null; updateReplyChip();
+      }
+    }catch(e){}
     // u20261227-57: فهرس خفيف للمحادثات (اسم + وقت + أول 60 حرف) — الأدمن يتابع منه بدل سحب كل الرسائل
     try{
       _fbRTDB.ref('support/index/'+threadKey).set({
