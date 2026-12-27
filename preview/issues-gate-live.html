@@ -32592,7 +32592,7 @@ window._plpShareImg=function(dataUrl, name, phone){
   // بيانات عرض في وضع المعاينة بس (مفيش أي كتابة على فايربيز)
   function demoUsers(){
     return {'بسمه':{user:'بسمه',state:'locked',lockedAt:Date.now()-35*60000,itemTitle:'ابانوب — دفعتين ١٧٩٠ ج، الصح واحدة. زيادة ١٧٩٠ ج.',itemId:'acc_abanoub'},
-            'سارة':{user:'سارة',state:'pending',lockedAt:Date.now()-80*60000,answeredAt:Date.now()-10*60000,answerText:'هحذفها أنا',itemTitle:'عاطف — دفعتين ٤٠٠٠ ج يوم ٣٠/٨، الصح واحدة',itemId:'acc_atef'}};
+            'سارة':{user:'سارة',state:'pending',lockedAt:Date.now()-80*60000,answeredAt:Date.now()-10*60000,answerText:'اتحلت',itemTitle:'عاطف — دفعتين ٤٠٠٠ ج يوم ٣٠/٨، الصح واحدة',itemId:'acc_atef'}};
   }
   var HOUR=3600000, DAY=24*HOUR, WINDOW_MS=24*HOUR;
   function H1(){ return NOWRITE?30000:HOUR; }
@@ -32655,8 +32655,7 @@ window._plpShareImg=function(dataUrl, name, phone){
 
   function buttons(it, mode){
     var b='';
-    b+='<button data-gate-id="'+esc(it.id)+'" data-gate-act="done" style="flex:1;padding:10px;border:none;border-radius:9px;background:#16a34a;color:#fff;font-family:inherit;font-weight:800;font-size:12.5px;cursor:pointer">اتحلت</button>'
-      +'<button data-gate-id="'+esc(it.id)+'" data-gate-act="del" style="flex:1;padding:10px;border:none;border-radius:9px;background:#3d4654;color:#eef2f7;font-family:inherit;font-weight:800;font-size:12.5px;cursor:pointer">هحذفها أنا</button>';
+    b+='<button data-gate-id="'+esc(it.id)+'" data-gate-act="done" style="flex:1;padding:10px;border:none;border-radius:9px;background:#16a34a;color:#fff;font-family:inherit;font-weight:800;font-size:12.5px;cursor:pointer">اتحلت</button>';
     if(mode==='open'){
       b+='<button data-gate-id="'+esc(it.id)+'" data-gate-act="defermenu" style="flex:1;padding:10px;border:none;border-radius:9px;background:#c9a84c;color:#141414;font-family:inherit;font-weight:800;font-size:12.5px;cursor:pointer">تأجيل</button>';
     }
@@ -32687,7 +32686,7 @@ window._plpShareImg=function(dataUrl, name, phone){
     if(!mode){ hide(); hideWarn(); return; }
 
     if(mode==='deferred'){ hide(); showWarn('deferred', st); return; }
-    if(mode==='lastchance'){ hide(); showWarn('lastchance', st); renderGate('open', list, st); return; }
+    if(mode==='lastchance'){ showWarn('lastchance', st); renderGate('lastchance', list, st); return; }
     if(mode==='locknow'){ doLock(st); mode='locked'; }
 
     if(mode==='pending'){ renderGate('pending', list, st); return; }
@@ -32708,6 +32707,11 @@ window._plpShareImg=function(dataUrl, name, phone){
         +'<div style="font-size:13px;color:#c2cad6;text-align:center;line-height:1.9;margin-bottom:6px">ردّك وصل: «'+esc(st.answerText||'—')+'» على «'+esc(st.itemTitle||'—')+'»'
         +(st.answeredAt?' — '+new Date(+st.answeredAt).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):'')+'</div>'
         +'<div style="font-size:12px;color:#fbbf24;text-align:center;margin-bottom:12px">السيستم هيفضل مقفول لحد ما الإدارة تفتحه.</div>';
+    } else if(mode==='lastchance'){
+      head='<div style="font-size:34px;text-align:center">⏳</div>'
+        +'<div style="font-size:16px;font-weight:900;color:#fbbf24;text-align:center;margin:8px 0 4px">فرصة أخيرة</div>'
+        +'<div id="plp-gate-cd" style="text-align:center;font-size:22px;font-weight:900;color:#ef4444;margin:2px 0 6px">باقي '+fmtLeft((+st.lastChanceUntil||0)-Date.now())+'</div>'
+        +'<div style="font-size:12.5px;color:#c2cad6;text-align:center;line-height:1.9;margin-bottom:12px">السيستم هيتقفل خالص لما الوقت ده يخلص، ومش هيتفتح تاني غير لما الإدارة تفتحه.</div>';
     } else {
       head='<div style="font-size:34px;text-align:center">⚠️</div>'
         +'<div style="font-size:16px;font-weight:900;color:#fbbf24;text-align:center;margin:8px 0 4px">مشاكل مفتوحة محتاجة ردك</div>'
@@ -32749,13 +32753,15 @@ window._plpShareImg=function(dataUrl, name, phone){
       w.setAttribute('style','position:fixed;top:0;left:0;right:0;z-index:2147483599;background:#7f1d1d;color:#fff;font-family:Cairo,sans-serif;font-size:12.5px;padding:9px 12px;display:flex;gap:10px;align-items:center;justify-content:center;direction:rtl;box-shadow:0 4px 14px rgba(0,0,0,.4)');
       (document.body||document.documentElement).appendChild(w);
     }
-    w.innerHTML='<span>⏳ السيستم هيتقفل خالص بعد <b id="plp-gate-warn-cd">'+fmtLeft(left)+'</b> — ردّي على المشاكل المفتوحة</span>';
+    w.innerHTML='<span>⏳ باقي <b id="plp-gate-warn-cd">'+fmtLeft(left)+'</b> — السيستم هيتقفل خالص لما الوقت يخلص ومش هيتفتح غير لما الإدارة تفتحه</span>';
   }
   function paintWarn(){
     var st=myState(); var lc=+st.lastChanceUntil||0;
     if(!lc) return;
     var el=document.getElementById('plp-gate-warn-cd');
     if(el) el.textContent=fmtLeft(lc-Date.now());
+    var cd=document.getElementById('plp-gate-cd');
+    if(cd) cd.textContent='باقي '+fmtLeft(lc-Date.now());
   }
 
   function doLock(st){
@@ -32903,17 +32909,6 @@ window._plpShareImg=function(dataUrl, name, phone){
     var tries=0;
     var t=setInterval(function(){ tries++; if(listen()||tries>240) clearInterval(t); },1500);
     setInterval(function(){ render(); renderFab(); paintWarn(); },5000);
-    // تنبيه متكرر كل ٥ دقايق في الساعة الأخيرة
-    alertTimer=setInterval(function(){
-      try{
-        var st=myState();
-        if(!(st.lastChanceUntil && Date.now()<+st.lastChanceUntil)) return;
-        if(Date.now()-lastAlert < ALERT_EVERY()-1000) return;
-        lastAlert=Date.now();
-        var left=fmtLeft(+st.lastChanceUntil-Date.now());
-        if(typeof toast==='function') toast('⏳ السيستم هيتقفل خالص بعد '+left+' — ردّي على المشاكل المفتوحة','err');
-      }catch(e){}
-    },15000);
     setTimeout(function(){ render(); renderFab(); },3000);
     if(ADMINVIEW) setTimeout(function(){ renderPanel(); },1500);
   }
