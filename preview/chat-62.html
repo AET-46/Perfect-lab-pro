@@ -31559,9 +31559,14 @@ window._plpShareImg=function(dataUrl, name, phone){
           .set(Object.assign({},msg,{srcThread:threadKey,srcId:id})).catch(function(){});
       }else if(_replyTo&&_replyTo.thread){
         var cid='m_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+        window._dbg62='copy try '+_replyTo.thread;
         _fbRTDB.ref(ROOT+'/'+_replyTo.thread+'/messages/'+cid)
-          .set(Object.assign({},msg,{id:cid,via:'admin_room',to:_replyTo.name})).catch(function(){});
+          .set(Object.assign({},msg,{id:cid,via:'admin_room',to:_replyTo.name}))
+          .then(function(){ try{window._dbg62='copy ok '+cid;}catch(e){} })
+          .catch(function(e){ try{window._dbg62='copy ERR '+(e&&e.code||e&&e.message||e);}catch(_){} });
         _replyTo=null; updateReplyChip();
+      }else{
+        try{ window._dbg62='no target: '+JSON.stringify(_replyTo)+' adm='+isAdmin(); }catch(e){}
       }
     }catch(e){}
     // u20261227-57: فهرس خفيف للمحادثات (اسم + وقت + أول 60 حرف) — الأدمن يتابع منه بدل سحب كل الرسائل
