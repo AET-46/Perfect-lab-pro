@@ -13039,7 +13039,15 @@ function _notifBundles(){
       return (l.caseIds||[]).some(function(c){ return b.caseIds.indexOf(String(c))>=0; });
     });
     if(sent) return;
-    if(_ackHas('doc',b.day+'|'+b.client)) return;   // اتبعت واتسجل في notif_ack
+    // u20261227-65: الإقفال واعي بالحالات — البند يختفي بس لو كل حالات اليوم جوه caseIds اللي اتكتبت
+    try{
+      const _a=_ackMap()[_ackKey('doc',b.day+'|'+b.client)];
+      if(_a){
+        const _acked=(_a.caseIds||[]).map(String);
+        const _all=(b.caseIds||[]).map(String).every(function(c){ return _acked.indexOf(c)>=0; });
+        if(_all) return;
+      }
+    }catch(e){ if(_ackHas('doc',b.day+'|'+b.client)) return; }
     out.push(b);
   });
   out.sort(function(a,b){ return a.last-b.last; });
@@ -27424,10 +27432,9 @@ function sendNoticeCardWA(opts){
   });
 }
 
-// ===== u20261227-63: نشر كروت النظام في شات بسمة وغرفة الإدارة =====
-// الأرشيف/البروفة: الطابور بيستحق بعد ١٥ دقيقة من آخر كارت (debounce).
-// الخزنة/المشتريات: فوري. كارت الفني: مش بينشر خالص.
+// ===== u20261227-65: كارت واحد لكل (نوع + دكتور + يوم) + سؤال تأكيد + إقفال واعي بالحالات =====
 var CARD_CHAT_ROOMS=['بسمه','u_admin_room'];
+var CARD_DELAY_MS=15*60*1000, CARD_MAX_ROWS=25;
 var _cardFlushTimer=null;
 function _chatRoomRef(room,path){ return _fbRTDB.ref('support/threads/'+room+'/'+path); }
 function _chatPruneRoom(room){
@@ -27450,14 +27457,13 @@ function _chatCardImage(blob,cb){
     var fr=new FileReader();
     fr.onload=function(){
       var d=String(fr.result||'');
-      try{ if(typeof compressImage==='function'){ compressImage(d,720,720,0.7,function(u){cb(u||d);}); return; } }catch(e){}
+      try{ if(typeof compressImage==='function'){ compressImage(d,760,760,0.72,function(u){cb(u||d);}); return; } }catch(e){}
       cb(d);
     };
     fr.onerror=function(){ cb(null); };
     fr.readAsDataURL(blob);
   }catch(e){ cb(null); }
 }
-// إرسال فوري (خزنة/مشتريات)
 function _chatPublishNow(blob,meta){
   try{
     if(typeof _fbRTDB==='undefined'||!_fbRTDB) return;
@@ -27480,42 +27486,6 @@ function _chatPublishTextNow(text,meta){
     });
   }catch(e){}
 }
-// الأرشيف/البروفة: تحفظ في الطابور وتستحق بعد ١٥ دقيقة من آخر كارت
-var CARD_DELAY_MS=15*60*1000;
-function _chatQueueCard(blob,meta){
-  try{
-    if(typeof _fbRTDB==='undefined'||!_fbRTDB) return;
-    _chatCardImage(blob,function(u){
-      if(!u||u.length>680000) return;
-      try{
-        var id='q_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-        _fbRTDB.ref('support/cardq/'+id).set({media:u,meta:meta||{},ts:Date.now()}).catch(function(){});
-        _fbRTDB.ref('support/cardq_due').set(Date.now()+CARD_DELAY_MS).catch(function(){});
-      }catch(e){}
-    });
-  }catch(e){}
-}
-function _chatFlush(){
-  try{
-    if(typeof _fbRTDB==='undefined'||!_fbRTDB) return;
-    _fbRTDB.ref('support/cardq_due').once('value',function(ds){
-      var due=+ds.val()||0; if(!due||Date.now()<due) return;
-      _fbRTDB.ref('support/cardq').once('value',function(qs){
-        var q=qs.val()||{}; var keys=Object.keys(q);
-        if(!keys.length){ try{ _fbRTDB.ref('support/cardq_due').set(0); }catch(e){} return; }
-        keys.forEach(function(k){
-          var it=q[k]||{}; var u=it.media; if(!u) return;
-          var ts=Date.now()+Math.floor(Math.random()*900);
-          CARD_CHAT_ROOMS.forEach(function(room){
-            _chatPost(room,{id:'c_'+ts.toString(36)+Math.random().toString(36).slice(2,5),from:'admin',by:'النظام — كارت',type:'image',media:u,ts:ts,readBy:{},cardMeta:it.meta||{}});
-          });
-          try{ _fbRTDB.ref('support/cardq/'+k).remove(); }catch(e){}
-        });
-        try{ _fbRTDB.ref('support/cardq_due').set(0); }catch(e){}
-      });
-    });
-  }catch(e){}
-}
 function _chatShiftNotify(){
   try{
     if(typeof _fbRTDB==='undefined'||!_fbRTDB) return;
@@ -27530,6 +27500,90 @@ function _chatShiftNotify(){
     });
   }catch(e){}
 }
+function _cardQueueKey(type,client,day){ return String(type)+'__'+String(client||'').replace(/[.#$\[\]\/]/g,'_')+'__'+String(day); }
+function _cardQueueAdd(rows,meta){
+  try{
+    if(typeof _fbRTDB==='undefined'||!_fbRTDB) return;
+    if(!rows||!rows.length) return;
+    var day=_notifDayKey(Date.now());
+    var key=_cardQueueKey(meta.type,meta.client,day);
+    _fbRTDB.ref('support/cardq/'+key).once('value',function(s){
+      var it=s.val()||{}; var cur=it.rows||[];
+      var seen={}; cur.forEach(function(r){ seen[String(r.caseNo)]=1; });
+      rows.forEach(function(r){ var c=String(r.caseNo); if(!seen[c]){ seen[c]=1; cur.push(r); } });
+      var upd={type:meta.type,client:meta.client,day:day,rows:cur,dueAt:Date.now()+CARD_DELAY_MS,askedAt:0,answer:null};
+      if(meta.phone&&!it.phone) upd.phone=meta.phone;
+      _fbRTDB.ref('support/cardq/'+key).update(upd).catch(function(){});
+    });
+  }catch(e){}
+}
+function _cardAskText(it){ return 'خلصتي شغل '+String(it.client||'').trim()+' النهارده؟'; }
+function _chatPostAsk(key,it){
+  var ts=Date.now();
+  CARD_CHAT_ROOMS.forEach(function(room){
+    _chatPost(room,{id:'q_'+ts.toString(36)+Math.random().toString(36).slice(2,5),from:'admin',by:'النظام',type:'text',text:_cardAskText(it),ts:ts,readBy:{},ask:{key:key,type:it.type,client:it.client}});
+  });
+}
+function _cardSendNow(key,it){
+  try{
+    if(typeof _fbRTDB==='undefined'||!_fbRTDB) return;
+    var rows=(it.rows||[]).slice(0,CARD_MAX_ROWS);
+    if(!rows.length){ _fbRTDB.ref('support/cardq/'+key).remove(); return; }
+    var inv=rows.reduce(function(a,r){ return a+(+r.total||0); },0);
+    var due=0; try{ due=_clientAccountSummary(it.client).totalDebt; }catch(e){}
+    var payload={type:it.type,clientName:it.client,phone:it.phone||'',date:(typeof dateAr==='function'?dateAr():''),rows:rows,totals:{before:due-inv,invoice:inv,due:due}};
+    _loadPLCard(function(err){
+      if(err||!window.PLCard) return;
+      PLCard.renderNoticeCard({type:payload.type,clientName:payload.clientName,rawName:false,date:payload.date,rows:payload.rows,totals:payload.totals,phone:payload.phone,scale:_CARD_SCALE}).then(function(u){
+        var blob=_dataURLtoBlob(u);
+        _chatCardImage(blob,function(cu){
+          if(!cu||cu.length>680000) return;
+          var ts=Date.now();
+          var caseNums=rows.map(function(r){ return String(r.caseNo||''); });
+          CARD_CHAT_ROOMS.forEach(function(room){
+            _chatPost(room,{id:'c_'+ts.toString(36)+Math.random().toString(36).slice(2,5),from:'admin',by:'النظام — كارت',type:'image',media:cu,ts:ts,readBy:{},cardMeta:{client:it.client,day:it.day,type:it.type,caseNums:caseNums}});
+          });
+          try{
+            var _ak=_ackMap()[_ackKey('doc', it.day+'|'+it.client)]||{};
+            var _prev=(_ak.caseIds||[]).map(String);
+            caseNums.forEach(function(c){ if(_prev.indexOf(String(c))<0) _prev.push(String(c)); });
+            _ackWrite('doc', it.day+'|'+it.client, {client:it.client, day:it.day, caseIds:_prev});
+          }catch(e){}
+        });
+        if((it.rows||[]).length>CARD_MAX_ROWS){
+          _fbRTDB.ref('support/cardq/'+key).update({rows:(it.rows||[]).slice(CARD_MAX_ROWS),dueAt:Date.now()+CARD_DELAY_MS,askedAt:0,answer:null}).catch(function(){});
+        } else {
+          _fbRTDB.ref('support/cardq/'+key).remove().catch(function(){});
+        }
+      }).catch(function(){});
+    });
+  }catch(e){}
+}
+function _chatFlush(){
+  try{
+    if(typeof _fbRTDB==='undefined'||!_fbRTDB) return;
+    _fbRTDB.ref('support/cardq').once('value',function(qs){
+      var q=qs.val()||{};
+      Object.keys(q).forEach(function(key){
+        var it=q[key]||{}; if(!it.rows||!it.rows.length) return;
+        var ans=it.answer||null;
+        if(ans&&ans.act==='send'){ _cardSendNow(key,it); return; }
+        if(ans&&ans.act==='wait'){ _fbRTDB.ref('support/cardq/'+key).update({dueAt:Date.now()+CARD_DELAY_MS,askedAt:0,answer:null}).catch(function(){}); return; }
+        var due=+it.dueAt||0;
+        if(Date.now()<due) return;
+        if(!it.askedAt){ _chatPostAsk(key,it); _fbRTDB.ref('support/cardq/'+key).update({askedAt:Date.now(),dueAt:Date.now()+CARD_DELAY_MS}).catch(function(){}); return; }
+        _cardSendNow(key,it);
+      });
+    });
+  }catch(e){}
+}
+function _cardAnswer(key,act){
+  try{
+    if(typeof _fbRTDB==='undefined'||!_fbRTDB) return;
+    _fbRTDB.ref('support/cardq/'+key+'/answer').set({act:act,ts:Date.now()}).catch(function(){});
+    setTimeout(function(){ try{ _chatFlush(); }catch(e){} },300);
+  }catch(e){}
+}
 try{ if(!_cardFlushTimer){ _cardFlushTimer=setInterval(function(){ try{_chatFlush();}catch(e){} },30000); setTimeout(function(){try{_chatFlush();}catch(e){}},4000); } }catch(e){}
 
 // معاينة الكارت كصورة على الشاشة + زرار إرسال واحد — مفيش أي تنزيل
@@ -27541,8 +27595,11 @@ function _cardPreview(blob,fileName,opts){
   // u20261227-63: نشر نسخة الكارت في شات بسمة وغرفة الإدارة (كارت الفني مش بينشر)
   try{
     var _ct63=String(opts.type||'');
-    if(_ct63==='invoice'||_ct63==='proof'){ if(_ct63==='proof') _chatShiftNotify(); _chatQueueCard(blob,{client:opts.clientName||'',type:_ct63}); }
-    else if(_ct63==='fin'){ _chatPublishNow(blob,{client:opts.clientName||'',type:_ct63}); }
+    if(_ct63==='invoice'||_ct63==='proof'){
+      if(_ct63==='proof') _chatShiftNotify();
+      var _pl65=_cardPayloadFor({type:_ct63,clientName:opts.clientName,ids:opts.ids});
+      if(_pl65&&_pl65.rows&&_pl65.rows.length) _cardQueueAdd(_pl65.rows,{type:_ct63,client:opts.clientName||'',phone:opts.phone||''});
+    } else if(_ct63==='fin'){ _chatPublishNow(blob,{client:opts.clientName||'',type:_ct63}); }
   }catch(e){}
   // FIX #NO-MODAL-WHEN-NO-SHARE (u20261226-42): لو المتصفح مش بيدعم مشاركة الملفات، منفتحش
   // معاينة خالص. بنحفظ الصورة ونفتح واتساب ورسالة قصيرة — بدل مودال بيتحبس ورا البوابة.
@@ -31112,7 +31169,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-64';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-65';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -31601,6 +31658,9 @@ window._plpShareImg=function(dataUrl, name, phone){
 
   function render(){
     var box=$('sup-msgs'); if(!box) return;
+    // u20261227-65: ما نرميش السكرول لتحت غصبًا لو الموظفة طالعة تقرا فوق
+    var _nearBottom=true;
+    try{ _nearBottom=(box.scrollHeight-box.scrollTop-box.clientHeight)<70; }catch(e){}
     if(!msgs.length){ box.innerHTML='<div style="text-align:center;color:var(--text3,#9aa1ad);font-size:11.5px;margin-top:20px">مفيش رسايل لسه — اكتب أي حاجة وهتتوصل على طول</div>'; return; }
     box.innerHTML=msgs.map(function(m){
       var mine=(m.from==='admin'&&isAdmin())||(m.from==='user'&&!isAdmin());
@@ -31611,15 +31671,42 @@ window._plpShareImg=function(dataUrl, name, phone){
       else if(m.type==='audio'&&m.media) body='<audio controls preload="none" src="'+esc2(m.media)+'"></audio>';
       else body=esc2(m.text||'');
       var tick=(mine?(' · '+(m.readBy&&Object.keys(m.readBy).length?'✓✓':'✓')):'');
-      return '<div class="sup-m '+(mine?'me':'them')+'"><span style="font-size:10px;opacity:.8">'+esc2(who)+'</span><br>'+body+
+      var askHtml='';
+      if(m.ask&&m.ask.key){
+        askHtml='<div style="display:flex;gap:6px;margin-top:7px;flex-wrap:wrap">'
+          +'<button data-askkey="'+esc2(m.ask.key)+'" data-act="send" style="flex:1;min-width:110px;padding:8px 10px;border:none;border-radius:9px;background:#25D366;color:#fff;font-family:Cairo,sans-serif;font-weight:800;font-size:12.5px;cursor:pointer">خلصت — ابعت</button>'
+          +'<button data-askkey="'+esc2(m.ask.key)+'" data-act="wait" style="flex:1;min-width:110px;padding:8px 10px;border:none;border-radius:9px;background:#3d4654;color:#eef2f7;font-family:Cairo,sans-serif;font-weight:800;font-size:12.5px;cursor:pointer">لسه بضيف</button>'
+          +'</div>';
+      }
+      return '<div class="sup-m '+(mine?'me':'them')+'"><span style="font-size:10px;opacity:.8">'+esc2(who)+'</span><br>'+body+askHtml+
              '<span class="meta">'+fmtT(m.ts||0)+tick+'</span></div>';
     }).join('');
-    box.scrollTop=box.scrollHeight;
+    if(_nearBottom||_scrollForce){ box.scrollTop=box.scrollHeight; _scrollForce=false; }
     Array.prototype.forEach.call(box.querySelectorAll('[data-share]'),function(b){
       b.onclick=function(ev){
         ev.stopPropagation();
         var mm=msgs[+b.getAttribute('data-share')];
         if(mm&&mm.media) window._plpShareImg(mm.media,'شات-'+((me&&me.name)||''),'');
+        // u20261227-65: المشاركة من الشات بتقفل بند البوابة زي زرار البوابة
+        try{
+          var _cm=mm&&mm.cardMeta;
+          if(_cm&&_cm.client&&_cm.day&&_cm.caseNums&&_cm.caseNums.length){
+            var _ak2=_ackMap()[_ackKey('doc', _cm.day+'|'+_cm.client)]||{};
+            var _p2=(_ak2.caseIds||[]).map(String);
+            (_cm.caseNums||[]).forEach(function(c){ if(_p2.indexOf(String(c))<0) _p2.push(String(c)); });
+            _ackWrite('doc', _cm.day+'|'+_cm.client, {client:_cm.client, day:_cm.day, caseIds:_p2, src:'chat-share'});
+          }
+        }catch(e){}
+      };
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-askkey]'),function(btn){
+      btn.onclick=function(ev){
+        ev.stopPropagation();
+        var k=btn.getAttribute('data-askkey'), a=btn.getAttribute('data-act');
+        try{ _cardAnswer(k,a); }catch(e){}
+        var t=(a==='send')?'خلصت — ابعت':'لسه بضيف';
+        try{ send('text',t); }catch(e){}
+        try{ btn.disabled=true; btn.style.opacity='.6'; }catch(e){}
       };
     });
     markRead();
@@ -31644,7 +31731,7 @@ window._plpShareImg=function(dataUrl, name, phone){
   }
 
   // ===== u20261227-64: تنبيه الموظف (جرس + اهتزاز) لما رسالة إدارة توصل والشات مقفول =====
-  var _staffLastAdminTs=0, _staffInit=false, _audioCtx=null;
+  var _staffLastAdminTs=0, _staffInit=false, _audioCtx=null, _scrollForce=false;
   function _unlockAudio(){
     try{
       if(!_audioCtx){ var AC=window.AudioContext||window.webkitAudioContext; if(AC) _audioCtx=new AC(); }
@@ -31695,6 +31782,7 @@ window._plpShareImg=function(dataUrl, name, phone){
     // u20261227-62: ناخد هدف الرد قبل أي كتابة — كتابة الرسالة بتحدّث القايمة فورًا وبتصفّر الهدف
     var _tgt=(isAdmin()&&_replyTo)?_replyTo:null;
     var id='m_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    _scrollForce=true;
     var msg={ id:id, from:(isAdmin()?'admin':'user'), by:(me.name||me.uname||'مستخدم'), type:type||'text', ts:Date.now(), readBy:{} };
     if(type==='text') msg.text=payload||'';
     else msg.media=payload||'';
@@ -31833,6 +31921,7 @@ window._plpShareImg=function(dataUrl, name, phone){
   }
 
   function openPanel(){
+    _scrollForce=true;
     $('sup-panel').classList.add('open');
     try{ fitPanel(); }catch(e){}
     $('sup-fab').style.display='none';
