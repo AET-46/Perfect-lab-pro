@@ -1072,6 +1072,13 @@ body.theme-glass .ph h2{color:var(--blue2)}
 .tpk-big{font-size:15px;fill:var(--text3);text-anchor:middle}
 .tpk-sd{font-size:12px;fill:var(--text3);text-anchor:middle}
 </style>
+<style id="iss-css">
+/* u20261227-70: زرار لوحة المشاكل في الهيدر */
+#issues-btn{width:auto;min-width:0;padding:0 9px;gap:6px;font-size:12px;font-weight:800;color:#e11d48;border-color:rgba(225,29,72,.35);background:rgba(225,29,72,.08)}
+#issues-btn:hover{background:rgba(225,29,72,.16)}
+#iss-count{min-width:18px;height:18px;border-radius:9px;background:rgba(120,120,120,.35);color:#fff;font-size:10px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;padding:0 4px}
+@media(max-width:700px){#issues-btn .iss-lbl{display:none}}
+</style>
 </head>
 <body class="theme-glass">
 <!-- ===== LOGIN SCREEN ===== -->
@@ -1305,6 +1312,10 @@ body.theme-glass .ph h2{color:var(--blue2)}
         <div class="user-menu-item" onclick="doLogout()">🚪 تسجيل الخروج</div>
       </div>
     </div>
+    <button id="issues-btn" class="tb-btn" onclick="openIssues()" title="لوحة المشاكل — بنود محتاجة قرار" style="flex-shrink:0">
+      <span style="font-size:14px">⚠️</span><span class="iss-lbl">مشاكل</span>
+      <span id="iss-count">0</span>
+    </button>
     <div class="page-title" id="ptitle">&#x644;&#x648;&#x62D;&#x629; &#x627;&#x644;&#x62A;&#x62D;&#x643;&#x645;</div>
     <span id="tb-version-badge" style="flex-shrink:0;font-size:9px;padding:2px 7px;background:rgba(201,168,76,.15);color:var(--gold);border-radius:10px;border:1px solid rgba(201,168,76,.3);font-weight:700;letter-spacing:.5px">v25</span>
     <span id="fb-status" title="حالة الاتصال بـ Firebase" style="flex-shrink:0;font-size:9px;padding:2px 7px;border-radius:10px;border:1px solid rgba(100,100,100,.3);background:rgba(100,100,100,.1);color:var(--text3);font-weight:700">⏳ جاري الاتصال</span>
@@ -31169,7 +31180,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-69';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-70';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -32068,6 +32079,159 @@ window._plpShareImg=function(dataUrl, name, phone){
     }catch(e){}
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',setup); else setup();
+})();
+</script>
+
+<!-- ===== u20261227-70: لوحة المشاكل ===== -->
+<div class="overlay" id="ov-issues">
+  <div class="modal modal-md" style="border-top:3px solid #e11d48">
+    <div class="mh"><h3>⚠️ لوحة المشاكل</h3><div class="mc-btn" onclick="closeOv('ov-issues')">✕</div></div>
+    <div class="mb" style="padding:14px 16px">
+      <div id="iss-groups" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div>
+      <div id="iss-list" style="max-height:56vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px"></div>
+      <div style="margin-top:12px;font-size:11px;color:var(--text3);line-height:1.8">دي لوحة متابعة بس — مفيش أي تعديل على بيانات الشغل من هنا.</div>
+    </div>
+    <div class="mf"><button class="btn btn-ghost" onclick="closeOv('ov-issues')">إغلاق</button></div>
+  </div>
+</div>
+
+<script>
+/* ===== u20261227-70: لوحة المشاكل — زر في الهيدر + 3 مجموعات + حالة لكل بند =====
+   التخزين: data/shared/issues (بيتزامن لوحده مع باقي المفاتيح).
+   تغيير الحالة للأدمن بس (role === 'admin')، والكتابة بقت على مستوى البند نفسه
+   عشان جهازين ما يمسحوش حالة بعض. */
+(function(){
+  'use strict';
+  var GROUPS=[{k:'acc',t:'حسابات وموردين'},{k:'case',t:'أرقام الحالات'},{k:'tech',t:'مراحل الفنيين'}];
+  var ST={
+    open:{t:'مفتوح',c:'#e11d48',bg:'rgba(225,29,72,.14)'},
+    fixing:{t:'بيتصلح',c:'#f59e0b',bg:'rgba(245,158,11,.14)'},
+    done:{t:'اتحل',c:'#16a34a',bg:'rgba(22,163,74,.14)'}
+  };
+  var SEED=[
+    {id:'acc_khaled',g:'acc',
+     t:'خالد — دفعة ٢٠٥٠ ج بنكي اتسجلت مرتين في دفعات المورد (أساسية وبديلة بعد إلغاء الأولى). الخزنة اتصلحت، دفعات المورد لأ، فرصيده مدفوع زيادة ١٤٧ ج والصحيح له ١٩٠٣ ج.',
+     n:'المطلوب: نشيل الدفعة المكررة.'},
+    {id:'acc_atef',g:'acc',
+     t:'عاطف — دفعتين ٤٠٠٠ ج يوم ٣٠/٨، الصح واحدة. زيادة ٤٠٠٠ ج.',
+     n:'المطلوب: نشيل واحدة.'},
+    {id:'acc_abanoub',g:'acc',
+     t:'ابانوب — دفعتين ١٧٩٠ ج، الصح واحدة. زيادة ١٧٩٠ ج.',
+     n:'المطلوب: نشيل واحدة.'},
+    {id:'acc_hossam',g:'acc',
+     t:'حسام بيرات — دفعة ٧٩٦٥ ج يوم ٢٩/٨ وفواتيره ٤١٥٠ ج يوم ٢٤/١١، الفرق ٣٨١٥ ج.',
+     n:'المطلوب: نعرف الدفعة مقدمة ولا اتحسبت على المورد الغلط.'},
+    {id:'case_dec_missing',g:'case',
+     t:'أرقام ناقصة في ديسمبر: ١١/١٢ · ١٢/١٢ · ١٦/١٢ · ٣٢/١٢ · ٤٥/١٢ · ٥٣/١٢ · ٥٥/١٢ · ٥٩/١٢ · ٦٧/١٢ · ١٥١/١٢ — ممكن في الدفتر الورقي أو اتلغت أو اتسجلت برقم تاني.',
+     n:'المطلوب: مراجعة مع الدفتر الورقي.'},
+    {id:'case_jun_dup',g:'case',
+     t:'يونيو — ٦ أرقام مكررة: ١/٦ · ١٢/٦ · ١٣/٦ · ٦٥/٦ · ٦٧/٦ · ٢٤٦/٦؛ خمسة منهم نفس الحالة مرتين، و١٢/٦ حالتين مختلفتين (سميره مرات محمد ياسر ٤٥٠ ج ونبويه ٥٤٠٠ ج).',
+     n:'المطلوب: نشيل المكرر و١٢/٦ تاخد رقم جديد.'},
+    {id:'case_jul_dup',g:'case',
+     t:'يوليو — ١٥ رقم مكرر: ١/٧ · ١٣/٧ · ٢١/٧ · ٥٤/٧ · ٥٦/٧ · ٥٧/٧ · ٥٨/٧ · ٥٩/٧ · ٦٠/٧ · ٦٥/٧ · ٦٧/٧ · ٦٨/٧ · ٧٣/٧ · ١٢٢/٧ · ١٤٥/٧ — كلهم نفس الحالة مرتين.',
+     n:'المطلوب: نشيل الزيادة.'},
+    {id:'case_oct_big',g:'case',
+     t:'أكتوبر — ١١٧٧/١٠ و٤٠٠/١٠ أرقام كبيرة على حالات عادية (١٥٨٠ ج و٣٠٠ ج) بتعمل ٢٦٠ فجوة وهمية.',
+     n:'المطلوب: يتصححوا.'},
+    {id:'case_139',g:'case',
+     t:'«١٣٩ امل مصطفى» (الشراقي · ١٨/٦ · زركون · ٤٥٠ ج) مكتوبة من غير شرطة وشهر فمش بتتحسب رقم حالة.',
+     n:'المطلوب: تتكتب صح.'},
+    {id:'tech_129_11',g:'tech',
+     t:'الحالة ١٢٩/١١ (د محمد نبيل الشبلي / احمد الصادق) — زيركون وعليها ٧ مراحل بإجمالي ١٣٩ ج: بناء بورسلين ٤٠ · تصميم زيركون ٢٥ · تصميم معدن ١٠ · تفنيش زيركون ١٥ · تفنيش معدن ٧ · خراطة ٧ · ليزر ٣٥. المفروض لزيركون: تصميم زيركون + تفنيش زيركون + خراطة = ٤٧ ج. الزيادة: بناء بورسلين + تصميم معدن + تفنيش معدن + ليزر = ٩٢ ج.',
+     n:'المطلوب: نشيل المراحل الزيادة (٩٢ ج).'}
+  ];
+  var items={}, cur='acc', ref=null, seedTried=false;
+
+  function isAdmin(){ try{ return !!(window._currentUser && window._currentUser.role==='admin'); }catch(e){ return false; } }
+  function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function fmt(ms){ if(!ms) return ''; var d=new Date(ms); function p(n){ return n<10?('0'+n):(''+n); } return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear(); }
+  function arr(){
+    var o=[];
+    try{ Object.keys(items||{}).forEach(function(k){ var v=items[k]; if(v && v.t) o.push(v); }); }catch(e){}
+    o.sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
+    return o;
+  }
+  function openCount(){ return arr().filter(function(x){ return (x.s||'open')!=='done'; }).length; }
+  function badge(){
+    try{
+      var n=openCount(), b=document.getElementById('iss-count');
+      if(b){ b.textContent=n; b.style.background=n?'#e11d48':'rgba(120,120,120,.35)'; }
+    }catch(e){}
+  }
+  function card(i){
+    var s=i.s||'open', st=ST[s]||ST.open, adm=isAdmin();
+    var chips = adm ? ['open','fixing','done'].map(function(k){
+        var on=(k===s), x=ST[k];
+        return '<button onclick="_ISS.set(\''+esc(i.id)+'\',\''+k+'\')" style="padding:4px 10px;border-radius:20px;font-family:inherit;font-size:10.5px;font-weight:800;cursor:pointer;border:1px solid '+(on?x.c:'var(--border)')+';background:'+(on?x.bg:'transparent')+';color:'+(on?x.c:'var(--text3)')+'">'+x.t+'</button>';
+      }).join('')
+      : '<span style="padding:3px 9px;border-radius:20px;font-size:10.5px;font-weight:800;border:1px solid '+st.c+';background:'+st.bg+';color:'+st.c+'">'+st.t+'</span>';
+    var when = i.up ? ('آخر تعديل '+fmt(i.up)) : ('تاريخ '+fmt(i.ts));
+    return '<div style="border:1px solid var(--border);border-radius:11px;padding:10px 12px;background:var(--bg2)">'
+      + '<div style="font-size:12.5px;font-weight:800;line-height:1.85;color:var(--text)">'+esc(i.t)+'</div>'
+      + '<div style="font-size:11.5px;color:var(--text2);line-height:1.85;margin-top:6px">'+esc(i.n)+'</div>'
+      + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:9px">'+chips
+      + '<span style="font-size:10px;color:var(--text3);margin-right:auto">'+when+'</span></div></div>';
+  }
+  function render(){
+    var g=document.getElementById('iss-groups'); if(!g) return;
+    var all=arr();
+    g.innerHTML=GROUPS.map(function(x){
+      var gi=all.filter(function(i){ return i.g===x.k; });
+      var op=gi.filter(function(i){ return (i.s||'open')!=='done'; }).length;
+      var on=(cur===x.k);
+      return '<button onclick="_ISS.group(\''+x.k+'\')" style="flex:1 1 120px;min-width:100px;padding:9px 10px;border-radius:10px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:800;border:1px solid '+(on?'var(--gold)':'var(--border)')+';background:'+(on?'rgba(201,168,76,.18)':'var(--bg3)')+';color:'+(on?'var(--gold)':'var(--text2)')+'">'+x.t+' <span style="font-size:10px;opacity:.75">('+op+'/'+gi.length+')</span></button>';
+    }).join('');
+    var list=document.getElementById('iss-list'); if(!list) return;
+    var body=all.filter(function(i){ return i.g===cur; });
+    list.innerHTML = body.length ? body.map(card).join('') : '<div style="text-align:center;color:var(--text3);font-size:12px;padding:20px">مفيش بنود هنا</div>';
+  }
+  function set(id,status){
+    if(!isAdmin()){ try{ toast('تغيير الحالة للأدمن بس','err'); }catch(e){} return; }
+    if(typeof _fbRTDB==='undefined' || !_fbRTDB){ try{ toast('مفيش اتصال بفايربيز دلوقتي','err'); }catch(e){} return; }
+    var by='';
+    try{ by=(window._currentUser && (window._currentUser.name||window._currentUser.uname))||''; }catch(e){}
+    try{
+      _fbRTDB.ref('data/shared/issues/items/'+id).update({s:status,up:Date.now(),by:by})
+        .then(function(){ try{ toast('اتحفظ','ok'); }catch(e){} })
+        .catch(function(e){ try{ toast('مش قادر أحفظ: '+((e&&e.code)||''),'err'); }catch(_){} });
+    }catch(e){}
+  }
+  function seedNow(){
+    if(!ref) return;
+    var o={v:1,seededAt:Date.now(),items:{}};
+    SEED.forEach(function(x){ o.items[x.id]={id:x.id,g:x.g,t:x.t,n:x.n,s:'open',ts:Date.now(),up:0,by:''}; });
+    try{ ref.set(o).catch(function(e){ console.warn('issues seed:',e&&e.code); }); }catch(e){}
+  }
+  function bind(){
+    try{
+      if(typeof _fbRTDB==='undefined' || !_fbRTDB) return false;
+      if(ref) return true;
+      ref=_fbRTDB.ref('data/shared/issues');
+      ref.on('value',function(snap){
+        try{
+          var v=snap.val()||{};
+          items=(v&&v.items)||{};
+          badge();
+          var ov=document.getElementById('ov-issues');
+          if(ov && ov.classList.contains('open')) render();
+          if(!snap.exists() && !seedTried){ seedTried=true; seedNow(); }
+        }catch(e){}
+      },function(){});
+      return true;
+    }catch(e){ return false; }
+  }
+  function open(){
+    try{ openOv('ov-issues'); }catch(e){}
+    bind(); render(); badge();
+  }
+  window._ISS={ group:function(k){ cur=k; render(); }, set:set, open:open, refresh:function(){ render(); badge(); } };
+  window.openIssues=open;
+  function boot(){
+    var tries=0;
+    bind();
+    var t=setInterval(function(){ tries++; if(bind()||tries>240){ clearInterval(t); } },1500);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
 })();
 </script>
 </body>
