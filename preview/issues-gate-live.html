@@ -11410,6 +11410,14 @@ function saveDafter(){
   const noteNameVal=document.getElementById('df-notename').value;
   // ===== حماية دائمة: منع تكرار رقم الحالة (مثل 45/6) عبر دفتر اليومية/البروفه/الأرشيف =====
   const caseNo=_extractCaseNo(noteNameVal);
+  // u20261227-86: منع الصنف المدموج من البداية (إدخال جديد بس)
+  try{
+    if(!_dfId && window._mergedItemCheck){
+      var _mm=window._mergedItemCheck({product:product,noteName:noteNameVal,notes:document.getElementById('df-notes').value,price:price,caseNo:caseNo,client:client});
+      if(!_mm && window._mergedSamePrice) _mm=window._mergedSamePrice({product:product,price:price,caseNo:caseNo});
+      if(_mm){ toast(_mm,'err'); return; }
+    }
+  }catch(e){}
   if(caseNo){
     const dup=_findDuplicateCaseNo(caseNo,_dfId);
     if(dup){
@@ -33018,6 +33026,62 @@ window._plpShareImg=function(dataUrl, name, phone){
   }
   var n=0; var t=setInterval(function(){ n++; if(listen()||n>60) clearInterval(t); },1500);
   listen();
+})();
+</script>
+
+<!-- ===== u20261227-86: منع الصنف المدموج من البداية ===== -->
+<script>
+/* لو حد حاول يسجل صنفين في بند واحد (زرعة جوه بورسلين، أو صنفين بسعر واحد) — الحفظ يترفض
+   برسالة واضحة. بيطبق على الإدخال الجديد بس — مفيش أي لمس للحالات القديمة. */
+(function(){
+  'use strict';
+  var IMPLANT=/زرع(ة|ه|ات|ا)|زراع(ة|ه|ات)|implant|fixture/i;
+  function names(){
+    try{
+      var ps=DB.get('prices')||[];
+      return ps.map(function(p){ return String((p&&p.name)||'').trim(); }).filter(function(n){ return n.length>=3; });
+    }catch(e){ return []; }
+  }
+  function norm(s){ return String(s||'').replace(/[\u064B-\u0652]/g,'').replace(/\s+/g,' ').trim(); }
+  window._mergedItemCheck=function(o){
+    try{
+      o=o||{};
+      var product=norm(o.product), noteName=norm(o.noteName), notes=norm(o.notes);
+      var blob=noteName+' '+notes;
+      // ١) زرعة جوه بند تاني
+      if(!IMPLANT.test(product) && IMPLANT.test(blob)){
+        return 'الزرعة تتسجل بند لوحدها — ضيف سطر جديد للزرعة بسعرها';
+      }
+      // ٢) اسم صنف تاني مكتوب جوه البند
+      var other=names().filter(function(n){
+        var nn=norm(n);
+        if(!nn || nn===product) return false;
+        if(product && (product.indexOf(nn)>=0 || nn.indexOf(product)>=0)) return false;
+        return blob.indexOf(nn)>=0;
+      });
+      if(other.length){
+        return 'كل صنف يتسجل بند لوحده بسعره — ضيف سطر جديد لـ«'+other[0]+'»';
+      }
+      return null;
+    }catch(e){ return null; }
+  };
+  // ٣) صنفين بسعر واحد في نفس الحالة
+  window._mergedSamePrice=function(o){
+    try{
+      o=o||{};
+      var caseNo=o.caseNo, product=norm(o.product), price=+o.price||0;
+      if(!caseNo || !price) return null;
+      var all=(DB.get('dafter')||[]).concat(DB.get('proof')||[]);
+      var hit=all.filter(function(r){
+        if(!r) return false;
+        if(String(_extractCaseNo(r.noteName||'')||'')!==String(caseNo)) return false;
+        if(norm(r.product)===product) return false;
+        return Math.abs((+r.price||0)-price)<0.005;
+      });
+      if(hit.length) return 'الحالة فيها صنفين بسعر واحد — كل صنف بسعره في سطر لوحده';
+      return null;
+    }catch(e){ return null; }
+  };
 })();
 </script>
 
