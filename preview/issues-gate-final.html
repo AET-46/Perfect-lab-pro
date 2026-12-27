@@ -32652,7 +32652,7 @@ window._plpShareImg=function(dataUrl, name, phone){
     return m+' د';
   }
   function openItems(){
-    if(NOWRITE && !Object.keys(items||{}).length){
+    if(NOWRITE){
       return FINAL_ITEMS.map(function(it){ return {id:it.id, t:it.t, g:it.g, lines:it.lines, s:'open', ts:Date.now()-1000}; });
     }
     var out=[], cut=Date.now()-WINDOW_MS;
