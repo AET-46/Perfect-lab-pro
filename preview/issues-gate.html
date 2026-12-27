@@ -31258,7 +31258,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-81';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-82';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -32451,15 +32451,22 @@ window._plpShareImg=function(dataUrl, name, phone){
 
 <!-- ===== u20261227-80: بوابة المشاكل المفتوحة (نسخة تجريبية) ===== -->
 <script>
-/* شاشة إجبار على الرد: بتفتح لوحدها لصاحب المشاكل المفتوحة، مفيش قفل،
-   ومابتعدلش أي بيانات شغل — بس بتسجل رد على بند المشكلة نفسه.
-   مفتاح إيقاف: localStorage.plpIssuesGate='off' أو data/shared/issuesGate/off=true */
+/* شاشة إجبار على الرد (نسخة تجريبية ٨٢)
+   - بتفتح لوحدها لصاحب المشاكل المفتوحة (آخر ٢٤ ساعة).
+   - مفيش قفل ولا ESC ولا تتشال بالريفريش.
+   - زرار «تأجيل» باختيارين بس: ساعة / يوم.
+   - بعد التأجيل: ساعة كمان فرصة أخيرة (بانر + عدّاد). مفيش تأجيل تاني.
+   - بعدها: شاشة قفل كاملة لحد ما يرد.
+   - صفر تعديل في بيانات الشغل — الرد بيتسجل على بند المشكلة نفسه.
+   - إيقاف: localStorage.plpIssuesGate='off' أو data/shared/issuesGate/off=true */
 (function(){
   'use strict';
   var GATE_ID='plp-issues-gate';
   var FORCED=false;
   try{ FORCED=/[?&]gate=1/.test(location.search); }catch(e){}
-  var items={}, answers={}, offFlag=false, listening=false, started=false, snoozeUntil=0;
+  var items={}, offFlag=false, listening=false, started=false;
+  var tick=null;
+  var HOUR=3600000, DAY=24*HOUR, WINDOW_MS=24*HOUR;
 
   function whoami(){
     try{ if(window._currentUser && window._currentUser.role) return window._currentUser; }catch(e){}
@@ -32471,22 +32478,48 @@ window._plpShareImg=function(dataUrl, name, phone){
     try{ if(localStorage.getItem('plpIssuesGate')==='off') return true; }catch(e){}
     return offFlag===true;
   }
-  var WINDOW_MS=24*60*60*1000;   // u20261227-81: الحجب على بنود آخر ٢٤ ساعة بس
-  function openList(){
+  function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function fmtLeft(ms){
+    if(ms<=0) return '٠';
+    var m=Math.ceil(ms/60000);
+    if(m>=60){ var h=Math.floor(m/60), r=m%60; return h+' س '+r+' د'; }
+    return m+' د';
+  }
+  function openItems(){
     var out=[], cut=Date.now()-WINDOW_MS;
     try{ Object.keys(items||{}).forEach(function(k){
       var v=items[k]; if(!v||!v.t) return;
       if((v.s||'open')==='done') return;
       if(v.answeredAt) return;
-      if((v.ts||0) < cut) return;        // قديم — يفضل في تاب المشاكل بس
+      if((v.ts||0) < cut) return;
       out.push(v);
     }); }catch(e){}
     out.sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
     return out;
   }
-  function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function stateOf(it){
+    var now=Date.now();
+    var du=+it.deferUntil||0, lc=+it.lastChanceUntil||0;
+    if(lc && now>=lc) return 'locked';
+    if(du && now<du) return 'deferred';
+    if(lc && now>=du) return 'lastchance';
+    return 'open';
+  }
+  function pick(){
+    var list=openItems(), res={mode:'none', list:[], left:0};
+    var locked=list.filter(function(i){ return stateOf(i)==='locked'; });
+    if(locked.length){ res.mode='locked'; res.list=locked; return res; }
+    var lastc=list.filter(function(i){ return stateOf(i)==='lastchance'; });
+    if(lastc.length){
+      var minLc=Math.min.apply(null,lastc.map(function(i){ return +i.lastChanceUntil||0; }));
+      res.mode='lastchance'; res.list=lastc; res.left=minLc-Date.now(); return res;
+    }
+    var act=list.filter(function(i){ return stateOf(i)==='open'; });
+    if(act.length){ res.mode='open'; res.list=act; return res; }
+    return res;   // كل حاجة مؤجلة
+  }
 
-  function build(list){
+  function ensure(){
     var d=document.getElementById(GATE_ID);
     if(!d){
       d=document.createElement('div'); d.id=GATE_ID;
@@ -32494,34 +32527,94 @@ window._plpShareImg=function(dataUrl, name, phone){
       (document.body||document.documentElement).appendChild(d);
       document.addEventListener('keydown',function(ev){ if(ev.key==='Escape'){ ev.stopPropagation(); ev.preventDefault(); } },true);
     }
-    var html='<div style="max-width:560px;width:100%;background:#12151b;border:1px solid #c9a84c;border-radius:16px;padding:18px;color:#eef2f7">'
-      +'<div style="font-size:34px;text-align:center">⚠️</div>'
-      +'<div style="font-size:16px;font-weight:900;color:#fbbf24;text-align:center;margin:8px 0 4px">مشاكل مفتوحة محتاجة ردك</div>'
-      +'<div style="font-size:13px;color:#c2cad6;text-align:center;line-height:1.9;margin-bottom:14px">الشاشة دي مش هتقفل لحد ما تردي على المشاكل اللي تحت.</div>';
-    list.forEach(function(it,i){
+    return d;
+  }
+  function buttonsFor(it, mode){
+    var b='';
+    if(mode!=='locked'){
+      b+='<button data-gate-id="'+esc(it.id)+'" data-gate-act="done" style="flex:1;padding:9px;border:none;border-radius:9px;background:#16a34a;color:#fff;font-family:inherit;font-weight:800;font-size:12.5px;cursor:pointer">اتحلت</button>'
+        +'<button data-gate-id="'+esc(it.id)+'" data-gate-act="del" style="flex:1;padding:9px;border:none;border-radius:9px;background:#3d4654;color:#eef2f7;font-family:inherit;font-weight:800;font-size:12.5px;cursor:pointer">هحذفها أنا</button>';
+    } else {
+      b+='<button data-gate-id="'+esc(it.id)+'" data-gate-act="done" style="flex:1;padding:10px;border:none;border-radius:9px;background:#16a34a;color:#fff;font-family:inherit;font-weight:800;font-size:13px;cursor:pointer">اتحلت</button>'
+        +'<button data-gate-id="'+esc(it.id)+'" data-gate-act="del" style="flex:1;padding:10px;border:none;border-radius:9px;background:#3d4654;color:#eef2f7;font-family:inherit;font-weight:800;font-size:13px;cursor:pointer">هحذفها أنا</button>';
+    }
+    if(mode==='open'){
+      b+='<button data-gate-id="'+esc(it.id)+'" data-gate-act="defermenu" style="flex:1;padding:9px;border:none;border-radius:9px;background:#c9a84c;color:#141414;font-family:inherit;font-weight:800;font-size:12.5px;cursor:pointer">تأجيل</button>';
+    }
+    return b;
+  }
+  function render(){
+    var p=pick();
+    if(p.mode==='none'){ hide(); return; }
+    var d=ensure();
+    var head='', note='';
+    if(p.mode==='locked'){
+      head='<div style="font-size:34px;text-align:center">🔒</div>'
+        +'<div style="font-size:17px;font-weight:900;color:#ef4444;text-align:center;margin:8px 0 4px">الوقت خلص — الشغل متوقف</div>'
+        +'<div style="font-size:13px;color:#c2cad6;text-align:center;line-height:1.9;margin-bottom:6px">الشاشة دي مش هتقفل لحد ما تردي على المشاكل اللي تحت.</div>'
+        +'<div id="plp-gate-cd" style="text-align:center;font-size:12px;color:#fbbf24;margin-bottom:12px">مفيش وقت متبقي — ردّي على البنود عشان الشغل يرجع</div>';
+    } else if(p.mode==='lastchance'){
+      head='<div style="font-size:34px;text-align:center">⏳</div>'
+        +'<div style="font-size:16px;font-weight:900;color:#fbbf24;text-align:center;margin:8px 0 4px">فرصة أخيرة — ساعة بس</div>'
+        +'<div id="plp-gate-cd" style="text-align:center;font-size:14px;font-weight:900;color:#ef4444;margin:4px 0 10px">باقي '+fmtLeft(p.left)+'</div>'
+        +'<div style="font-size:12.5px;color:#c2cad6;text-align:center;line-height:1.9;margin-bottom:12px">مفيش تأجيل تاني. لو الوقت خلص، الشغل هيتقفل لحد ما تردي.</div>';
+    } else {
+      head='<div style="font-size:34px;text-align:center">⚠️</div>'
+        +'<div style="font-size:16px;font-weight:900;color:#fbbf24;text-align:center;margin:8px 0 4px">مشاكل مفتوحة محتاجة ردك</div>'
+        +'<div style="font-size:13px;color:#c2cad6;text-align:center;line-height:1.9;margin-bottom:14px">الشاشة دي مش هتقفل لحد ما تردي على المشاكل اللي تحت.</div>';
+    }
+    var html='<div style="max-width:560px;width:100%;background:#12151b;border:1px solid '+(p.mode==='locked'?'#ef4444':'#c9a84c')+';border-radius:16px;padding:18px;color:#eef2f7">'+head;
+    p.list.forEach(function(it){
       html+='<div style="border:1px solid #2a3038;border-radius:12px;padding:11px 12px;margin-bottom:10px;background:#171b22">'
         +'<div style="font-size:12.5px;font-weight:800;line-height:1.85">'+esc(it.t)+'</div>'
-        +'<div style="display:flex;gap:8px;margin-top:9px">'
-        +'<button data-gate-id="'+esc(it.id)+'" data-gate-act="done" style="flex:1;padding:9px;border:none;border-radius:9px;background:#16a34a;color:#fff;font-family:inherit;font-weight:800;font-size:12.5px;cursor:pointer">اتحلت</button>'
-        +'<button data-gate-id="'+esc(it.id)+'" data-gate-act="del" style="flex:1;padding:9px;border:none;border-radius:9px;background:#3d4654;color:#eef2f7;font-family:inherit;font-weight:800;font-size:12.5px;cursor:pointer">هحذفها أنا</button>'
-        +'<button data-gate-id="'+esc(it.id)+'" data-gate-act="later" style="flex:1;padding:9px;border:none;border-radius:9px;background:#c9a84c;color:#141414;font-family:inherit;font-weight:800;font-size:12.5px;cursor:pointer">هحلها بعد نص ساعة</button>'
+        +'<div id="plp-gate-item-'+esc(it.id)+'" style="font-size:11px;color:#fbbf24;margin-top:4px"></div>'
+        +'<div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap">'+buttonsFor(it,p.mode)+'</div>'
+        +'<div id="plp-gate-menu-'+esc(it.id)+'" style="display:none;gap:8px;margin-top:8px">'
+        +'<button data-gate-id="'+esc(it.id)+'" data-gate-act="defer1" style="flex:1;padding:8px;border:none;border-radius:9px;background:#2563eb;color:#fff;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer">ساعة</button>'
+        +'<button data-gate-id="'+esc(it.id)+'" data-gate-act="defer24" style="flex:1;padding:8px;border:none;border-radius:9px;background:#1e40af;color:#fff;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer">يوم</button>'
         +'</div></div>';
     });
     html+='<div style="font-size:10.5px;color:#8a93a5;text-align:center;line-height:1.8">الرد هنا بيسجل حالتك على البند بس — مفيش أي تعديل على بيانات الشغل.</div></div>';
     d.innerHTML=html;
     Array.prototype.forEach.call(d.querySelectorAll('[data-gate-id]'),function(b){
-      b.onclick=function(){ answer(b.getAttribute('data-gate-id'), b.getAttribute('data-gate-act')); };
+      b.onclick=function(){ act(b.getAttribute('data-gate-id'), b.getAttribute('data-gate-act')); };
+    });
+    if(!tick){
+      tick=setInterval(function(){
+        try{
+          var pp=pick();
+          var el=document.getElementById('plp-gate-cd');
+          if(el && pp.mode==='lastchance') el.textContent='باقي '+fmtLeft(pp.left);
+          p.list.forEach(function(it){
+            var e2=document.getElementById('plp-gate-item-'+it.id);
+            if(!e2) return;
+            var st=stateOf(it), du=+it.deferUntil||0, lc=+it.lastChanceUntil||0;
+            if(st==='deferred') e2.textContent='مؤجل لحد '+new Date(du).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+            else if(st==='lastchance') e2.textContent='فرصة أخيرة — باقي '+fmtLeft(lc-Date.now());
+            else if(st==='locked') e2.textContent='خلص الوقت';
+            else e2.textContent='';
+          });
+        }catch(e){}
+      },1000);
+    }
+    showItemNotes(p.list);
+  }
+  function showItemNotes(list){
+    list.forEach(function(it){
+      var e2=document.getElementById('plp-gate-item-'+it.id);
+      if(!e2) return;
+      var st=stateOf(it), du=+it.deferUntil||0, lc=+it.lastChanceUntil||0;
+      if(st==='deferred') e2.textContent='مؤجل لحد '+new Date(du).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+      else if(st==='lastchance') e2.textContent='فرصة أخيرة — باقي '+fmtLeft(lc-Date.now());
+      else if(st==='locked') e2.textContent='خلص الوقت';
+      else e2.textContent='';
     });
   }
   function show(){
     if(disabled()) return hide();
     if(!FORCED && isAdmin()) return hide();
-    if(snoozeUntil && Date.now() < snoozeUntil) return hide();
-    var list=openList();
-    if(!list.length) return hide();
-    markShown(list);
-    build(list);
-    try{ document.documentElement.style.overflow='hidden'; }catch(e){}
+    render();
+    try{ if(document.getElementById(GATE_ID)) document.documentElement.style.overflow='hidden'; }catch(e){}
   }
   function hide(){
     var d=document.getElementById(GATE_ID); if(d&&d.parentNode) d.parentNode.removeChild(d);
@@ -32536,31 +32629,30 @@ window._plpShareImg=function(dataUrl, name, phone){
       });
     }catch(e){}
   }
-  function answer(id, act){
+  function act(id, what){
     try{
-      var it=items[id]||{};
-      var ts=Date.now();
-      if(act==='later'){
-        var by0=(whoami()||{}).name||'';
-        var until=ts+30*60*1000;
-        snoozeUntil=until;
-        if(typeof _fbRTDB!=='undefined' && _fbRTDB){
-          _fbRTDB.ref('data/shared/issuesGate').update({snoozeUntil:until,snoozedAt:ts,snoozedBy:by0}).catch(function(){});
-          _fbRTDB.ref('data/shared/issues/items/'+id).update({snoozedAt:ts,snoozeBy:by0,snoozeCount:((+it.snoozeCount||0)+1),snoozeUntil:until}).catch(function(){});
-        }
-        items[id]=Object.assign({},it,{snoozedAt:ts,snoozeBy:by0,snoozeCount:((+it.snoozeCount||0)+1),snoozeUntil:until});
-        hide();
+      var it=items[id]||{}, ts=Date.now(), by=(whoami()||{}).name||'';
+      if(what==='defermenu'){
+        var menu=document.getElementById('plp-gate-menu-'+id);
+        if(menu) menu.style.display='flex';
         return;
       }
-      var by=(whoami()||{}).name||'';
-      var patch={answeredAt:ts, answeredBy:by, answer:(act==='done'?'done':'will-delete'), s:(act==='done'?'done':'fixing'), up:ts, by:by};
-      var fs=+it.firstShownAt||0;
-      if(fs && (ts-fs) > 30*60*1000){ patch.late=true; patch.lateMin=Math.round((ts-fs)/60000); }
-      if(typeof _fbRTDB!=='undefined' && _fbRTDB){
-        _fbRTDB.ref('data/shared/issues/items/'+id).update(patch).catch(function(){});
+      if(what==='defer1' || what==='defer24'){
+        if(+it.deferCount>0) return;          // مفيش تأجيل تاني
+        var add=(what==='defer1'?HOUR:DAY);
+        var du=ts+add, lc=du+HOUR;            // بعد التأجيل: ساعة فرصة أخيرة
+        var patch={deferUntil:du,deferKind:(what==='defer1'?'hour':'day'),lastChanceUntil:lc,deferCount:((+it.deferCount||0)+1),deferBy:by,deferAt:ts};
+        if(typeof _fbRTDB!=='undefined' && _fbRTDB) _fbRTDB.ref('data/shared/issues/items/'+id).update(patch).catch(function(){});
+        items[id]=Object.assign({},it,patch);
+        render();
+        return;
       }
-      items[id]=Object.assign({},it,patch);
-      show();
+      var patch2={answeredAt:ts, answeredBy:by, answer:(what==='done'?'done':'will-delete'), s:(what==='done'?'done':'fixing'), up:ts, by:by};
+      var fs=+it.firstShownAt||0;
+      if(fs && (ts-fs) > 30*60*1000){ patch2.late=true; patch2.lateMin=Math.round((ts-fs)/60000); }
+      if(typeof _fbRTDB!=='undefined' && _fbRTDB) _fbRTDB.ref('data/shared/issues/items/'+id).update(patch2).catch(function(){});
+      items[id]=Object.assign({},it,patch2);
+      render();
     }catch(e){}
   }
   function listen(){
@@ -32569,13 +32661,12 @@ window._plpShareImg=function(dataUrl, name, phone){
       if(listening) return true;
       listening=true;
       _fbRTDB.ref('data/shared/issues').on('value',function(snap){
-        var v=snap.val()||{}; items=(v&&v.items)||{}; show();
+        var v=snap.val()||{}; items=(v&&v.items)||{};
+        if(!started) return;
+        markShown(openItems()); show();
       },function(){});
       _fbRTDB.ref('data/shared/issuesGate').on('value',function(snap){
-        var v=snap.val()||{};
-        offFlag=(v&&v.off===true);
-        snoozeUntil=+v.snoozeUntil||0;
-        show();
+        var v=snap.val()||{}; offFlag=(v&&v.off===true); show();
       },function(){});
       return true;
     }catch(e){ return false; }
@@ -32589,7 +32680,7 @@ window._plpShareImg=function(dataUrl, name, phone){
     setTimeout(show,3000);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
-  window._issuesGate={show:show,hide:hide,answer:answer,isOpen:function(){ return !!document.getElementById(GATE_ID); }};
+  window._issuesGate={show:show,hide:hide,act:act,pick:pick,isOpen:function(){ return !!document.getElementById(GATE_ID); }};
 })();
 </script>
 </body>
