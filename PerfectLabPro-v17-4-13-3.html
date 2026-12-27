@@ -27394,7 +27394,7 @@ function _cardPrepare(opts,cb){
     var payload=null;
     try{ payload=_cardPayloadFor(opts); }catch(e){ cb(e); return; }
     if(!payload){cb(new Error('no-payload'));return;}
-    PLCard.renderNoticeCard({type:payload.type,clientName:(String(payload.clientName||'').trim()||'بدون اسم'),rawName:(!String(payload.clientName||'').trim()),date:payload.date,
+    PLCard.renderNoticeCard({type:payload.type,clientName:(String(payload.clientName||'').trim()||'بدون اسم'),rawName:(!String(payload.clientName||'').trim()),date:payload.date,moneyLabels:['المديونية قبل الفاتورة','إجمالي الفاتورة','إجمالي المديونية'],
       rows:payload.rows,totals:payload.totals,phone:payload.phone,scale:_CARD_SCALE}).then(function(u){
       var blob=_dataURLtoBlob(u);
       // FIX #CARD-IMAGE-ONLY (٢٦ ديسمبر): مفيش PDF خالص — الكارت بيتبعت صورة دايماً،
@@ -27534,7 +27534,7 @@ function _cardSendNow(key,it){
     var payload={type:it.type,clientName:it.client,phone:it.phone||'',date:(typeof dateAr==='function'?dateAr():''),rows:rows,totals:{before:due-inv,invoice:inv,due:due}};
     _loadPLCard(function(err){
       if(err||!window.PLCard) return;
-      PLCard.renderNoticeCard({type:payload.type,clientName:payload.clientName,rawName:false,date:payload.date,rows:payload.rows,totals:payload.totals,phone:payload.phone,scale:_CARD_SCALE}).then(function(u){
+      PLCard.renderNoticeCard({type:payload.type,clientName:payload.clientName,rawName:false,date:payload.date,rows:payload.rows,totals:payload.totals,phone:payload.phone,scale:_CARD_SCALE,moneyLabels:['المديونية قبل الفاتورة','إجمالي الفاتورة','إجمالي المديونية']}).then(function(u){
         var blob=_dataURLtoBlob(u);
         _chatCardImage(blob,function(cu){
           if(!cu||cu.length>680000) return;
@@ -31169,7 +31169,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-65';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-66';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
