@@ -31169,7 +31169,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-68';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-69';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -31782,7 +31782,7 @@ window._plpShareImg=function(dataUrl, name, phone){
     // u20261227-62: ناخد هدف الرد قبل أي كتابة — كتابة الرسالة بتحدّث القايمة فورًا وبتصفّر الهدف
     var _tgt=(isAdmin()&&_replyTo)?_replyTo:null;
     var id='m_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-    _scrollForce=true;
+    // u20261227-69: الإرسال مش بيرمي السكرول لتحت — يتحرك بس لو المستخدم قريب من الآخر
     var msg={ id:id, from:(isAdmin()?'admin':'user'), by:(me.name||me.uname||'مستخدم'), type:type||'text', ts:Date.now(), readBy:{} };
     if(type==='text') msg.text=payload||'';
     else msg.media=payload||'';
