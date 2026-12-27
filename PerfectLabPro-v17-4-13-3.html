@@ -13149,8 +13149,34 @@ window._notifReturnPending=false;
 function _notifFloatStyle(){
   if(document.getElementById('plp-notif-float-style')) return;
   var st=document.createElement('style'); st.id='plp-notif-float-style';
-  st.textContent='#plp-notif-float{position:fixed !important;left:28px !important;bottom:156px !important;width:48px !important;height:48px !important;z-index:9990;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:linear-gradient(135deg,#25D366,#128C7E);color:#fff;display:none;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 20px rgba(18,140,126,.55);padding:0;line-height:1;font-family:inherit;}@media(max-width:820px){#plp-notif-float{left:18px !important;bottom:138px !important;width:42px !important;height:42px !important}}#plp-notif-float svg{width:26px;height:26px;display:block;fill:#fff}@media(max-width:820px){#plp-notif-float svg{width:23px;height:23px}}#plp-notif-float-badge{position:absolute;top:-6px;right:-8px;min-width:22px;height:22px;border-radius:11px;background:#fff;color:#e11d48;font-size:13px;font-weight:900;display:none;align-items:center;justify-content:center;padding:0 5px;border:2px solid #128C7E;box-shadow:0 2px 6px rgba(0,0,0,.35)}@keyframes plpFloatPulse{0%{box-shadow:0 0 0 0 rgba(201,168,76,.65),0 10px 26px rgba(0,0,0,.45)}70%{box-shadow:0 0 0 20px rgba(201,168,76,0),0 10px 26px rgba(0,0,0,.45)}100%{box-shadow:0 0 0 0 rgba(201,168,76,0),0 10px 26px rgba(0,0,0,.45)}}';
+  st.textContent='#plp-notif-float{position:fixed !important;left:28px;bottom:156px;width:48px !important;height:48px !important;z-index:9990;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:linear-gradient(135deg,#25D366,#128C7E);color:#fff;display:none;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 20px rgba(18,140,126,.55);padding:0;line-height:1;font-family:inherit;}@media(max-width:820px){#plp-notif-float{left:18px;bottom:138px;width:42px !important;height:42px !important}}#plp-notif-float svg{width:26px;height:26px;display:block;fill:#fff}@media(max-width:820px){#plp-notif-float svg{width:23px;height:23px}}#plp-notif-float-badge{position:absolute;top:-6px;right:-8px;min-width:22px;height:22px;border-radius:11px;background:#fff;color:#e11d48;font-size:13px;font-weight:900;display:none;align-items:center;justify-content:center;padding:0 5px;border:2px solid #128C7E;box-shadow:0 2px 6px rgba(0,0,0,.35)}@keyframes plpFloatPulse{0%{box-shadow:0 0 0 0 rgba(201,168,76,.65),0 10px 26px rgba(0,0,0,.45)}70%{box-shadow:0 0 0 20px rgba(201,168,76,0),0 10px 26px rgba(0,0,0,.45)}100%{box-shadow:0 0 0 0 rgba(201,168,76,0),0 10px 26px rgba(0,0,0,.45)}}';
   document.head.appendChild(st);
+}
+// u20261227-77: زرار بوابة الإشعارات كان متثبت على 156px فبيقع فوق زرار الشات بالظبط.
+// بقى بيتحسب من مكان زرار الشات نفسه (نفس فكرة placeFab) ويتكوم فوقه بـ 12px.
+window._notifFloatLast = null;
+function _notifFloatPlace(){
+  try{
+    var b=document.getElementById('plp-notif-float');
+    if(!b) return;
+    var f=document.getElementById('sup-fab');
+    var gap=12;
+    var bw=(b.getBoundingClientRect().width)||(window.innerWidth<=820?42:48);
+    if(f){
+      var r=f.getBoundingClientRect();
+      if(r.width && r.height){
+        var pos={left:Math.round(r.left+(r.width-bw)/2), bottom:Math.round(window.innerHeight-r.top+gap)};
+        window._notifFloatLast=pos;
+        b.style.left=pos.left+'px';
+        b.style.bottom=pos.bottom+'px';
+        b.style.right='auto';
+        return;
+      }
+    }
+    // زرار الشات مخفي دلوقتي (نافذة مفتوحة/بوابة) → نفضل على آخر مكان معروف
+    var lp=window._notifFloatLast;
+    if(lp){ b.style.left=lp.left+'px'; b.style.bottom=lp.bottom+'px'; b.style.right='auto'; }
+  }catch(e){}
 }
 function _notifFloatRefresh(){
   try{
@@ -13172,8 +13198,11 @@ function _notifFloatRefresh(){
     b.style.animation=(n>0&&!gateOpen&&!noteOpen)?'plpFloatPulse 1.6s ease-out infinite':'none';
     var bd=document.getElementById('plp-notif-float-badge');
     if(bd){ bd.style.display=n>0?'flex':'none'; bd.textContent=n>9?'9+':String(n); }
+    _notifFloatPlace();
   }catch(e){}
 }
+if(!window._notifFloatPlaceTimer){ window._notifFloatPlaceTimer=setInterval(function(){ try{ _notifFloatPlace(); }catch(e){} },2000); }
+try{ window.addEventListener('resize', function(){ try{ _notifFloatPlace(); }catch(e){} }); }catch(e){}
 if(!window._notifFloatTimer){
   window._notifFloatTimer=setInterval(function(){ try{ _notifFloatRefresh(); }catch(e){} },5000);
 }
@@ -31224,7 +31253,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-76';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-77';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -32263,7 +32292,7 @@ window._plpShareImg=function(dataUrl, name, phone){
     var when = i.up ? ('آخر تعديل '+fmt(i.up)) : ('تاريخ '+fmt(i.ts));
     return '<div style="border:1px solid var(--border);border-radius:11px;padding:10px 12px;background:var(--bg2)">'
       + '<div style="font-size:12.5px;font-weight:800;line-height:1.85;color:var(--text)">'+esc(i.t)+'</div>'
-      + '<div style="font-size:11.5px;color:var(--text2);line-height:1.85;margin-top:6px">'+esc(i.n)+'</div>'
+      // u20261227-77: بنعرض المشكلة بس — سطر «المطلوب» لسه محفوظ في الداتا لكن مش بيتعرض
       + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:9px">'+chips
       + '<span style="font-size:10px;color:var(--text3);margin-right:auto">'+when+'</span></div></div>';
   }
