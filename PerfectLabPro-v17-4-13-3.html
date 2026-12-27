@@ -31112,7 +31112,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-63';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-64';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -31643,13 +31643,42 @@ window._plpShareImg=function(dataUrl, name, phone){
     if(n>0) document.title='('+n+') '+document.title;
   }
 
+  // ===== u20261227-64: تنبيه الموظف (جرس + اهتزاز) لما رسالة إدارة توصل والشات مقفول =====
+  var _staffLastAdminTs=0, _staffInit=false, _audioCtx=null;
+  function _unlockAudio(){
+    try{
+      if(!_audioCtx){ var AC=window.AudioContext||window.webkitAudioContext; if(AC) _audioCtx=new AC(); }
+      if(_audioCtx&&_audioCtx.state==='suspended') _audioCtx.resume();
+    }catch(e){}
+  }
+  try{
+    document.addEventListener('touchstart',_unlockAudio,{passive:true});
+    document.addEventListener('click',_unlockAudio);
+  }catch(e){}
+  function staffPing(){
+    try{
+      if(isAdmin()) return;                       // الأدمن له تنبيهه القديم
+      var newest=0;
+      msgs.forEach(function(m){ if(m&&m.from==='admin'&&(m.ts||0)>newest) newest=m.ts||0; });
+      if(!newest) return;
+      var pn=$('sup-panel');
+      var open=!!(pn&&pn.classList.contains('open'));
+      if(!_staffInit){ _staffInit=true; _staffLastAdminTs=newest; return; }   // أول تحميل: مفيش صوت للقديم
+      if(newest<=_staffLastAdminTs) return;
+      _staffLastAdminTs=newest;
+      if(open) return;                            // الشات مفتوح → مفيش صوت
+      try{ supBeep(); }catch(e){}
+      try{ if(navigator.vibrate) navigator.vibrate(220); }catch(e){}
+    }catch(e){}
+  }
+
   function loadThread(){
     if(!threadKey) return;
     threadOf().child('messages').limitToLast(30).on('value',function(s){
       var v=s.val()||{}; var arr=[];
       Object.keys(v).forEach(function(k){ var m=v[k]; if(m&&typeof m==='object'){ m.id=m.id||k; arr.push(m); } });
       arr.sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
-      msgs=arr; render(); refreshBadge();
+      msgs=arr; render(); refreshBadge(); try{ staffPing(); }catch(e){}
       // u20261227-62: لو آخر رسالة في غرفة الإدارة جاية من موظف — الرد بيرجع لغرفته
       try{
         if(isAdmin()&&threadKey==='u_admin_room'){
