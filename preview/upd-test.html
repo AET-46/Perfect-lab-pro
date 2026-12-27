@@ -702,6 +702,8 @@ body.theme-glass .cat-tabs{background:rgba(37,99,235,.07);border-color:rgba(37,9
   background:linear-gradient(135deg,rgba(255,255,255,.15),rgba(255,255,255,.05));
   font-size:26px;
 }
+/* u20261227-59: أيقونة السنّة بقت رسمة SVG بدل الإيموجي — بعض الموبايلات مش عندها الخط فكانت بتطلع مربع فاضي */
+#ai-fab .ai-fab-inner svg{width:56%;height:56%;display:block}
 #ai-fab .ai-pulse{position:absolute;inset:-4px;border-radius:50%;border:2px solid rgba(168,85,247,.5);animation:aipulse 2.5s ease infinite}
 @keyframes aipulse{0%,100%{opacity:.7;transform:scale(1)}50%{opacity:0;transform:scale(1.3)}}
 #ai-fab .ai-badge{
@@ -6459,7 +6461,7 @@ function onColorChange(sel){
 // ===== حارس النسخة والكتابة (٢٥ ديسمبر ٢٠٢٦) — يمنع أي كتابة من نسخة قديمة أو تاب سكون =====
 window._plpLastServerSync = Date.now();
 window._plpServerCounts = {};
-window._plpGuardBuild = 'u20261227-58';
+window._plpGuardBuild = 'u20261227-60';
   // FIX #GUARDBUILD (u20261226-44): الرقم ده كان مكتوب بالإيد وثابت على u20261226-7 — لو رقم إصدار السيرفر
   // بقى object فيه build، كل كتابة على كل جهاز كانت هتترفض «النسخة قديمة». دلوقتي بياخد الرقم الحقيقي من الملف.
   function _guardBuild(){
@@ -25182,7 +25184,7 @@ function renderBackup(){
 
 <button id="ai-fab" onclick="toggleAI()" title="المساعد الذكي 🤖">
   <span class="ai-pulse"></span>
-  <span class="ai-fab-inner">🦷</span>
+  <span class="ai-fab-inner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6c-1.5 0-2.3.6-3.3.6C7.4 3.2 6 3.1 4.9 4.2 3.6 5.5 3.5 7.9 4 10c.3 1.4.5 2.6.8 4.2.3 1.7.5 3.4 1.2 4.8.4.8 1 1.4 1.8 1.4 1 0 1.4-.8 1.7-2 .3-1.2.5-2.6 1.5-2.6s1.2 1.4 1.5 2.6c.3 1.2.7 2 1.7 2 .8 0 1.4-.6 1.8-1.4.7-1.4.9-3.1 1.2-4.8.3-1.6.5-2.8.8-4.2.5-2.1.4-4.5-.9-5.8C18 3.1 16.6 3.2 14.7 3.2 13.7 3.2 13 2.6 12 2.6z" fill="#fff"/></svg></span>
   <span class="ai-badge" id="ai-alert-badge">!</span>
 </button>
 
@@ -30993,9 +30995,9 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-58';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
-  var CHECK_EVERY_MS = 5 * 60 * 1000;   // فحص كل 5 دقايق
-  var FIRST_DELAY_MS = 8000;            // أول فحص بعد 8 ثواني من الفتح
+  var PLP_BUILD = 'u20261227-60';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
+  var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
   var RETRY_WHILE_BUSY_MS = 45000;      // إعادة محاولة لو المستخدم في وسط شغل
   var IDLE_BEFORE_AUTO_MS = 15000;      // لازم يكون سايب البرنامج 15 ثانية قبل التحديث التلقائي
@@ -31007,6 +31009,20 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 
   var _checking = false, _timer = null, _retryTimer = null, _banner = null, _cdTimer = null,
       _dismissed = null, _lastCheck = 0, _lastAct = Date.now();
+  var _bootAt = Date.now();
+  // u20261227-60: ممنوع أي إعادة تحميل قبل ما البرنامج يخلص تحميل الجلسة —
+  // إعادة التحميل بدري بتضيّع الدخول (اتأكدت بالاختبار).
+  function appReady(){
+    try{
+      if (Date.now() - _bootAt < 2500) return false;
+      if (window._currentUser) return true;
+      var ls = document.getElementById('login-screen');
+      if (ls && getComputedStyle(ls).display !== 'none') return true;
+      var lf = document.getElementById('login-form');
+      if (lf) return true;
+      return false;
+    }catch(e){ return true; }
+  }
 
   function log(){ try{ console.log.apply(console, ['[AUTO-UPDATE]'].concat([].slice.call(arguments))); }catch(e){} }
   function lsGet(k){ try{ return localStorage.getItem(k) === '1'; }catch(e){ return false; } }
@@ -31073,8 +31089,24 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
   function doReload(remote){
     try{
       var a = _attGet(remote);
-      if (a.n >= MAX_TRIES){ showHardStop(remote); return; }
-      if (a.last && (Date.now() - a.last) < MIN_TRY_GAP_MS){ log('skip reload — أقل من دقيقة من آخر محاولة'); return; }
+      if (a.n >= MAX_TRIES){
+        // u20261227-52: بدل شاشة «اقفل وافتح» — إعادة محاولة تلقائية كل دقيقة
+        _updScreen('<div style="font-size:40px">🔄</div><div style="font-size:17px;font-weight:900;color:#fbbf24;margin:8px 0 6px">التحديث بيحاول تاني</div><div style="font-size:13px;color:#c2cad6;line-height:1.9">المتصفح لسه فاتح النسخة القديمة — هنعيد المحاولة لوحدنا كل دقيقة.</div>');
+        setTimeout(function(){ try{ a.n=0; _attSet(remote,a); location.replace(nonceUrl(remote)); }catch(e){} }, 60000);
+        return;
+      }
+      if (!appReady()){
+        // u20261227-60: نستنى لحد ما الجلسة تخلص (بحد أقصى ~12 ثانية) وبعدين نكمل
+        var tries0 = (doReload._w = (doReload._w||0)+1);
+        if (tries0 <= 12){ setTimeout(function(){ doReload(remote); }, 1000); return; }
+      }
+      if (a.last && (Date.now() - a.last) < MIN_TRY_GAP_MS){
+        // u20261227-52b: لو فات أقل من دقيقة، منسيبش الشاشة معلقة — نعيد المحاولة لوحدنا بعد ما الوقت يعدي
+        var wait = MIN_TRY_GAP_MS - (Date.now() - a.last) + 800;
+        log('skip reload — retry in', wait);
+        setTimeout(function(){ try{ doReload(remote); }catch(e){} }, Math.max(2000, wait));
+        return;
+      }
       a.n++; a.last = Date.now(); _attSet(remote, a);
       markDone(remote);
       log('إعادة تحميل على الإصدار', remote, 'محاولة', a.n);
@@ -31168,20 +31200,64 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     return null;
   }
 
+  // ===== u20261227-52: تحديث إجباري =====
+  // لو فيه كتابة مش محفوظة → شاشة «احفظ حالًا» ١٥ ثانية بالكتير وبعدها تحديث.
+  // لو مفيش → تحديث فوري من غير انتظار. مفيش شاشة «اقفل وافتح» خالص.
+  var _forceStarted = {};
+  function _updScreen(html){
+    var id='plp-force-upd';
+    var d=document.getElementById(id);
+    if(!d){
+      d=document.createElement('div'); d.id=id;
+      d.setAttribute('style','position:fixed;inset:0;z-index:2147483700;background:rgba(8,10,14,.97);display:flex;align-items:center;justify-content:center;padding:18px;direction:rtl;font-family:Cairo,sans-serif');
+      (document.body||document.documentElement).appendChild(d);
+    }
+    d.innerHTML='<div style="max-width:460px;width:100%;background:#12151b;border:1px solid #c9a84c;border-radius:16px;padding:24px;text-align:center;color:#e8eaf0">'+html+'</div>';
+    return d;
+  }
+  function forceUpdate(remote){
+    if(_forceStarted[remote]) return;
+    _forceStarted[remote]=true;
+    var dirty=false; try{ dirty=isBusy(); }catch(e){}
+    var saving=false; try{ saving=!!window.__plpSaving; }catch(e){}
+    if(saving){
+      _updScreen('<div style="font-size:40px">⏳</div><div style="font-size:17px;font-weight:900;color:#fbbf24;margin:8px 0 6px">بنجهّز التحديث</div><div style="font-size:13px;color:#c2cad6">مستنيين الحفظ يخلص…</div>');
+      var t0=Date.now();
+      var iv=setInterval(function(){
+        var st=false; try{ st=!!window.__plpSaving; }catch(e){}
+        if(!st || Date.now()-t0>6000){ clearInterval(iv); forceUpdate2(remote, dirty); }
+      },300);
+      return;
+    }
+    forceUpdate2(remote, dirty);
+  }
+  function forceUpdate2(remote, dirty){
+    if(dirty){
+      var left=15;
+      _updScreen('<div style="font-size:40px">⚠️</div><div style="font-size:17px;font-weight:900;color:#fbbf24;margin:8px 0 6px">احفظ حالًا — في تحديث للبرنامج</div><div style="font-size:13px;color:#c2cad6;line-height:1.9">فيه نسخة جديدة لازم تتركب. لو لسه بتكتب، احفظ اللي كتبته دلوقتي.<br>التحديث هيتم تلقائي خلال <b id="plp-upd-left">15</b> ثانية.</div>');
+      var iv2=setInterval(function(){
+        left--;
+        var el=document.getElementById('plp-upd-left'); if(el) el.textContent=String(Math.max(left,0));
+        if(left<=0){ clearInterval(iv2); doReload(remote); }
+      },1000);
+      return;
+    }
+    _updScreen('<div style="font-size:40px">🔄</div><div style="font-size:17px;font-weight:900;color:#fbbf24;margin:8px 0 6px">في تحديث — جاري التحديث</div><div style="font-size:13px;color:#c2cad6">الصفحة هتفتح تاني لوحدها بعد لحظة…</div>');
+    setTimeout(function(){ doReload(remote); }, 1500);   // doReload نفسه بيستنى الجلسة
+  }
+
   async function check(){
     if (_checking) return null;
+    if (!appReady()){ return null; }   // u20261227-60: لسه بيحمّل الجلسة — نستنى الدورة الجاية
     if (Date.now() - _lastCheck < MIN_GAP_MS && _lastCheck) return null;
     _checking = true; _lastCheck = Date.now();
     try{
       var remote = await remoteVersion();
       if (!remote){ log('مفيش رقم إصدار منشور — لا حاجة لتحديث'); return null; }
       if (remote === PLP_BUILD){ try{ window._plpUpdateRequired = false; _updReqSince = 0; }catch(e){} try{ _attReset(remote); }catch(e){} hideStaleLock(); removeBanner(); return remote; }
-      if (_vNum(remote) > _vNum(PLP_BUILD)){   // النسخة اللي عندنا أقدم → تحديث إجباري
+      if (_vNum(remote) > _vNum(PLP_BUILD)){   // u20261227-52: النسخة اللي عندنا أقدم → تحديث إجباري فوري
         try{ window._plpUpdateRequired = true; if(!_updReqSince) _updReqSince = Date.now(); }catch(e){}
-        // FIX #UPD-LOOP: لو استنفدنا المحاولات → وقّف اللف واعرض رسالة واضحة
-        if (_attGet(remote).n >= MAX_TRIES){ showHardStop(remote); return remote; }
-        if (isBusy() || !isIdle()){ showBanner(remote, false); scheduleRetry(); return remote; }
-        showBanner(remote, true);
+        forceUpdate(remote);
         return remote;
       }
       if (_vNum(remote) < _vNum(PLP_BUILD)){ return remote; }                          // النسخة المنشورة أقدم → مفيش حجب ومفيش شريط
@@ -31190,9 +31266,6 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
       // FIX #UPD-ONCE: لو النسخة دي اتشافت أو اتقالت «مش دلوقتي» أو اتجرب لها reload في التاب ده
       // → مفيش شريط تاني خالص. بنحدّث في الخلفية بصمت لما يكون الجهاز سايب ولو مفيش فورم مفتوح.
       if (!triedVer(remote) && !isBusy() && isIdle()) doReload(remote); else scheduleRetry();
-      return remote;
-      if (isBusy() || !isIdle()){ showBanner(remote, false); scheduleRetry(); return remote; }
-      showBanner(remote, true);
       return remote;
     }catch(e){ log('check error', e && e.message); return null; }
     finally{ _checking = false; }
@@ -31215,16 +31288,6 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
     window.addEventListener('online', function(){ check(); });
     log('جاهز — إصدار الملف:', PLP_BUILD);
   }
-
-  // u20261227-57: زرار «النسخة الجديدة» — يفتح أحدث نسخة في تاب جديد لأي مستخدم
-  window.openFreshVersion = async function(){
-    var v=null;
-    try{ v=await remoteVersion(); }catch(e){}
-    var url=location.pathname+'?v='+encodeURIComponent(v||String(Date.now()))+'&n='+Date.now()+(location.hash||'');
-    var w=null;
-    try{ w=window.open(url,'_blank','noopener'); }catch(e){}
-    if(!w){ try{ location.href=url; }catch(e2){} }
-  };
 
   window.plpCheckUpdate = check;   // للاختبار اليدوي
   window.plpBuild = PLP_BUILD;
@@ -31321,7 +31384,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 #sup-fab:hover{transform:translateY(-2px)}
 #sup-badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#e53935;color:#fff;
   font-size:11px;line-height:20px;text-align:center;padding:0 5px;display:none;font-weight:700}
-#sup-panel{position:fixed;left:18px;bottom:80px;z-index:9601;width:344px;max-width:calc(100vw - 24px);height:520px;max-height:calc(100vh - 110px);
+#sup-panel{position:fixed;left:18px;bottom:80px;z-index:9601;width:344px;max-width:calc(100vw - 24px);height:520px;max-height:calc(100vh - 110px);min-height:0;
   background:var(--bg2,#16181d);border:1px solid var(--border,#2a2e37);border-radius:14px;display:none;flex-direction:column;
   box-shadow:0 18px 48px rgba(0,0,0,.5);font-family:'Cairo',sans-serif;direction:rtl;overflow:hidden}
 #sup-panel.open{display:flex}
@@ -31334,7 +31397,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 .sup-thr:hover{background:var(--bg3,#1e222a)}
 .sup-thr .n{flex:1}
 .sup-thr .u{background:#e53935;color:#fff;border-radius:9px;font-size:10px;padding:1px 6px}
-#sup-msgs{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--bg,#12141a)}
+#sup-msgs{flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--bg,#12141a)}
 .sup-m{max-width:82%;padding:7px 10px;border-radius:12px;font-size:12.5px;line-height:1.6;color:#fff;word-break:break-word;position:relative}
 .sup-m.me{align-self:flex-start;background:#1f6feb;border-bottom-left-radius:4px}
 .sup-m.them{align-self:flex-end;background:#2a2f3a;border-bottom-right-radius:4px}
@@ -31553,7 +31616,15 @@ window._plpShareImg=function(dataUrl, name, phone){
       fab.style.left=Math.round(r.left)+'px';
       fab.style.bottom=Math.round(window.innerHeight-r.top+gap)+'px';
       var pn=$('sup-panel');
-      if(pn) pn.style.bottom=Math.round(window.innerHeight-r.top+gap+56)+'px';
+      if(pn){
+        var pb=Math.round(window.innerHeight-r.top+gap+56);
+        pn.style.bottom=pb+'px';
+        // u20261227-59: النافذة تفضل جوه الشاشة — على الموبايل كانت بتطلع فوق وبيتقص راسها
+        var avail=window.innerHeight-pb-10;
+        var h=Math.max(200,Math.min(520,avail));
+        pn.style.height=h+'px';
+        pn.style.maxHeight=h+'px';
+      }
     }catch(e){}
   }
   function openPanel(){
