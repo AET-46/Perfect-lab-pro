@@ -31180,7 +31180,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-72';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-73';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -32211,11 +32211,21 @@ window._plpShareImg=function(dataUrl, name, phone){
     var note = synced ? '' : '<div style="font-size:10.5px;color:var(--text3);margin-bottom:8px">البنود دي من النسخة المحفوظة في البرنامج — الحالات هتتحدّث أول ما المزامنة توصل.</div>';
     list.innerHTML = note + (body.length ? body.map(card).join('') : '<div style="text-align:center;color:var(--text3);font-size:12px;padding:20px">مفيش بنود هنا</div>');
   }
+  function applyLocal(id,status,by){
+    try{
+      var m=localMap(), base=m[id]||{id:id,g:'acc',t:'',n:'',ts:SEED_TS};
+      var cur=items[id]||{id:id,g:base.g,t:base.t,n:base.n,ts:base.ts};
+      items[id]=Object.assign({},cur,{s:status,up:Date.now(),by:by});
+      badge(); render();
+    }catch(e){}
+  }
   function set(id,status){
     if(!isAdmin()){ try{ toast('تغيير الحالة للأدمن بس','err'); }catch(e){} return; }
     if(typeof _fbRTDB==='undefined' || !_fbRTDB){ try{ toast('مفيش اتصال بفايربيز دلوقتي','err'); }catch(e){} return; }
     var by='';
     try{ var u=whoami(); by=(u && (u.name||u.uname))||''; }catch(e){}
+    // u20261227-73: بنحدّث الشكل فورًا (وبنكتب فايربيز في نفس اللحظة) — الرد الرسمي من السناپشوت
+    applyLocal(id,status,by);
     try{
       _fbRTDB.ref('data/shared/issues/items/'+id).update({s:status,up:Date.now(),by:by})
         .then(function(){ try{ toast('اتحفظ','ok'); }catch(e){} })
@@ -32256,8 +32266,8 @@ window._plpShareImg=function(dataUrl, name, phone){
           else if(!seedTries){ ensureSeed(); }
           else { scheduleRetry(); }
           badge();
-          var ov=document.getElementById('ov-issues');
-          if(ov && ov.classList.contains('open')) render();
+          render();   // u20261227-73: نرسم دايمًا — الشريط اللي بيقول «نسخة محفوظة» كان بيفضل ظاهر
+
         }catch(e){ console.warn('ISSUES_SNAP_ERR',e&&e.message); }
       },function(err){
         console.warn('ISSUES_LISTEN_FAIL',(err&&err.code)||err);
