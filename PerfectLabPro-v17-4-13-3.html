@@ -27804,7 +27804,7 @@ function _batchEnter(kind){
     var flag='plp_batchask_'+day+'_'+kind;
     try{ if(localStorage.getItem(flag)==='1') return; }catch(e){}
     var label=(kind==='archive'?'الأرشيف':'البروفة');
-    var txt='دخلتي في '+label+' النهاردة — لما تخلصي شغلك دوسي «خلصت» وهنزّللك كروت كل العملاء هنا تشاركيهم على واتساب.';
+    var txt='لاحظت دخول في '+label+' — منتظرك لما تخلصي نقل '+label+'، اضغطي زرار خلصت، وأنا هبعتلك كل الكروت جاهزة هنا بمشاركة رقم العميل على طول على واتساب.';
     var ts=Date.now();
     CARD_CHAT_ROOMS.forEach(function(room){
       _chatPost(room,{id:'b_'+ts.toString(36)+Math.random().toString(36).slice(2,5),from:'admin',by:'النظام',type:'text',text:txt,ts:ts,readBy:{},ask:{key:'__ask',type:'batch'}});
@@ -31410,7 +31410,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-92';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-93';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -32013,7 +32013,15 @@ window._plpShareImg=function(dataUrl, name, phone){
       b.onclick=function(ev){
         ev.stopPropagation();
         var mm=msgs[+b.getAttribute('data-share')];
-        if(mm&&mm.media) window._plpShareImg(mm.media,'شات-'+((me&&me.name)||''),'');
+        var _ph93='';
+        try{
+          var _cm93=mm&&mm.cardMeta;
+          if(_cm93&&_cm93.client){
+            var _cl93=(DB.get('clients')||[]).filter(function(x){ return x&&String(x.name||'').trim()===String(_cm93.client||'').trim(); })[0]||{};
+            _ph93=(typeof _firstValidPhone==='function')?(_firstValidPhone(_cl93.wa,_cl93.phone)||''):(_cl93.wa||_cl93.phone||'');
+          }
+        }catch(e){}
+        if(mm&&mm.media) window._plpShareImg(mm.media,'شات-'+((me&&me.name)||''),_ph93);
         // u20261227-65: المشاركة من الشات بتقفل بند البوابة زي زرار البوابة
         try{
           var _cm=mm&&mm.cardMeta;
