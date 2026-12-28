@@ -27766,14 +27766,15 @@ function _chatFlush(){
         if(Date.now() < (+it.dueAt||0)){ waiting=true; return; }
         due.push(key);
       });
-      if(!due.length) return;
-      if(waiting) return;                       // لسه فيه كارت مستني وقته — نسأل لما يخلصوا كلهم
       var ans=batch.answer||null;
+      // u20261227-92: «خلصت» = نزّل كروت الدفعة كلها في الشات فورًا (من غير انتظار وقت كل كارت)
       if(ans&&ans.act==='send'){
-        due.forEach(function(k){ _cardSendNow(k,q[k]); });
+        Object.keys(q).forEach(function(k){ if(k==='__ask') return; var it=q[k]; if(it&&it.rows&&it.rows.length) _cardSendNow(k,it); });
         _fbRTDB.ref('support/cardq/__ask').remove().catch(function(){});
         return;
       }
+      if(!due.length) return;
+      if(waiting) return;                       // لسه فيه كارت مستني وقته — نسأل لما يخلصوا كلهم
       if(ans&&ans.act==='wait'){
         due.forEach(function(k){ _fbRTDB.ref('support/cardq/'+k).update({dueAt:Date.now()+CARD_DELAY_MS}).catch(function(){}); });
         _fbRTDB.ref('support/cardq/__ask').remove().catch(function(){});
@@ -27794,6 +27795,37 @@ function _cardAnswer(key,act){
   }catch(e){}
 }
 try{ if(!_cardFlushTimer){ _cardFlushTimer=setInterval(function(){ try{_chatFlush();}catch(e){} },30000); setTimeout(function(){try{_chatFlush();}catch(e){}},4000); } }catch(e){}
+// u20261227-92: أول نقل للبروفة أو للأرشيف في اليوم → رسالة في الشات فيها زرار «خلصت»
+function _batchEnter(kind){
+  try{
+    if(typeof _fbRTDB==='undefined'||!_fbRTDB) return;
+    if(kind!=='proof'&&kind!=='archive') return;
+    var day=_notifDayKey(Date.now());
+    var flag='plp_batchask_'+day+'_'+kind;
+    try{ if(localStorage.getItem(flag)==='1') return; }catch(e){}
+    var label=(kind==='archive'?'الأرشيف':'البروفة');
+    var txt='دخلتي في '+label+' النهاردة — لما تخلصي شغلك دوسي «خلصت» وهنزّللك كروت كل العملاء هنا تشاركيهم على واتساب.';
+    var ts=Date.now();
+    CARD_CHAT_ROOMS.forEach(function(room){
+      _chatPost(room,{id:'b_'+ts.toString(36)+Math.random().toString(36).slice(2,5),from:'admin',by:'النظام',type:'text',text:txt,ts:ts,readBy:{},ask:{key:'__ask',type:'batch'}});
+    });
+    try{ localStorage.setItem(flag,'1'); }catch(e){}
+  }catch(e){}
+}
+try{
+  var _dbs0=DB.set.bind(DB);
+  DB.set=function(k,v){
+    var out=_dbs0(k,v);
+    try{ if(k==='proof'||k==='archive') setTimeout(function(){ try{_batchEnter(k);}catch(e){} },900); }catch(e){}
+    return out;
+  };
+  var _lrw92=_listRowWrite;
+  _listRowWrite=function(key,list,delIds){
+    var out=_lrw92(key,list,delIds);
+    try{ if(key==='proof'||key==='archive') setTimeout(function(){ try{_batchEnter(key);}catch(e){} },900); }catch(e){}
+    return out;
+  };
+}catch(e){}
 
 // معاينة الكارت كصورة على الشاشة + زرار إرسال واحد — مفيش أي تنزيل
 function _cardPreview(blob,fileName,opts){
@@ -31378,7 +31410,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-91';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-92';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
