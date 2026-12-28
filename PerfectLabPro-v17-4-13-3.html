@@ -7304,9 +7304,11 @@ function _groupKey(r){
   return String(r.caseId||r.id)+'|'+String(r.client||'').trim().toLowerCase()+'|'+String(r.noteName||'').trim().toLowerCase()+'|'+String(r.date||'');
 }
 function _caseGroups(list){
-  const map=new Map();const order=[];
+  const map=new Map();const order=[];const seenId=new Set();
   list.forEach(r=>{
     const key=_groupKey(r);
+    // u20261227-103: سجلين بنفس الـid = سجل واحد (نسخة مكررة)، مش صنفين في نفس الحالة
+    if(r&&r.id!=null){ const k=key+'#'+String(r.id); if(seenId.has(k)) return; seenId.add(k); }
     if(!map.has(key)){map.set(key,[]);order.push(key);}
     map.get(key).push(r);
   });
@@ -7795,6 +7797,15 @@ function logWaNotif(opts){
   logs.unshift(entry);
   if(logs.length>500)logs.length=500;
   _saveNotifLog(logs);
+  // u20261227-104: علامة دائمة «الحالة دي اتبعت لها إشعار» — بند البروفة بيتشال بيها فورًا
+  // (notif_log بيتقفل على ٥٠٠ سطر، وnotif_ack لأ)
+  try{
+    const _ids=(Array.isArray(opts.caseIds)?opts.caseIds:[]).map(String).filter(Boolean);
+    if(entry.caseId&&_ids.indexOf(String(entry.caseId))<0) _ids.push(String(entry.caseId));
+    if(_ids.length&&typeof _ackWrite==='function'){
+      _ids.forEach(function(c){ _ackWrite('proofc',c,{client:opts.client||'',type:opts.type||''}); });
+    }
+  }catch(e){}
   updateNotifBadges();
   // FIX #GATE-AFTER-SEND: البوابة كانت بتفضل مفتوحة بالبند بعد الإرسال لحد ما حاجة تانية
   // تحصل وتعيد الفحص — فالمستخدم كان يبعت نفس الإشعار أكتر من مرة. دلوقتي أي إرسال
@@ -11711,7 +11722,10 @@ function _moveRowsToProof(assigned,notes){
   const _ts=Date.now();
   const _todayStr=_localDay(Date.now());
   const _asg=assigned||{};
+  let _skipped103=0;
   moving.forEach((r,i)=>{
+    // u20261227-103: لو نفس الـid موجود في البروفة، الضغطة التانية متضيفش سجل تاني
+    if(p.some(function(x){ return x && String(x.id)===String(r.id); })){ _skipped103++; return; }
     const rec={...r,movedAt:_ts+i,proofDate:_todayStr};
     // بنحط على الحالة بس المراحل اللي تخص فئتها هي (مش مراحل فئة تانية من حالة مختارة معاها)
     const _stagesRow=[...new Set([...getTechStagesForProduct(r.product||''),...getProofAssignStages(r.product||'')])];
@@ -11734,6 +11748,14 @@ function _moveRowsToProof(assigned,notes){
     p.push(rec);
   });
   const newD=d.filter(x=>!_taIds.includes(x.id));
+  if(_skipped103 && moving.length===_skipped103){
+    toast('الحالة موجودة بالفعل في البروفة — مفيش حاجة اتضافت','err');
+    try{ logActivity('dafter.to_proof.skipped',{count:_skipped103,note:'محاولة نقل لحالة موجودة بالفعل في البروفة'}); }catch(e){}
+    closeOv('ov-ta'); return;
+  }
+  if(_skipped103){
+    try{ logActivity('dafter.to_proof.skipped',{count:_skipped103,note:'اتخطى '+_skipped103+' سجل موجود بالفعل في البروفة'}); }catch(e){}
+  }
   // FIX #MOVE-SAFE (u20261226-44): الوجهة الأول ونتأكد، وبعدها نشيل من الدفتر
   _moveRowsSafe('dafter','proof',p,newD,_taIds,'للبروفة').then(function(ok){
     if(!ok) return;
@@ -11771,6 +11793,33 @@ function toggleProofPayApproval(id){
   toast(next?'✔ تم تأكيد حساب الفني — المبلغ اتحسب من النهاردة':'تم إلغاء التأكيد — الحساب هيرجع عند الأرشفة');
 }
 // تأكيد نافذة الفنيين لما تكون مفتوحة من "نقل للبروفه"
+// u20261227-103: حذف سجل واحد بالظبط من البروفة — للأدمن فقط، بالمكان مش بالـid
+function delProofRecord(idx,id){
+  try{
+    var u=window._currentUser||{};
+    if(u.role!=='admin'){ toast('الحذف للأدمن فقط','err'); return; }
+    var list=DB.get('proof')||[];
+    var rec=list[idx];
+    if(!rec || String(rec.id)!==String(id)){ toast('السجل اتغيّر — أعد تحميل الصفحة وحاول تاني','err'); return; }
+    var amt=rec.grossTotal!=null?rec.grossTotal:rec.total;
+    var msg='هيتم حذف سجل واحد فقط:\n• رقم الحالة: #'+(rec.caseId!=null?rec.caseId:'-')+'\n• الدكتور: '+(rec.client||'-')+'\n• المنتج: '+(rec.product||'-')+'\n• المبلغ: '+fmt(amt||0)+' ج\n• المرحلة: البروفة';
+    confirm2('حذف سجل من البروفة',msg,function(){
+      try{
+        var cur=DB.get('proof')||[];
+        var again=cur[idx];
+        if(!again || String(again.id)!==String(id)){ toast('السجل اتغيّر — مفيش حذف','err'); return; }
+        var out=cur.slice(); out.splice(idx,1);
+        DB._c['proof']=out;
+        window._lastLocalWrite=Date.now();
+        try{
+          if(_fbRTDB) _fbRTDB.ref('data/shared/proof').set(_sanitizeForFB(out));
+        }catch(e){ console.warn('proof delete write',e); }
+        logActivity('proof.delete.record',{note:'حذف سجل من البروفة — #'+(rec.caseId||'-')+' · '+(rec.client||'-')+' · '+(rec.product||'-'),caseId:(rec.caseId||''),client:(rec.client||''),recordId:String(rec.id),index:idx});
+        renderProof(); updateBadges(); toast('تم حذف السجل');
+      }catch(e){ toast('تعذّر الحذف','err'); }
+    });
+  }catch(e){}
+}
 function doProofAssign(){
   if(!can('dafter.to_proof')){toast('ليس لديك صلاحية النقل للبروفه','err');closeOv('ov-ta');return;}
   const srcRows=DB.get('dafter')||[];
@@ -11951,7 +12000,7 @@ function renderProof(){
     ${ownChk}${sharedHead}
     ${typeCells}
     <td style="text-align:center;white-space:nowrap" onclick="event.stopPropagation()">${techPayCell}</td>
-    <td onclick="event.stopPropagation()"><button class="btn btn-sm" style="padding:2px 7px;font-size:12px;background:var(--bg3);border:1px solid var(--border2);color:var(--text2)" onclick="openRowDetail('${r.id}','proof')" title="عرض التفاصيل">👁️</button> <button class="btn btn-sm" style="padding:2px 7px;font-size:12px;background:var(--bg3);border:1px solid var(--border2);color:var(--gold2)" onclick="editRowProof('${r.id}')" title="تعديل هذا الصف">✏️</button> <button class="btn btn-sm" style="padding:2px 7px;font-size:12px;background:var(--bg3);border:1px solid var(--border2);color:var(--green)" onclick="openPrepay('${r.id}')" title="احتساب للفني من البروفة (قبل الأرشفة)">💰</button></td>
+    <td onclick="event.stopPropagation()"><button class="btn btn-sm" style="padding:2px 7px;font-size:12px;background:var(--bg3);border:1px solid var(--border2);color:var(--text2)" onclick="openRowDetail('${r.id}','proof')" title="عرض التفاصيل">👁️</button> <button class="btn btn-sm" style="padding:2px 7px;font-size:12px;background:var(--bg3);border:1px solid var(--border2);color:var(--gold2)" onclick="editRowProof('${r.id}')" title="تعديل هذا الصف">✏️</button> <button class="btn btn-sm" style="padding:2px 7px;font-size:12px;background:var(--bg3);border:1px solid var(--border2);color:var(--green)" onclick="openPrepay('${r.id}')" title="احتساب للفني من البروفة (قبل الأرشفة)">💰</button>${((window._currentUser&&window._currentUser.role)==='admin')?` <button class="btn btn-sm" style="padding:2px 7px;font-size:12px;background:rgba(239,68,68,.12);border:1px solid #ef4444;color:#ef4444" onclick="delProofRecord(${(DB.get('proof')||[]).indexOf(r)},'${esc(r.id)}')" title="حذف هذا السجل فقط (أدمن)">🗑️</button>`:''}</td>
     <td onclick="event.stopPropagation()"><button class="row-note-btn${rowNoteCount?` has-note`:''}" onclick="openRowNote('${r.id}','${esc(String(r.caseId))}','${esc(r.client)}','proof')" title="ملاحظات الحالة">${rowNoteCount?`📝${rowNoteCount}`:'📝'}</button></td>
   </tr>`;
       return (isGrp&&idx===0)?_grpHeadHtml(rows,11,isDup)+dataRow:dataRow;
@@ -12667,7 +12716,8 @@ function doArchive(){
         if(noQualified){ toast('⚠️ مفيش فني مُسعَّر لمرحلة ناقصة — الأرشفة تمام، راجع أسعار الفنيين','err'); continue; }
         const fEl=concrete.length?document.getElementById((idPrefix||'ta-')+concrete[0]):null;
         if(fEl) flashFieldError(fEl,'⚠️ ناقص: '+miss.missing.join(' + '));
-        toast('⛔ مينفعش تتأرشف: ناقص «'+miss.missing.join('» و«')+'» — '+miss.label+' لازم '+miss.hint,'err');
+        toast('⛔ مينفعش تتأرشف: ناقص «'+miss.missing.join('» و«')+'» — '+miss.label+' لازم '+miss.hint+' — الحالة #'+(rw.caseId!=null?rw.caseId:'-')+' · '+(rw.client||''),'err');
+        try{ logActivity('archive.check.blocked',{note:'رفض أرشفة — ناقص '+miss.missing.join(' + '),caseId:(rw.caseId||''),client:(rw.client||''),recordId:String(rw.id||'')}); }catch(e){}
         return false;
       }
       return true;
@@ -12904,7 +12954,7 @@ function _repairListBuild(){
 function _notifDueCount(){
   try{
     const all=_notifList; if(!all||!all.total) return 0;
-    const list=[].concat(all.docs||[],all.techs||[],all.recs||[],all.purs||[]);
+    const list=[].concat(all.docs||[],all.techs||[],all.recs||[],all.purs||[],all.proofs||[]);
     return list.filter(function(b){ return b&&b.day&&Date.now()>=_notifBlockAt(b.day, b.last); }).length;
   }catch(e){ return 0; }
 }
@@ -13149,6 +13199,10 @@ function _notifDayKey(ms){
 }
 // u20261227-90: البند يبقى مستحق بعد ٥ ساعات من وقت البند نفسه (بدل ٧ الصبح تاني يوم)
 const NOTIF_DUE_MS = 5*60*60*1000;
+// u20261227-104 (قرار أحمد ٢٨/١٢ ٦:٢٠م): البروفة بقت تدخل بوابة الإشعارات —
+// البند بيظهر بس لو مفيش رسالة/كارت اتبعت للحالة، وأول ما يتبعت بيتشال لوحده.
+// الحد الأدنى: حالات البروفة اللي اتنقلت من ٢٤/١٢ (اللي أحمد حدّدها) — الأقدم منها مش داخل عشان ميكترش الحمل مرة واحدة.
+const NOTIF_PROOF_SINCE = new Date('2026-12-24T00:00:00').getTime();
 function _notifBlockAt(dayStr, ts){
   try{
     const t=+ts||0;
@@ -13230,7 +13284,7 @@ function _notifGateUser(){
 function _gateVisibleForAdmin(){ try{ return _notifIsAdmin(); }catch(e){ return false; } }
 function _notifSig(all){
   try{
-    const k=[].concat((all&&all.docs)||[],(all&&all.techs)||[],(all&&all.recs)||[],(all&&all.purs)||[])
+    const k=[].concat((all&&all.docs)||[],(all&&all.techs)||[],(all&&all.recs)||[],(all&&all.purs)||[],(all&&all.proofs)||[])
       .map(function(b){ return (b.kind||'')+'|'+(b.key||b.day||'')+'|'+(b.name||b.client||''); });
     return k.sort().join(';');
   }catch(e){ return ''; }
@@ -13342,6 +13396,12 @@ function _notifGateShow(){
     return '<div style="'+rowStyle+'"><div style="font-size:13.5px;line-height:1.75"><b style="color:#ffffff;font-weight:800;font-size:14px">'+esc(b.name)+'</b> — '+_t+'<br><span style="color:#c2cad6">'+esc(b.day)+'</span></div>'
       +'<button style="'+btn+'" onclick="_notifSendPurchase(\''+esc(b.id)+'\')">رسالة</button></div>';
   });
+  // u20261227-104: قسم البروفة — بيختفي لوحده أول ما الكارت/الرسالة تتبعت للحالة
+  const proofs=_notifSection('🔬 بروفة — لسه ما اتبعتش','#f97316',all.proofs,function(b){
+    const _i=(all.proofs||[]).indexOf(b);
+    return '<div style="'+rowStyle+'"><div style="font-size:13.5px;line-height:1.75"><b style="color:#ffffff;font-weight:800;font-size:14px">'+esc(b.client)+'</b><br><span style="color:#c2cad6">'+b.caseIds.length+' حالة بروفة — '+esc(b.day)+'</span><br><span style="color:#9aa6b8;font-size:11px">'+esc((b.caseIds||[]).join(' · '))+'</span></div>'
+      +'<button style="'+btn+'" onclick="_notifSendProofAt('+_i+')">ابعت</button></div>';
+  });
   const _empty=!all.total;   // FIX #GATE-EMPTY: مفيش بنود → رسالة هادية بدون عدّاد
   el.innerHTML='<div style="background:#12151b;border:1px solid #333;border-radius:14px;max-width:720px;width:100%;max-height:90vh;overflow:auto;padding:16px">'
     +'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px">'
@@ -13349,7 +13409,7 @@ function _notifGateShow(){
     +((_notifIsAdmin()||_empty)?'<button onclick="_notifGateClose()" style="background:#1b1f27;border:1px solid #444;color:#c7cdd6;border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12px;cursor:pointer;white-space:nowrap">✕ إغلاق</button>':'')
     +'</div>'
     +(_empty?'':('<div style="font-size:12px;color:#c2cad6;margin-bottom:6px">'+all.total+' بند. '+(_notifIsAdmin()?'للمراجعة — تقدر تقفلها وتكمل شغلك.':'لازم تبعت الإشعار لكل واحد قبل أي إدخال جديد.')+'</div>'))
-    +(_empty?('<div style="text-align:center;padding:26px 10px 14px"><div style="font-size:46px;margin-bottom:10px">✅</div><div style="font-size:15px;font-weight:900;color:#22c55e;margin-bottom:6px">كله تمام — مفيش إشعارات مستنية</div><div style="font-size:12.5px;color:#c2cad6;line-height:1.9">مفيش حالات أو حركات محتاجة إرسال دلوقتي.<br>أي حاجة جديدة هتظهر هنا لوحدها.</div></div>'):(docs+techs+recs+purs))+'</div>';
+    +(_empty?('<div style="text-align:center;padding:26px 10px 14px"><div style="font-size:46px;margin-bottom:10px">✅</div><div style="font-size:15px;font-weight:900;color:#22c55e;margin-bottom:6px">كله تمام — مفيش إشعارات مستنية</div><div style="font-size:12.5px;color:#c2cad6;line-height:1.9">مفيش حالات أو حركات محتاجة إرسال دلوقتي.<br>أي حاجة جديدة هتظهر هنا لوحدها.</div></div>'):(docs+techs+recs+purs+proofs))+'</div>';
   // FIX #GATE-ESC (٢٦ ديسمبر): زرار Esc يقفل البوابة لما يكون مسموح (أدمن أو البوابة فاضية)
   try{
     if(!window._notifEscBound){
@@ -13385,6 +13445,17 @@ function _notifSendDoc(client,idsLen){
   const b=(all.docs||[]).find(function(x){ return x.client===client; });
   if(!b){ toast('البند اتغير','err'); return; }
   try{ openMultiInvNotifModal([{name:b.client||'',phone:b.phone||'',ids:b.rows.map(function(x){ return x.row.id; })}]); }catch(e){ toast('تعذّر فتح نافذة الإشعار','err'); }
+}
+// u20261227-104: ابعت إشعار البروفة لبند واحد — نفس نافذة البروفة المعتمدة (واتساب + كارت 1 + HD)
+function _notifSendProofAt(i){
+  const all=_notifAllCache||_notifList;
+  const b=all&&all.proofs&&all.proofs[i];
+  if(!b){ toast('البند اتغير — اقفل البوابة وافتحها تاني','err'); return; }
+  const ids=(b.sendIds||[]).filter(Boolean);
+  window._notifReturnPending=true;
+  try{ _notifGateHide(); }catch(e){}
+  try{ openProofNotifModal([{name:b.client||'',phone:b.phone||'',ids:ids}]); }
+  catch(e){ toast('تعذّر فتح نافذة إشعار البروفة','err'); }
 }
 function _notifSendReceipt(id){
   const t=_plpArr(DB.get('treasury')).find(function(x){ return x&&x.id===id; });
@@ -13858,13 +13929,78 @@ function _notifPurchaseItems(){
     return true;   // العرض فورًا — الحجب لوحده اللي بيستنى ٧ الصبح
   });
 }
+// u20261227-104: بند البروفة = عميل + يوم (يوم ما الحالة اتنقلت للبروفة).
+// البند بيفضل ظاهر لحد ما تتبعت للحالة رسالة أو كارت — التسجيل في notif_log (caseIds)
+// وكمان عقدة notif_ack بالمفتاح proofc:<رقم الحالة> (مفيش سقف ٥٠٠ زي notif_log).
+function _notifProofSince(){ return NOTIF_PROOF_SINCE; }
+function _proofRowTs(r){ return +((r&&(r.movedAt||r.proofTechAssignedAt||r.createdAt))||0); }
+function _proofCaseSent(r, log, ack){
+  const cid=(r&&r.caseId!=null)?String(r.caseId):'';
+  if(!cid) return true;                      // بدون رقم حالة ما ينفعش نتابعها — مش بتدخل البوابة
+  if(ack && ack[_ackKey('proofc',cid)]) return true;
+  const ts=_proofRowTs(r);
+  for(let i=0;i<log.length;i++){
+    const l=log[i];
+    if(!l) continue;
+    const t=String(l.type||'');
+    if(t==='system'||t==='alert') continue;
+    if((+l.ts||0)<ts) continue;
+    if(l.caseId!=null&&String(l.caseId)===cid) return true;
+    const ids=l.caseIds;
+    if(Array.isArray(ids)){ for(let j=0;j<ids.length;j++){ if(String(ids[j])===cid) return true; } }
+  }
+  return false;
+}
+function _notifProofItems(){
+  const pf=DB.get('proof');
+  const log=DB.get('notif_log');
+  if(!Array.isArray(pf)||!Array.isArray(log)) return null;
+  let ack={}; try{ ack=_ackMap(); }catch(e){ ack={}; }
+  const since=_notifProofSince();
+  const map={};
+  pf.forEach(function(r,i){
+    if(!r||!r.client) return;
+    const ts=_proofRowTs(r);
+    if(!ts||ts<since) return;
+    if(r.caseId==null||r.caseId==='') return;
+    const day=_notifDayKey(ts);
+    const key=day+'|'+String(r.client||'');
+    let b=map[key];
+    if(!b){ b=map[key]={kind:'proof',key:key,client:r.client||'',phone:r.phone||'',day:day,caseIds:[],rows:[],last:0}; }
+    b.rows.push({idx:i,row:r});
+    b.last=Math.max(b.last,ts);
+    if(!b.phone&&r.phone) b.phone=r.phone;
+  });
+  const out=[];
+  Object.keys(map).forEach(function(k){
+    const b=map[k];
+    const unsent=b.rows.filter(function(x){ return !_proofCaseSent(x.row,log,ack); });
+    if(!unsent.length) return;
+    b.rows=unsent;
+    // الحالة الواحدة تتحسب مرة واحدة (في حالات مكررة بنفس رقم الحالة)
+    const _seen={};
+    b.caseIds=[]; b.sendIds=[];
+    unsent.forEach(function(x){
+      const c=String(x.row.caseId);
+      if(_seen[c]) return;
+      _seen[c]=1; b.caseIds.push(c); b.sendIds.push(x.row.id);
+    });
+    b.client=unsent[0].row.client||b.client;
+    b.phone=unsent[0].row.phone||b.phone;
+    b.last=Math.max.apply(null,unsent.map(function(x){ return _proofRowTs(x.row); }));
+    out.push(b);
+  });
+  out.sort(function(a,b){ return (a.last||0)-(b.last||0); });
+  return out;
+}
 function _notifAll(){
   const docs=_notifBundles();
   const techs=_notifTechBundles();
   const recs=_notifReceiptItems();
   const purs=_notifPurchaseItems();
-  if(docs===null||techs===null||recs===null||purs===null) return null;
-  return {docs:docs,techs:techs,recs:recs,purs:purs,total:docs.length+techs.length+recs.length+purs.length};
+  const proofs=_notifProofItems();
+  if(docs===null||techs===null||recs===null||purs===null||proofs===null) return null;
+  return {docs:docs,techs:techs,recs:recs,purs:purs,proofs:proofs,total:docs.length+techs.length+recs.length+purs.length+proofs.length};
 }
 function _gatesCheck(){
   const _adm=_notifIsAdmin();
@@ -31509,7 +31645,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-100';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-104';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
