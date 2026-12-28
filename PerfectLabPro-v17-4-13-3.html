@@ -31646,7 +31646,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-107';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-108';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -32751,7 +32751,10 @@ window._plpShareImg=function(dataUrl, name, phone){
     if(m>=60){ var h=Math.floor(m/60), r=m%60; return h+' س '+r+' د'; }
     return m+' د';
   }
-  function openItems(){
+  // u20261227-108 (تعليمات أحمد ٢٨/١٢): {all:true} = كل بند لسه ما اتأكدش «اتحلت»
+  // (بما فيهم اللي بسمة ردّت عليه، ومن غير حد ٢٤ ساعة) — ده اللي بيغذّي عدّاد زر «مشاكل».
+  function openItems(opts){
+    var all=!!(opts&&opts.all);
     if(NOWRITE){
       // في المعاينة: نحتفظ بحالة كل بند محليًا عشان تجربة الزراير تبان
       return FINAL_ITEMS.map(function(it){
@@ -32763,8 +32766,10 @@ window._plpShareImg=function(dataUrl, name, phone){
     try{ Object.keys(items||{}).forEach(function(k){
       var v=items[k]; if(!v||!v.t) return;
       if((v.s||'open')==='done') return;
-      if(v.answeredAt) return;
-      if((v.ts||0) < cut) return;
+      if(!all){
+        if(v.answeredAt) return;
+        if((v.ts||0) < cut) return;
+      }
       out.push(v);
     }); }catch(e){}
     out.sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
@@ -32799,6 +32804,11 @@ window._plpShareImg=function(dataUrl, name, phone){
 
   function itemCard(it, mode){
     var chip = it.g ? '<span style="font-size:9.5px;background:#1f2937;color:#93c5fd;border-radius:6px;padding:1px 7px;margin-left:6px;vertical-align:middle">'+esc(it.g)+'</span>' : '';
+    // u20261227-108: البند اللي ليه رد ولسه ما اتأكدش «اتحلت» يفضل في العدّاد ومكتوب عليه «مستنية تأكيد»
+    if(it.answeredAt && (it.s||'open')!=='done'){
+      chip += '<span style="font-size:9.5px;background:#3a2a0a;color:#fbbf24;border:1px solid #7a5c12;border-radius:6px;padding:1px 7px;margin-left:6px;vertical-align:middle">مستنية تأكيد'
+        +(it.answeredAt?(' — ردّت '+new Date(+it.answeredAt).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})):'')+'</span>';
+    }
     return '<div style="border:1px solid #333c4a;border-radius:14px;padding:16px 16px 14px;margin-bottom:20px;background:#171b22;box-shadow:0 6px 18px rgba(0,0,0,.28)">'
       +'<div style="font-size:13px;color:#e6ebf3;line-height:2.05">'+chip+esc(it.t)+'</div>'
       +'<div id="plp-gate-item-'+esc(it.id)+'" style="font-size:11px;color:#fbbf24;margin-top:5px"></div>'
@@ -32848,7 +32858,7 @@ window._plpShareImg=function(dataUrl, name, phone){
     if(reasonOpen()) return;
     if(isAdmin() && !FORCED){ hide(); hideWarn(); return; }
     var st=myState();
-    var list=openItems();
+    var list=openItems((FORCED||isAdmin())?{all:true}:undefined);
     markSeen(list);
     // u20261227-90: العدّاد من وقت نزول البند (أقدم بند مفتوح) — ٢٤ ساعة، وبعدها ساعة إنذار، وبعدها قفل
     var _base=0, _du=+st.deferUntil||0;
@@ -33146,7 +33156,7 @@ window._plpShareImg=function(dataUrl, name, phone){
         (document.head||document.documentElement).appendChild(stl);
       }
       var b=document.getElementById('issues-btn'); if(!b) return;
-      var n=openItems().length;
+      var n=openItems({all:true}).length;
       var c=document.getElementById('iss-count'); if(c) c.textContent=String(n);
       if(n>0) b.classList.add('plp-pulse'); else b.classList.remove('plp-pulse');
     }catch(e){}
