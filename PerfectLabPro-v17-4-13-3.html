@@ -12955,7 +12955,7 @@ function _notifDueCount(){
   try{
     const all=_notifList; if(!all||!all.total) return 0;
     const list=[].concat(all.docs||[],all.techs||[],all.recs||[],all.purs||[],all.proofs||[]);
-    return list.filter(function(b){ return b&&b.day&&Date.now()>=_notifBlockAt(b.day, b.last); }).length;
+    return list.filter(function(b){ return b&&b.day&&Date.now()>=(+b.lockAt||_notifBlockAt(b.day, b.last)); }).length;
   }catch(e){ return 0; }
 }
 function _repairBlocked(){
@@ -13989,6 +13989,14 @@ function _notifProofItems(){
     b.client=unsent[0].row.client||b.client;
     b.phone=unsent[0].row.phone||b.phone;
     b.last=Math.max.apply(null,unsent.map(function(x){ return _proofRowTs(x.row); }));
+    // u20261227-107 (تعليمات أحمد ٢٨/١٢ ٩:١٩م): البند يفضل معلّق وظاهر، والقفل ٧:٠٠ ص من اليوم التالي
+    // لتاريخ دخول الحالة البروفة — مش ٥ ساعات من وقت النقل.
+    b.lockAt=(function(){
+      try{
+        const p=String(b.day).split('-');
+        return new Date(+p[0],(+p[1])-1,+p[2]+1,7,0,0,0).getTime();
+      }catch(e){ return 0; }
+    })();
     out.push(b);
   });
   out.sort(function(a,b){ return (a.last||0)-(b.last||0); });
@@ -27285,28 +27293,27 @@ function _docGroupedListHTML(rows,withPrice,c){
 }
 
 // ===== إشعار بروفة (الصورة تطابق تصميم "إشعار بروفة" المرجعي) =====
-function _proofNoticeDocHTML(clientName,cl,readyRows,li,c){
-  const itemRows=_docGroupedTableRows(readyRows);
-  const grandTotal=itemRows.reduce((s,r)=>s+r.total,0);
-  return '<div style="width:620px;background:#fff;font-family:Cairo,sans-serif;overflow:hidden;border-radius:12px;box-shadow:0 2px 14px rgba(13,27,62,.10)">'
-    +'<div style="position:relative;padding:20px 22px 14px;border-bottom:1px solid #D9DEE7">'
-    +_docRibbonHTML('💰')
-    +'<div style="display:flex;justify-content:space-between;align-items:flex-start;padding-left:78px">'
-    +_docLogoBlockHTML(li)
-    +_docTitleBlockHTML('STATEMENT / ESTIMATE','إشعار بروفة')
-    +'</div></div>'
-    +_docClientInfoBoxHTML(clientName,cl,true)
-    +'<div style="margin:0 22px 8px;font-size:14.5px;font-weight:900;color:#0B2A55;display:flex;align-items:center;gap:6px">📋 بروفات جاهزة للتسليم</div>'
-    +'<div style="margin:0 22px 16px;border-radius:10px;overflow:hidden;border:1px solid #D9DEE7">'
-    +'<table style="width:100%;border-collapse:collapse;font-size:14px">'
-    +'<thead><tr style="background:#123A66;color:#fff"><th style="padding:11px 10px;text-align:right;font-size:14.5px;font-weight:900;border-bottom:2px solid #0B2A55">الصنف</th><th style="padding:11px 10px;text-align:center;font-size:14.5px;font-weight:900;border-bottom:2px solid #0B2A55">العدد</th><th style="padding:11px 10px;text-align:center;font-size:14.5px;font-weight:900;border-bottom:2px solid #0B2A55">السعر/الواحدة</th><th style="padding:11px 10px;text-align:left;font-size:14.5px;font-weight:900;border-bottom:2px solid #0B2A55">الإجمالي</th></tr></thead>'
-    +'<tbody>'+(itemRows.length?itemRows.map((r,i)=>'<tr style="'+(i%2?'background:#F3F5F9':'')+'"><td style="padding:11px 10px;font-weight:800;color:#0B2A55;border-bottom:1px solid #E6EAF1">'+esc(r.name)+'</td><td style="padding:11px 10px;text-align:center;font-weight:800;color:#111827;border-bottom:1px solid #E6EAF1">'+r.qty+'</td><td style="padding:11px 10px;text-align:center;font-weight:800;color:#111827;border-bottom:1px solid #E6EAF1">'+fmt(r.price)+'</td><td style="padding:11px 10px;text-align:left;font-weight:900;color:#0B2A55;border-bottom:1px solid #E6EAF1">'+fmt(r.total)+'</td></tr>').join(''):'<tr><td colspan="4" style="padding:14px;text-align:center;color:#999">لا توجد بروفات جاهزة حاليًا</td></tr>')+'</tbody>'
-    +(itemRows.length?'<tfoot><tr style="background:#FBF3E1"><td colspan="3" style="padding:12px;font-weight:900;color:#0B2A55;font-size:14px">إجمالي بروفات جاهزة للتسليم</td><td style="padding:12px;text-align:left;font-weight:900;color:#7A5C12;font-size:17px">'+fmt(grandTotal)+' '+c+'</td></tr></tfoot>':'')
-    +'</table></div>'
-    +'<div style="margin:0 22px 16px;text-align:center;font-size:13px;color:#374151;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px"><span style="width:18px;height:18px;border-radius:50%;background:#123A66;display:inline-flex;align-items:center;justify-content:center;font-size:9px;flex-shrink:0">🕐</span>يرجى التنسيق لتحديد موعد البروفه</div>'
-    +(li.addr?'<div style="margin:0 22px 16px;text-align:center;font-size:11.5px;color:#666">📍 '+esc(li.addr)+'</div>':'')
-    +_docFooterBarHTML(li)
-    +'</div>';
+// u20261227-106 (تصحيح أحمد ٢٨/١٢ ٧:٠٩م): كارت البروفة = التصميم المعتمد بس:
+// بني، «إشعار بروفة»، مفيش أي فلوس، صف لكل حالة (رقم الحالة + اسم المريض + العدد قبل النوع + صليب الأسنان).
+// التصميم القديم (جدول أزرق بأسعار وإجمالي) اتشال من المسار ده نهائيًا.
+// الكارت بيتولد من نفس دالة التصميم المعتمدة PLCard.renderNoticeCard — مفيش تصميم موازي.
+function _proofCardPayload(clientName,selectedIds){
+  return _cardPayloadFor({type:'proof',clientName:clientName,ids:(Array.isArray(selectedIds)?selectedIds.slice():[])});
+}
+function _proofCardHD(clientName,selectedIds,done){
+  var pl=null;
+  try{ pl=_proofCardPayload(clientName,selectedIds); }catch(e){ pl=null; }
+  if(!pl||!pl.rows||!pl.rows.length){ toast('مفيش حالات بروفة للعميل ده','err'); return; }
+  _loadPLCard(function(err){
+    if(err||!window.PLCard||typeof PLCard.renderNoticeCard!=='function'){ toast('تعذّر تحميل تصميم الكارت','err'); return; }
+    PLCard.renderNoticeCard({type:'proof',clientName:pl.clientName,rawName:false,date:pl.date,rows:pl.rows,phone:pl.phone,scale:_CARD_SCALE})
+      .then(function(u){
+        var blob=_dataURLtoBlob(u);
+        if(typeof done==='function'){ try{ return done(blob); }catch(e){} }
+        _forceDownloadDocBlob(blob,'بروفة-'+clientName);
+      })
+      .catch(function(){ toast('تعذّر تجهيز الكارت','err'); });
+  });
 }
 
 // ===== إشعار فاتورة (تصميم "الفاتورة أولاً" رأسي — الدكتور يشوف فلوسه الأول ثم شغله المتبقي) =====
@@ -28284,16 +28291,9 @@ function shareProofNoticeImage(clientName,selectedIds){
 }
 // زر "📥 HD" لإشعار البروفة — نفس المنطق المطبّق على إشعار الفاتورة وكشف الحساب
 function downloadProofNoticeImageHD(clientName,selectedIds){
-  const {id:_cid}=_resolveClientKey(clientName);
+  // u20261227-106: نفس الكارت المعتمد اللي بيتبعت من «كارت 1» — مش صفحة تانية بتصميم مختلف
   logNoticeImageSend(clientName,_noticeImgClientPhone(clientName),'wa-proof','البروفه','hd',selectedIds);
-  const li=DB.get('labinfo')||{};
-  const c=cur();
-  const cl=(DB.get('clients')||[]).find(x=>x.id===_cid||x.name===clientName)||{};
-  const pf=(DB.get('proof')||[]).filter(r=>_matchClientRecord(r,_cid,clientName));
-  const hasSel=Array.isArray(selectedIds)&&selectedIds.length>0;
-  const readyRows=hasSel?pf.filter(r=>selectedIds.includes(r.id)):pf;
-  const html=_proofNoticeDocHTML(clientName,cl,readyRows,li,c);
-  _buildDocImageBlob(html,blob=>_forceDownloadDocBlob(blob,'بروفة-'+clientName),5);
+  _proofCardHD(clientName,selectedIds);
 }
 // زر "🖼️ صورة" لإشعار الفاتورة — عمودين (البروفات + فاتورة مبيعات) بنفس تصميم كشف الحساب
 // FIX #CARD1-DESIGN2: «كارت 1» للفاتورة = كارت إشعار الفاتورة المعتمد (PLCard invoice) بنفس الـpayload
@@ -31646,7 +31646,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-105';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-107';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
