@@ -1312,7 +1312,7 @@ body.theme-glass .ph h2{color:var(--blue2)}
         <div class="user-menu-item" onclick="doLogout()">🚪 تسجيل الخروج</div>
       </div>
     </div>
-    <button id="issues-btn" class="tb-btn" onclick="openIssues()" title="لوحة المشاكل — بنود محتاجة قرار" style="flex-shrink:0">
+    <button id="issues-btn" class="tb-btn" onclick="(window._issuesGate&&window._issuesGate.force)?window._issuesGate.force():0" title="لوحة المشاكل — بنود محتاجة قرار" style="flex-shrink:0">
       <span style="font-size:14px">⚠️</span><span class="iss-lbl">مشاكل</span>
       <span id="iss-count">0</span>
     </button>
@@ -32384,219 +32384,6 @@ window._plpShareImg=function(dataUrl, name, phone){
 })();
 </script>
 
-<!-- ===== u20261227-70: لوحة المشاكل ===== -->
-<div class="overlay" id="ov-issues">
-  <div class="modal modal-md" style="border-top:3px solid #e11d48">
-    <div class="mh"><h3>⚠️ لوحة المشاكل</h3><div class="mc-btn" onclick="closeOv('ov-issues')">✕</div></div>
-    <div class="mb" style="padding:14px 16px">
-      <div id="iss-groups" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div>
-      <div id="iss-list" style="max-height:56vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px"></div>
-      <div style="margin-top:12px;font-size:11px;color:var(--text3);line-height:1.8">دي لوحة متابعة بس — مفيش أي تعديل على بيانات الشغل من هنا.</div>
-    </div>
-    <div class="mf"><button class="btn btn-ghost" onclick="closeOv('ov-issues')">إغلاق</button></div>
-  </div>
-</div>
-
-<script>
-/* ===== u20261227-71: لوحة المشاكل — زر في الهيدر + 3 مجموعات + حالة لكل بند =====
-   التخزين: data/shared/issues (بيتزامن لوحده مع باقي المفاتيح).
-   u20261227-71: البنود محفوظة كنسخة ثابتة جوه الكود (SEED) فاللوحة ما تبقاش فاضية أبدًا:
-   بنعرض النسخة المحلية فورًا، ولما داتا فايربيز توصل بنعمل دمج (الحالة/تاريخ التعديل/مين).
-   الزرع مرة واحدة بـtransaction، ولو فشل بنعيد 3 مرات كل 10 ثواني مع سبب واضح في الكونسول.
-   العدّاد وأزرار المجموعات والبنود كلهم بيقروا نفس القايمة (merged). */
-(function(){
-  'use strict';
-  var SEED_TS=1798378276348;
-  var GROUPS=[{k:'acc',t:'حسابات وموردين'},{k:'case',t:'أرقام الحالات'},{k:'tech',t:'مراحل الفنيين'}];
-  var ST={
-    open:{t:'مفتوح',c:'#e11d48',bg:'rgba(225,29,72,.14)'},
-    fixing:{t:'بيتصلح',c:'#f59e0b',bg:'rgba(245,158,11,.14)'},
-    done:{t:'اتحل',c:'#16a34a',bg:'rgba(22,163,74,.14)'}
-  };
-  var SEED=[
-    {id:'acc_khaled',g:'acc',
-     t:'خالد — دفعة ٢٠٥٠ ج بنكي اتسجلت مرتين في دفعات المورد (أساسية وبديلة بعد إلغاء الأولى). الخزنة اتصلحت، دفعات المورد لأ، فرصيده مدفوع زيادة ١٤٧ ج والصحيح له ١٩٠٣ ج.',
-     n:'المطلوب: نشيل الدفعة المكررة.'},
-    {id:'acc_atef',g:'acc',
-     t:'عاطف — دفعتين ٤٠٠٠ ج يوم ٣٠/٨، الصح واحدة. زيادة ٤٠٠٠ ج.',
-     n:'المطلوب: نشيل واحدة.'},
-    {id:'acc_abanoub',g:'acc',
-     t:'ابانوب — دفعتين ١٧٩٠ ج، الصح واحدة. زيادة ١٧٩٠ ج.',
-     n:'المطلوب: نشيل واحدة.'},
-    {id:'acc_hossam',g:'acc',
-     t:'حسام بيرات — دفعة ٧٩٦٥ ج يوم ٢٩/٨ وفواتيره ٤١٥٠ ج يوم ٢٤/١١، الفرق ٣٨١٥ ج.',
-     n:'المطلوب: نعرف الدفعة مقدمة ولا اتحسبت على المورد الغلط.'},
-    {id:'case_dec_missing',g:'case',
-     t:'أرقام ناقصة في ديسمبر: ١١/١٢ · ١٢/١٢ · ١٦/١٢ · ٣٢/١٢ · ٤٥/١٢ · ٥٣/١٢ · ٥٥/١٢ · ٥٩/١٢ · ٦٧/١٢ · ١٥١/١٢ — ممكن في الدفتر الورقي أو اتلغت أو اتسجلت برقم تاني.',
-     n:'المطلوب: مراجعة مع الدفتر الورقي.'},
-    {id:'case_jun_dup',g:'case',
-     t:'يونيو — ٦ أرقام مكررة: ١/٦ · ١٢/٦ · ١٣/٦ · ٦٥/٦ · ٦٧/٦ · ٢٤٦/٦؛ خمسة منهم نفس الحالة مرتين، و١٢/٦ حالتين مختلفتين (سميره مرات محمد ياسر ٤٥٠ ج ونبويه ٥٤٠٠ ج).',
-     n:'المطلوب: نشيل المكرر و١٢/٦ تاخد رقم جديد.'},
-    {id:'case_jul_dup',g:'case',
-     t:'يوليو — ١٥ رقم مكرر: ١/٧ · ١٣/٧ · ٢١/٧ · ٥٤/٧ · ٥٦/٧ · ٥٧/٧ · ٥٨/٧ · ٥٩/٧ · ٦٠/٧ · ٦٥/٧ · ٦٧/٧ · ٦٨/٧ · ٧٣/٧ · ١٢٢/٧ · ١٤٥/٧ — كلهم نفس الحالة مرتين.',
-     n:'المطلوب: نشيل الزيادة.'},
-    {id:'case_oct_big',g:'case',
-     t:'أكتوبر — ١١٧٧/١٠ و٤٠٠/١٠ أرقام كبيرة على حالات عادية (١٥٨٠ ج و٣٠٠ ج) بتعمل ٢٦٠ فجوة وهمية.',
-     n:'المطلوب: يتصححوا.'},
-    {id:'case_139',g:'case',
-     t:'«١٣٩ امل مصطفى» (الشراقي · ١٨/٦ · زركون · ٤٥٠ ج) مكتوبة من غير شرطة وشهر فمش بتتحسب رقم حالة.',
-     n:'المطلوب: تتكتب صح.'},
-    {id:'tech_129_11',g:'tech',
-     t:'الحالة ١٢٩/١١ (د محمد نبيل الشبلي / احمد الصادق) — زيركون وعليها ٧ مراحل بإجمالي ١٣٩ ج: بناء بورسلين ٤٠ · تصميم زيركون ٢٥ · تصميم معدن ١٠ · تفنيش زيركون ١٥ · تفنيش معدن ٧ · خراطة ٧ · ليزر ٣٥. المفروض لزيركون: تصميم زيركون + تفنيش زيركون + خراطة = ٤٧ ج. الزيادة: بناء بورسلين + تصميم معدن + تفنيش معدن + ليزر = ٩٢ ج.',
-     n:'المطلوب: نشيل المراحل الزيادة (٩٢ ج).'}
-  ];
-  var items={}, cur='acc', ref=null, synced=false, seedTries=0, rebindTries=0, retryTimer=null;
-
-  // u20261227-72: على أجهزة كتير window._currentUser مش بيكون متحدد بعد إعادة التحميل
-  // (الجلسة محفوظة في localStorage.plp_session)، فكانت أزرار الحالة بتختفي عن الأدمن.
-  function whoami(){
-    try{ if(window._currentUser && window._currentUser.role) return window._currentUser; }catch(e){}
-    try{ var s=JSON.parse(localStorage.getItem('plp_session')||'null'); if(s && s.role) return s; }catch(e){}
-    return null;
-  }
-  function isAdmin(){ var u=whoami(); return !!(u && u.role==='admin'); }
-  function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-  function fmt(ms){ if(!ms) return ''; var d=new Date(ms); function p(n){ return n<10?('0'+n):(''+n); } return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear(); }
-
-  // البنود المحلية (نسخة ثابتة) — بتتعرض فورًا قبل أي داتا من فايربيز
-  function localMap(){
-    var m={};
-    SEED.forEach(function(x){ m[x.id]={id:x.id,g:x.g,t:x.t,n:x.n,s:'open',ts:SEED_TS,up:0,by:'',local:true}; });
-    return m;
-  }
-  // دمج: النص من فايربيز لو موجود، والحالة/تاريخ التعديل/مين من فايربيز؛ والباقي محلي
-  function merged(){
-    var m=localMap();
-    Object.keys(items||{}).forEach(function(k){
-      var v=items[k]; if(!v || !v.t) return;
-      var b=m[k]||{id:k,g:v.g||'acc',t:v.t,n:v.n||'',s:'open',ts:v.ts||SEED_TS,up:0,by:''};
-      m[k]={ id:k, g:v.g||b.g, t:v.t||b.t, n:(v.n!=null?v.n:b.n), s:v.s||'open',
-             ts:v.ts||b.ts, up:v.up||0, by:v.by||'', local:false };
-    });
-    var out=Object.keys(m).map(function(k){ return m[k]; });
-    out.sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
-    return out;
-  }
-  function openCount(list){ return (list||merged()).filter(function(x){ return (x.s||'open')!=='done'; }).length; }
-
-  function badge(){
-    try{
-      var n=openCount(), b=document.getElementById('iss-count');
-      if(b){ b.textContent=n; b.style.background=n?'#e11d48':'rgba(120,120,120,.35)'; }
-    }catch(e){}
-  }
-  function card(i){
-    var s=i.s||'open', st=ST[s]||ST.open, adm=isAdmin();
-    var chips = adm ? ['open','fixing','done'].map(function(k){
-        var on=(k===s), x=ST[k];
-        return '<button onclick="_ISS.set(\''+esc(i.id)+'\',\''+k+'\')" style="padding:4px 10px;border-radius:20px;font-family:inherit;font-size:10.5px;font-weight:800;cursor:pointer;border:1px solid '+(on?x.c:'var(--border)')+';background:'+(on?x.bg:'transparent')+';color:'+(on?x.c:'var(--text3)')+'">'+x.t+'</button>';
-      }).join('')
-      : '<span style="padding:3px 9px;border-radius:20px;font-size:10.5px;font-weight:800;border:1px solid '+st.c+';background:'+st.bg+';color:'+st.c+'">'+st.t+'</span>';
-    var when = i.up ? ('آخر تعديل '+fmt(i.up)) : ('تاريخ '+fmt(i.ts));
-    return '<div style="border:1px solid var(--border);border-radius:11px;padding:10px 12px;background:var(--bg2)">'
-      + '<div style="font-size:12.5px;font-weight:800;line-height:1.85;color:var(--text)">'+esc(i.t)+'</div>'
-      // u20261227-77: بنعرض المشكلة بس — سطر «المطلوب» لسه محفوظ في الداتا لكن مش بيتعرض
-      + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:9px">'+chips
-      + '<span style="font-size:10px;color:var(--text3);margin-right:auto">'+when+'</span></div></div>';
-  }
-  function render(){
-    var g=document.getElementById('iss-groups'); if(!g) return;
-    var all=merged();
-    g.innerHTML=GROUPS.map(function(x){
-      var gi=all.filter(function(i){ return i.g===x.k; });
-      var op=gi.filter(function(i){ return (i.s||'open')!=='done'; }).length;
-      var on=(cur===x.k);
-      return '<button onclick="_ISS.group(\''+x.k+'\')" style="flex:1 1 120px;min-width:100px;padding:9px 10px;border-radius:10px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:800;border:1px solid '+(on?'var(--gold)':'var(--border)')+';background:'+(on?'rgba(201,168,76,.18)':'var(--bg3)')+';color:'+(on?'var(--gold)':'var(--text2)')+'">'+x.t+' <span style="font-size:10px;opacity:.75">('+op+'/'+gi.length+')</span></button>';
-    }).join('');
-    var list=document.getElementById('iss-list'); if(!list) return;
-    var body=all.filter(function(i){ return i.g===cur; });
-    var note = synced ? '' : '<div style="font-size:10.5px;color:var(--text3);margin-bottom:8px">البنود دي من النسخة المحفوظة في البرنامج — الحالات هتتحدّث أول ما المزامنة توصل.</div>';
-    list.innerHTML = note + (body.length ? body.map(card).join('') : '<div style="text-align:center;color:var(--text3);font-size:12px;padding:20px">مفيش بنود هنا</div>');
-  }
-  function applyLocal(id,status,by){
-    try{
-      var m=localMap(), base=m[id]||{id:id,g:'acc',t:'',n:'',ts:SEED_TS};
-      var cur=items[id]||{id:id,g:base.g,t:base.t,n:base.n,ts:base.ts};
-      items[id]=Object.assign({},cur,{s:status,up:Date.now(),by:by});
-      badge(); render();
-    }catch(e){}
-  }
-  function set(id,status){
-    if(!isAdmin()){ try{ toast('تغيير الحالة للأدمن بس','err'); }catch(e){} return; }
-    if(typeof _fbRTDB==='undefined' || !_fbRTDB){ try{ toast('مفيش اتصال بفايربيز دلوقتي','err'); }catch(e){} return; }
-    var by='';
-    try{ var u=whoami(); by=(u && (u.name||u.uname))||''; }catch(e){}
-    // u20261227-73: بنحدّث الشكل فورًا (وبنكتب فايربيز في نفس اللحظة) — الرد الرسمي من السناپشوت
-    applyLocal(id,status,by);
-    try{
-      _fbRTDB.ref('data/shared/issues/items/'+id).update({s:status,up:Date.now(),by:by})
-        .then(function(){ try{ toast('اتحفظ','ok'); }catch(e){} })
-        .catch(function(e){ console.warn('ISSUES_SAVE_FAIL',(e&&e.code)||e); try{ toast('مش قادر أحفظ: '+((e&&e.code)||''),'err'); }catch(_){} });
-    }catch(e){ console.warn('ISSUES_SAVE_THROW',e&&e.message); }
-  }
-  function ensureSeed(){
-    if(!ref) return;
-    if(seedTries>=3) return;
-    seedTries++;
-    var o={v:1,seededAt:Date.now(),items:{}};
-    SEED.forEach(function(x){ o.items[x.id]={id:x.id,g:x.g,t:x.t,n:x.n,s:'open',ts:Date.now(),up:0,by:''}; });
-    try{
-      ref.transaction(function(cur){
-        if(cur) return;            // فيه داتا — ما نلمسهاش
-        return o;                  // فاضي — نزرع
-      }, function(err, committed){
-        if(err){ console.warn('ISSUES_SEED_FAIL',(err&&err.code)||err); scheduleRetry(); return; }
-        console.log(committed?'ISSUES_SEED_OK':'ISSUES_SEED_EXISTS');
-        if(!committed) scheduleRetry();
-      });
-    }catch(e){ console.warn('ISSUES_SEED_THROW',e&&e.message); scheduleRetry(); }
-  }
-  function scheduleRetry(){
-    if(retryTimer || seedTries>=3) return;
-    retryTimer=setTimeout(function(){ retryTimer=null; if(synced) return; if(ref) ensureSeed(); else bind(); },10000);
-  }
-  function bind(){
-    try{
-      if(typeof _fbRTDB==='undefined' || !_fbRTDB) return false;
-      if(ref) return true;
-      ref=_fbRTDB.ref('data/shared/issues');
-      ref.on('value',function(snap){
-        try{
-          var v=snap.val()||{};
-          items=(v && v.items) || {};
-          if(snap.exists()){ synced=true; if(retryTimer){ clearTimeout(retryTimer); retryTimer=null; } }
-          else if(!seedTries){ ensureSeed(); }
-          else { scheduleRetry(); }
-          badge();
-          render();   // u20261227-73: نرسم دايمًا — الشريط اللي بيقول «نسخة محفوظة» كان بيفضل ظاهر
-
-        }catch(e){ console.warn('ISSUES_SNAP_ERR',e&&e.message); }
-      },function(err){
-        console.warn('ISSUES_LISTEN_FAIL',(err&&err.code)||err);
-        try{ ref.off(); }catch(e){}
-        ref=null;
-        if(rebindTries<3){ rebindTries++; setTimeout(function(){ bind(); },5000); }
-      });
-      return true;
-    }catch(e){ console.warn('ISSUES_BIND_ERR',e&&e.message); return false; }
-  }
-  function open(){
-    try{ openOv('ov-issues'); }catch(e){}
-    bind(); render(); badge();
-  }
-  window._ISS={ group:function(k){ cur=k; render(); }, set:set, open:open,
-                refresh:function(){ render(); badge(); }, merged:merged, isSynced:function(){ return synced; } };
-  window.openIssues=open;
-  function boot(){
-    var tries=0;
-    bind(); render(); badge();
-    var t=setInterval(function(){ tries++; if(bind()||tries>240){ clearInterval(t); } },1500);
-    // مهلة 3 ثواني: لو مفيش داتا، بنرسم البنود المحلية
-    setTimeout(function(){ try{ render(); badge(); }catch(e){} },3000);
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
-})();
-</script>
 <!-- ===== u20261227-87: بوابة المشاكل المفتوحة + قفل بموافقة الإدارة ===== -->
 <script>
 /* شاشة إجبار على الرد (نسخة ٨٦)
@@ -32624,6 +32411,7 @@ window._plpShareImg=function(dataUrl, name, phone){
     {id:'acc_abanoub', g:'حسابات', t:'ابانوب — دفعتين ١,٧٩٠ ج، والصح واحدة. زيادة ١,٧٩٠ ج.'},
     {id:'acc_hossam', g:'حسابات', t:'حسام بيرات — دفعة ٧,٩٦٥ ج يوم ٢٩/٨ وفواتيره ٤,١٥٠ ج يوم ٢٤/١١. الفرق ٣,٨١٥ ج.'},
     {id:'case_dec', g:'أرقام حالات', t:'ديسمبر: ١١ رقم ناقص — ١١، ١٢، ١٦، ٣٢، ٤٥، ٥٣، ٥٥، ٥٩، ٦٧، ١٥١، ١٥٥. ممكن الحالة في الدفتر الورقي ولسه ما دخلتش السيستم، أو اتلغت، أو اتدخلت برقم تاني.'},
+    {id:'case_dups', g:'أرقام حالات', t:'د/أحمد الشراقي — ١١ صف مكرر بنفس رقم الحالة ونفس المريض ونفس المبلغ = ٧,٠٠٠ ج (حالات: ١٤٥/٧ · ١٢٢/٧ · ٧٣/٧ · ٦٨/٧ · ٦٧/٧ · ٥٨/٧ · ٥٧/٧ · ٥٦/٧ · ٥٤/٧ · ١٣/٦ · ١/٦)، وزيهم صف ١٢٢/١٢ ظهر النهاردة في البروفة، فيبقوا ١٢ صف = ٧,٤٥٠ ج. رصيده ٣١,٤٥٧ عليه، ويبقى ٢٤,٤٥٧ لو الـ١١ اتشالوا. وكمان: ١٢/٦ عليها مريضتين مختلفتين بنفس الرقم، و٧٥/٦ و٨١/٦ نفس الحالة بمبلغين مختلفين.'},
     {id:'tech_129_11', g:'مراحل فنيين', t:'الحالة ١٢٩/١١ — د محمد نبيل الشبلي — المريض احمد الصادق: منتجها زيركون، ومتسجل عليها ٧ مراحل بإجمالي ١٣٩ ج. منها ٩٢ ج مراحل منتجات تانية (بناء بورسلين ٤٠ · تصميم معدن ١٠ · تفنيش معدن ٧ · ليزر ٣٥)، والزيركون ٤٧ ج.'}
   ];
   var items={}, users={}, offFlag=false, started=false, tick=null, alertTimer=null, lastAlert=0;
@@ -33046,6 +32834,7 @@ window._plpShareImg=function(dataUrl, name, phone){
       }
       var b=document.getElementById('issues-btn'); if(!b) return;
       var n=openItems().length;
+      var c=document.getElementById('iss-count'); if(c) c.textContent=String(n);
       if(n>0) b.classList.add('plp-pulse'); else b.classList.remove('plp-pulse');
     }catch(e){}
   }
@@ -33059,7 +32848,7 @@ window._plpShareImg=function(dataUrl, name, phone){
     if(ADMINVIEW) setTimeout(function(){ renderPanel(); },1500);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
-  window._issuesGate={show:render,hide:hide,act:act,pick:function(){return {items:openItems(),state:myState()};},
+  window._issuesGate={show:render,hide:hide,act:act,force:function(){ FORCED=true; render(); renderFab(); },pick:function(){return {items:openItems(),state:myState()};},
                       isOpen:function(){ return !!document.getElementById(GATE_ID); },
                       locked:lockedList, unlock:unlock, panel:renderPanel};
 })();
