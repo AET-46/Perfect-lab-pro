@@ -27752,6 +27752,59 @@ function _cardSendNow(key,it){
     });
   }catch(e){}
 }
+// u20261227-94: كروت الشات — رسم بس (من غير أي إرسال) + زرار مشاركة
+function _chatPostCardBlob(blob,meta){
+  try{
+    if(!blob) return;
+    _chatCardImage(blob,function(cu){
+      if(!cu||cu.length>680000) return;
+      var ts=Date.now();
+      CARD_CHAT_ROOMS.forEach(function(room){
+        _chatPost(room,{id:'k_'+ts.toString(36)+Math.random().toString(36).slice(2,5),from:'admin',by:'النظام — كارت',type:'image',media:cu,ts:ts,readBy:{},cardMeta:meta||{}});
+      });
+    });
+  }catch(e){}
+}
+function _chatCardOnce(kind,key,fn){
+  try{
+    var k='plp_chatcard_'+kind+'_'+key;
+    if(localStorage.getItem(k)==='1') return;
+    localStorage.setItem(k,'1');
+    fn();
+  }catch(e){}
+}
+// كارت حركة الخزنة — في لحظتها بعد الإدخال (عميل أو مورد)
+function _chatPostTreasuryCard(trId){
+  try{
+    var tr=(DB.get('treasury')||[]).filter(function(t){ return t&&String(t.id)===String(trId); })[0];
+    if(!tr) return;
+    var li=DB.get('labinfo')||{}, st=DB.get('trSetup')||{}, cur=st.cur||'ج.م';
+    var clients=DB.get('clients')||[];
+    var cl=clients.filter(function(x){ return x&&x.id===tr.clientId; })[0]||clients.filter(function(x){ return x&&x.name===tr.accName; })[0]||{};
+    var html=_finNoticeDocHTML(tr,cl,li,cur);
+    var day=String(tr.date||'').slice(0,10)||_notifDayKey(Date.now());
+    _chatCardOnce('tr',String(tr.id),function(){
+      _buildDocImageBlob(html,function(blob){ _chatPostCardBlob(blob,{client:tr.accName||'',day:day,type:'tr'}); });
+    });
+  }catch(e){}
+}
+// كروت الفنيين — بعد «خلصت» (لكل فني في اليوم)
+function _chatPostTechCards(day){
+  try{
+    var list=null; try{ list=_notifTechBundles(); }catch(e){ list=null; }
+    if(!list||!list.length) return;
+    list.forEach(function(b){
+      try{
+        var nm=b.name||''; if(!nm) return;
+        var _e0=_techEmp(nm)||{}; var mode=((+_e0.salary||0)>0)?'salary':'pct';
+        _chatCardOnce('tech',nm+'|'+b.day,function(){
+          var html=_techCardRefHTML(nm,b.day,mode);
+          _buildDocImageBlob(html,function(blob){ _chatPostCardBlob(blob,{client:nm,day:b.day,type:'tech'}); });
+        });
+      }catch(e){}
+    });
+  }catch(e){}
+}
 function _chatFlush(){
   try{
     if(typeof _fbRTDB==='undefined'||!_fbRTDB) return;
@@ -27770,6 +27823,7 @@ function _chatFlush(){
       // u20261227-92: «خلصت» = نزّل كروت الدفعة كلها في الشات فورًا (من غير انتظار وقت كل كارت)
       if(ans&&ans.act==='send'){
         Object.keys(q).forEach(function(k){ if(k==='__ask') return; var it=q[k]; if(it&&it.rows&&it.rows.length) _cardSendNow(k,it); });
+        try{ _chatPostTechCards(_notifDayKey(Date.now())); }catch(e){}
         _fbRTDB.ref('support/cardq/__ask').remove().catch(function(){});
         return;
       }
@@ -27817,6 +27871,20 @@ try{
   DB.set=function(k,v){
     var out=_dbs0(k,v);
     try{ if(k==='proof'||k==='archive') setTimeout(function(){ try{_batchEnter(k);}catch(e){} },900); }catch(e){}
+    try{
+      if(k==='treasury'){
+        setTimeout(function(){
+          try{
+            var now=Date.now();
+            (_plpArr(DB.get('treasury'))||[]).forEach(function(t){
+              if(!t||!t.id) return;
+              if(now-(+t.createdAt||0) > 20000) return;
+              try{ _chatPostTreasuryCard(t.id); }catch(e){}
+            });
+          }catch(e){}
+        },1200);
+      }
+    }catch(e){}
     return out;
   };
   var _lrw92=_listRowWrite;
@@ -31410,7 +31478,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-93';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-94';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
