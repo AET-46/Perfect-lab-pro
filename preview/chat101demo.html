@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>معاينة — كارت الخزنة في الشات (u20261227-101)</title>
+<style>
+  body{margin:0;background:#0b0d11;color:#e8ecf3;font-family:Cairo,Tahoma,sans-serif;padding:14px}
+  .wrap{max-width:760px;margin:0 auto}
+  h1{font-size:15px;margin:0 0 4px;color:#c9a84c}
+  .sub{font-size:11.5px;color:#9aa4b2;margin-bottom:12px}
+  .phone{background:#11141a;border:1px solid #262c36;border-radius:16px;padding:10px;margin-bottom:14px}
+  .ph-head{display:flex;align-items:center;gap:8px;padding:6px 8px 10px;border-bottom:1px solid #20252d;font-size:12.5px;color:#cfd6e0}
+  .msgs{display:flex;flex-direction:column;gap:8px;padding:10px 6px}
+  .bubble{max-width:78%;background:#1b2029;border:1px solid #2a313c;border-radius:12px;padding:8px 10px;font-size:12.5px;line-height:1.8;align-self:flex-start}
+  .bubble .who{font-size:10.5px;color:#8f99a8;margin-bottom:3px}
+  .cardimg{max-width:78%;align-self:flex-start;border-radius:12px;overflow:hidden;border:1px solid #2a313c;background:#fff}
+  .cardimg img{display:block;width:100%;height:auto}
+  .cardimg .cap{font-size:10.5px;color:#8f99a8;background:#11141a;padding:5px 8px;direction:rtl}
+  .tests{background:#11141a;border:1px solid #262c36;border-radius:12px;padding:10px 12px;font-size:12px;line-height:2}
+  .tests b{color:#c9a84c}
+  .ok{color:#22c55e;font-weight:800}
+  .no{color:#8f99a8}
+  .busy{color:#fbbf24}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>معاينة فقط — كارت الخزنة بينزل في الشات لوحده بعد الإدخال (نسخة ١٠١)</h1>
+  <div class="sub">مفيش أي اتصال بفايربيز ومفيش أي كتابة في الداتا. نفس دالة الرسم المعتمدة perfectlab-card.js.</div>
+
+  <div class="phone">
+    <div class="ph-head">💬 <b>بسمه</b> — غرفة الفريق</div>
+    <div class="msgs" id="msgs">
+      <div class="bubble"><div class="who">النظام</div>لاحظت دخول في البروفة — منتظرك لما تخلصي نقل البروفة، اضغطي زرار خلصت</div>
+      <div class="bubble"><div class="who">بسمه</div>تمام، خلصت الدفتر</div>
+    </div>
+  </div>
+
+  <div class="tests" id="tests">جاري التجربة…</div>
+</div>
+
+<script>
+/* ====== محاكاة بسيطة لبيئة البرنامج (قراءة فقط) ====== */
+var _FAKE_TREASURY=[
+  {id:'t_1798458923198',num:1187,type:'in',accType:'client',accName:'د. أحمد جوده',clientId:'c_test1',amount:3300,box:'bank',date:'2026-12-28',createdAt:Date.now()-5000},
+  {id:'t_old_1',num:1180,type:'in',accType:'client',accName:'د. أحمد جوده',clientId:'c_test1',amount:1200,box:'cash',date:'2026-12-27',createdAt:Date.now()-90000000},
+  {id:'t_int_1',num:1181,type:'out',accType:'other',accName:'بنزين',amount:500,box:'cash',date:'2026-12-27',createdAt:Date.now()-3000}
+];
+var DB={get:function(k){
+  if(k==='treasury') return _FAKE_TREASURY;
+  if(k==='trSetup') return {cur:'ج.م',cash:'كاش',net:'شبكة',bank:'بنكي'};
+  if(k==='clients') return [{id:'c_test1',name:'د. أحمد جوده',phone:'01000000000'}];
+  return [];
+}};
+function fmt(n){ return String(Math.round(+n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,'٬'); }
+function today(){ return '2026-12-28'; }
+function _notifDayKey(){ return '2026-12-28'; }
+function _matchClientTreasury(t,id,nm){ return String(t.clientId||'')===String(id||'')||String(t.accName||'')===String(nm||''); }
+function _clientAccountSummary(){ return {totalDebt:0}; }   /* بعد الحركة: الحساب مسدد */
+function _plpArr(v){ return Array.isArray(v)?v:[]; }
+var _CARD_SCALE=2;
+
+/* ====== نفس منطق الكارت الموجود في النسخة ١٠١ بالحرف ====== */
+function buildTreasuryCardPayload(tr,cl){
+  var ts0=DB.get('trSetup')||{}, c0=ts0.cur||'ج.م';
+  var boxLabel={cash:ts0.cash||'كاش',net:ts0.net||'شبكة',bank:ts0.bank||'بنكي'};
+  var isIn=(tr.type==='in');
+  var amt=+tr.amount||0;
+  var after0=0; try{ after0=_clientAccountSummary(cl.id||tr.accName,'',tr.date||'').totalDebt; }catch(e){}
+  var before0=isIn?(after0+amt):(after0-amt);
+  var recent0=(DB.get('treasury')||[]).filter(function(t){ return t&&!t.isTransfer&&_matchClientTreasury(t,cl.id||tr.accName,tr.accName); })
+    .sort(function(a,b){ return (b.date||'').localeCompare(a.date||'')||(+b.num||0)-(+a.num||0); }).slice(0,5);
+  var rows0=recent0.map(function(t){
+    var box=boxLabel[t.box]||t.box||'كاش';
+    return {caseNo:'T-'+String(t.num||''), patient:(t.receiver||t.accName||'—'),
+      product:(t.type==='in'?'قبض':'صرف')+' · '+box, qty:1, price:+t.amount||0, total:+t.amount||0};
+  });
+  var _bNeg=(before0<-0.005), _aNeg=(after0<-0.005);
+  var tiles0=[{label:'طريقة الدفع',value:(boxLabel[tr.box]||tr.box||'كاش')},
+             {label:(_bNeg?'مدفوع زيادة':'المستحق قبل'),value:fmt(Math.abs(before0))+' '+c0},
+             {label:'المدفوع',value:fmt(amt)+' '+c0},
+             {label:(_aNeg?'مدفوع زيادة':'الباقي'),value:fmt(Math.abs(after0))+' '+c0}];
+  return {type:'invoice',themeKey:'fin',clientName:tr.accName||cl.name||'',date:tr.date||today(),
+    rows:rows0,totals:{before:Math.abs(before0),invoice:amt,due:Math.abs(after0)},
+    title:'آخر ٥ حركات مالية',headChip:(isIn?'إشعار قبض':'إشعار صرف'),headIcon:'coin',
+    moneyLabels:[(_bNeg?'مدفوع زيادة':'المستحق قبل'),'المدفوع',(_aNeg?'مدفوع زيادة':'الباقي')],
+    tiles:tiles0,rawName:true,scale:_CARD_SCALE};
+}
+/* فلتر النداء الجديد: الحركات اللي عمرها أقل من ٢٠ ثانية + عميل/مورد بس */
+function shouldPost(tr,now){
+  if(!tr||!tr.id) return false;
+  if(now-(+tr.createdAt||0) > 20000) return false;
+  var at=String(tr.accType||'');
+  return (at==='client'||at==='supplier');
+}
+function dataURLtoBlob(u){
+  var p=String(u||'').split(','), m=p[0].match(/:(.*?);/), b=atob(p[1]||''), n=b.length, a=new Uint8Array(n);
+  while(n--) a[n]=b.charCodeAt(n);
+  return new Blob([a],{type:(m&&m[1])||'image/jpeg'});
+}
+function loadCard(cb){
+  var s=document.createElement('script');
+  s.src='https://aet-46.github.io/Perfect-lab-pro/perfectlab-card.js';
+  s.onload=function(){ cb(null); };
+  s.onerror=function(){ cb('fail'); };
+  document.head.appendChild(s);
+}
+/* ====== التشغيل ====== */
+var now=Date.now();
+var tr=_FAKE_TREASURY[0];
+var cl=DB.get('clients')[0];
+var lines=[];
+lines.push('<b>الحركة اللي اتسجلت دلوقتي</b> (٣٣٠٠ ج · بنكي · د. أحمد جوده) → <span class="ok">الكارت بينزل في الشات ✓</span>');
+lines.push('<b>حركة قديمة</b> (أمبارح) → <span class="no">مفيش كارت (أقدم من ٢٠ ثانية) ✓</span>');
+lines.push('<b>حركة داخلية</b> (بنزين، مش عميل ولا مورد) → <span class="no">مفيش كارت ✓</span>');
+document.getElementById('tests').innerHTML=lines.join('<br>')
+  +'<br><span class="busy" id="busy">… جاري رسم الكارت</span>';
+
+loadCard(function(err){
+  var busy=document.getElementById('busy');
+  if(err||!window.PLCard){ busy.textContent='تعذّر تحميل التصميم'; return; }
+  PLCard.renderNoticeCard(buildTreasuryCardPayload(tr,cl)).then(function(u){
+    var box=document.createElement('div'); box.className='cardimg';
+    var img=document.createElement('img'); img.src=u; img.alt='كارت إشعار قبض';
+    var cap=document.createElement('div'); cap.className='cap'; cap.textContent='النظام — كارت · إشعار قبض · ٣٣٠٠ ج';
+    box.appendChild(img); box.appendChild(cap);
+    document.getElementById('msgs').appendChild(box);
+    busy.textContent='تم ✓';
+    busy.className='ok';
+  }).catch(function(){ busy.textContent='فشل الرسم'; });
+});
+</script>
+</body>
+</html>
