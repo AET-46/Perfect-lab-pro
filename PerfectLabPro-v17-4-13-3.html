@@ -31646,7 +31646,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-108';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-109';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -32713,6 +32713,7 @@ window._plpShareImg=function(dataUrl, name, phone){
     {id:'tech_129_11', g:'مراحل فنيين', t:'الحالة ١٢٩/١١ — د محمد نبيل الشبلي — المريض احمد الصادق: منتجها زيركون، ومتسجل عليها ٧ مراحل بإجمالي ١٣٩ ج. منها ٩٢ ج مراحل منتجات تانية (بناء بورسلين ٤٠ · تصميم معدن ١٠ · تفنيش معدن ٧ · ليزر ٣٥)، والزيركون ٤٧ ج.'}
   ];
   var items={}, users={}, offFlag=false, started=false, tick=null, alertTimer=null, lastAlert=0;
+  var DISMISSED=false;   // u20261227-109: قفلت شاشة العرض (مفيش حاجة بتحجب) — متفضلش تفتح لوحدها
   // بيانات عرض في وضع المعاينة بس (مفيش أي كتابة على فايربيز)
   function demoUsers(){
     return {'بسمه':{user:'بسمه',state:'locked',lockedAt:Date.now()-35*60000,itemTitle:'ابانوب — دفعتين ١٧٩٠ ج، الصح واحدة. زيادة ١٧٩٠ ج.',itemId:'acc_abanoub'},
@@ -32806,13 +32807,17 @@ window._plpShareImg=function(dataUrl, name, phone){
     var chip = it.g ? '<span style="font-size:9.5px;background:#1f2937;color:#93c5fd;border-radius:6px;padding:1px 7px;margin-left:6px;vertical-align:middle">'+esc(it.g)+'</span>' : '';
     // u20261227-108: البند اللي ليه رد ولسه ما اتأكدش «اتحلت» يفضل في العدّاد ومكتوب عليه «مستنية تأكيد»
     if(it.answeredAt && (it.s||'open')!=='done'){
-      chip += '<span style="font-size:9.5px;background:#3a2a0a;color:#fbbf24;border:1px solid #7a5c12;border-radius:6px;padding:1px 7px;margin-left:6px;vertical-align:middle">مستنية تأكيد'
+      chip += '<span style="font-size:9.5px;background:#3a2a0a;color:#fbbf24;border:1px solid #7a5c12;border-radius:6px;padding:1px 7px;margin-left:6px;vertical-align:middle">مستني تأكيد منك'
         +(it.answeredAt?(' — ردّت '+new Date(+it.answeredAt).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})):'')+'</span>';
     }
     return '<div style="border:1px solid #333c4a;border-radius:14px;padding:16px 16px 14px;margin-bottom:20px;background:#171b22;box-shadow:0 6px 18px rgba(0,0,0,.28)">'
       +'<div style="font-size:13px;color:#e6ebf3;line-height:2.05">'+chip+esc(it.t)+'</div>'
       +'<div id="plp-gate-item-'+esc(it.id)+'" style="font-size:11px;color:#fbbf24;margin-top:5px"></div>'
       +'<div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">'+buttons(it,mode)+'</div>'
+      +(isAdmin()?('<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">'
+        +'<button onclick="window._issuesGate.adminAct(\''+esc(it.id)+'\',\'confirm\')" style="flex:1;padding:9px;border:none;border-radius:9px;background:#16a34a;color:#fff;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer">✅ تأكيد الحل</button>'
+        +'<button onclick="window._issuesGate.adminAct(\''+esc(it.id)+'\',\'return\')" style="flex:1;padding:9px;border:none;border-radius:9px;background:#7f1d1d;color:#fff;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer">↩️ لسه مش متحلة</button>'
+        +'</div>'):'')
       +'<div id="plp-gate-reason-'+esc(it.id)+'" style="display:none;margin-top:8px">'
       +'<div style="font-size:11.5px;color:#fbbf24;margin-bottom:5px">اكتبي السبب: إيه اللي كان المشكلة، أو اتحلت إزاي؟</div>'
       +'<textarea id="plp-gate-reason-txt-'+esc(it.id)+'" rows="2" style="width:100%;background:#0d1015;border:1px solid #2a3038;border-radius:8px;color:#eef2f7;font-family:inherit;font-size:12px;padding:8px"></textarea>'
@@ -32834,17 +32839,23 @@ window._plpShareImg=function(dataUrl, name, phone){
       it.firstShownAt=Date.now();
     });
   }
-  // مراجعة «اتحلت»: لو البند لسه مفتوح بعد المدة، يرجع يرفع لها تاني
-  function recheckClaimed(){
+  // u20261227-109 (تعليمات أحمد): «اتحلت» مش إغلاق — البند يفضل «مستني تأكيد منك» لحد ما الأدمن
+  // يأكد الحل أو يرجّعه. عشان كده الرجوع التلقائي بعد ٣٠ دقيقة اتوقف.
+  function recheckClaimed(){ return; }
+
+  // تأكيد الحل أو إرجاع البند من الأدمن (أحمد/مريم) بس
+  function adminAct(id, what){
     try{
-      Object.keys(items||{}).forEach(function(k){
-        var v=items[k];
-        if(!v || v.s!=='claimed') return;
-        if(Date.now()-(+v.claimedAt||0) < RECHECK_MS()) return;
-        var patch={s:'open', claimedAt:0, recheck:(+v.recheck||0)+1, recheckAt:Date.now()};
-        if(!NOWRITE && _fbRTDB){ try{ _fbRTDB.ref('data/shared/issues/items/'+k).update(patch); }catch(e){} }
-        items[k]=Object.assign({},v,patch);
-      });
+      if(!isAdmin()) return;
+      var by=(whoami()||{}).name||'';
+      var cur=items[id]||{};
+      var patch = (what==='confirm')
+        ? {s:'done', confirmedAt:Date.now(), confirmedBy:by, up:Date.now(), by:by}
+        : {s:'open', answeredAt:0, answer:'', answerNote:'', returnedAt:Date.now(), returnedBy:by, up:Date.now(), by:by, recheck:(+cur.recheck||0)+1};
+      if(!NOWRITE && _fbRTDB){ try{ _fbRTDB.ref('data/shared/issues/items/'+id).update(patch); }catch(e){} }
+      items[id]=Object.assign({},cur,patch);
+      try{ toast(what==='confirm'?'تم تأكيد الحل ✅':'رجّعناها لبسمة — لسه مش متحلة'); }catch(e){}
+      render(); renderFab(); pulseBadge();
     }catch(e){}
   }
   function reasonOpen(){
@@ -32858,12 +32869,14 @@ window._plpShareImg=function(dataUrl, name, phone){
     if(reasonOpen()) return;
     if(isAdmin() && !FORCED){ hide(); hideWarn(); return; }
     var st=myState();
-    var list=openItems((FORCED||isAdmin())?{all:true}:undefined);
+    // u20261227-109 (تعليمات أحمد ٢٩/١٢): شاشة المشاكل بتعرض كل البنود غير المتحلة (٧)،
+    // لكن التوقيت (٢٤ ساعة + ساعة إنذار + قفل) بيتحسب من البنود اللي بتحجب فعلاً بس.
+    var blockList=openItems();
+    var list=openItems({all:true});
     markSeen(list);
-    // u20261227-90: العدّاد من وقت نزول البند (أقدم بند مفتوح) — ٢٤ ساعة، وبعدها ساعة إنذار، وبعدها قفل
     var _base=0, _du=+st.deferUntil||0;
-    list.forEach(function(it){ var t=+it.ts||0; if(t && (!_base || t<_base)) _base=t; });
-    if(!_base && list.length) _base=Date.now();
+    blockList.forEach(function(it){ var t=+it.ts||0; if(t && (!_base || t<_base)) _base=t; });
+    if(!_base && blockList.length) _base=Date.now();
     var _dl=0, _lc=0;
     if(_base){
       _dl = _base + GATE_DEADLINE_MS();
@@ -32876,7 +32889,10 @@ window._plpShareImg=function(dataUrl, name, phone){
     else if(_lc && Date.now()>=_lc) mode='locknow';
     else if(_lc && Date.now()>=_dl) mode='lastchance';
     else if(_du && Date.now()<_du) mode='deferred';
-    else if(list.length) mode='open';
+    else if(blockList.length) mode='open';
+    // فتحها بنفسه من زرار «⚠️ مشاكل» = يشوف كل البنود غير المتحلة حتى لو مفيش حاجة بتحجب
+    if(!mode && FORCED && list.length) mode='open';
+    if(!blockList.length && DISMISSED){ hide(); hideWarn(); return; }
     if(!mode){ hide(); hideWarn(); return; }
 
     if(mode==='deferred'){ hide(); showWarn('deferred', st); return; }
@@ -32910,7 +32926,8 @@ window._plpShareImg=function(dataUrl, name, phone){
     } else {
       head='<div style="font-size:34px;text-align:center">⚠️</div>'
         +'<div style="font-size:16px;font-weight:900;color:#fbbf24;text-align:center;margin:8px 0 4px">مشاكل مفتوحة محتاجة ردك</div>'
-        +'<div style="font-size:13px;color:#c2cad6;text-align:center;line-height:1.9;margin-bottom:14px">فيه مشاكل بتأثر على السيستم، ولازم تتحل. كل مشكلة بند لوحده تحت.</div>';
+        +'<div style="font-size:13px;color:#c2cad6;text-align:center;line-height:1.9;margin-bottom:14px">فيه مشاكل بتأثر على السيستم، ولازم تتحل. كل مشكلة بند لوحده تحت.</div>'
+        +(!openItems().length?'<div style="text-align:center;margin-bottom:12px"><button onclick="try{window._issuesGate.dismiss()}catch(e){}" style="background:#1b1f27;border:1px solid #3d4654;color:#c2cad6;border-radius:10px;padding:8px 16px;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer">✕ رجوع للشغل</button></div>':'');
     }
     var html='<div style="max-width:560px;width:100%;background:#12151b;border:1px solid '+(mode==='locked'?'#ef4444':(mode==='pending'?'#fbbf24':'#c9a84c'))+';border-radius:16px;padding:18px;color:#eef2f7">'+head;
     if(mode!=='pending'){
@@ -33003,6 +33020,7 @@ window._plpShareImg=function(dataUrl, name, phone){
         }
         it._reason=reason;
         what='done';
+        // u20261227-109: الرد لوحده مش إغلاق — البند يروح «مستني تأكيد منك» للأدمن
       }
       if(what==='defer1' || what==='defer24'){
         if(+st.deferCount>0) return;
@@ -33171,7 +33189,8 @@ window._plpShareImg=function(dataUrl, name, phone){
     if(ADMINVIEW) setTimeout(function(){ renderPanel(); },1500);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
-  window._issuesGate={show:render,hide:hide,act:act,force:function(){ FORCED=true; render(); renderFab(); },pick:function(){return {items:openItems(),state:myState()};},
+  function dismiss(){ DISMISSED=true; hide(); }
+  window._issuesGate={show:render,hide:hide,dismiss:dismiss,act:act,adminAct:adminAct,force:function(){ FORCED=true; render(); renderFab(); },pick:function(){return {items:openItems(),state:myState()};},
                       isOpen:function(){ return !!document.getElementById(GATE_ID); },
                       locked:lockedList, unlock:unlock, panel:renderPanel};
 })();
