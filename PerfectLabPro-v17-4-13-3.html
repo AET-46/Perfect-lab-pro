@@ -31481,7 +31481,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-96';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-99';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -32059,10 +32059,12 @@ window._plpShareImg=function(dataUrl, name, phone){
       else body=esc2(m.text||'');
       var tick=(mine?(' · '+(m.readBy&&Object.keys(m.readBy).length?'✓✓':'✓')):'');
       var askHtml='';
-      if(m.ask&&m.ask.key){
+      if(m.ask&&m.ask.key&&m.answeredAt){
+        askHtml='<div style="font-size:11px;color:#22c55e;margin-top:6px;font-weight:800">✓ '+(m.answeredAs==='wait'?'تم التأجيل':'تم الإرسال')+' '+fmtT(m.answeredAt)+'</div>';
+      } else if(m.ask&&m.ask.key){
         askHtml='<div style="display:flex;gap:6px;margin-top:7px;flex-wrap:wrap">'
-          +'<button data-askkey="'+esc2(m.ask.key)+'" data-act="send" style="flex:1;min-width:110px;padding:8px 10px;border:none;border-radius:9px;background:#25D366;color:#fff;font-family:Cairo,sans-serif;font-weight:800;font-size:12.5px;cursor:pointer">خلصت — ابعت</button>'
-          +'<button data-askkey="'+esc2(m.ask.key)+'" data-act="wait" style="flex:1;min-width:110px;padding:8px 10px;border:none;border-radius:9px;background:#3d4654;color:#eef2f7;font-family:Cairo,sans-serif;font-weight:800;font-size:12.5px;cursor:pointer">لسه بضيف</button>'
+          +'<button data-askkey="'+esc2(m.ask.key)+'" data-askid="'+esc2(m.id)+'" data-act="send" style="flex:1;min-width:110px;padding:8px 10px;border:none;border-radius:9px;background:#25D366;color:#fff;font-family:Cairo,sans-serif;font-weight:800;font-size:12.5px;cursor:pointer">خلصت — ابعت</button>'
+          +'<button data-askkey="'+esc2(m.ask.key)+'" data-askid="'+esc2(m.id)+'" data-act="wait" style="flex:1;min-width:110px;padding:8px 10px;border:none;border-radius:9px;background:#3d4654;color:#eef2f7;font-family:Cairo,sans-serif;font-weight:800;font-size:12.5px;cursor:pointer">لسه بضيف</button>'
           +'</div>';
       }
       // u20261227-78: أزرار اختيار سريعة على أي رسالة إدارية (opts لحد ٣)
@@ -32114,11 +32116,11 @@ window._plpShareImg=function(dataUrl, name, phone){
     Array.prototype.forEach.call(box.querySelectorAll('[data-askkey]'),function(btn){
       btn.onclick=function(ev){
         ev.stopPropagation();
-        var k=btn.getAttribute('data-askkey'), a=btn.getAttribute('data-act');
+        var k=btn.getAttribute('data-askkey'), a=btn.getAttribute('data-act'), mid=btn.getAttribute('data-askid');
         try{ _cardAnswer(k,a); }catch(e){}
-        var t=(a==='send')?'خلصت — ابعت':'لسه بضيف';
-        try{ send('text',t); }catch(e){}
+        try{ if(mid) threadOf().child('messages/'+mid).update({answeredAt:Date.now(),answeredAs:a,answeredBy:(me&&me.name)||''}); }catch(e){}
         try{ btn.disabled=true; btn.style.opacity='.6'; }catch(e){}
+        try{ setTimeout(function(){ render(); },400); }catch(e){}
       };
     });
     markRead();
