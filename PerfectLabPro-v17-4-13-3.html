@@ -31646,7 +31646,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-109';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-110';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -32756,6 +32756,7 @@ window._plpShareImg=function(dataUrl, name, phone){
   // (بما فيهم اللي بسمة ردّت عليه، ومن غير حد ٢٤ ساعة) — ده اللي بيغذّي عدّاد زر «مشاكل».
   function openItems(opts){
     var all=!!(opts&&opts.all);
+    var need=!!(opts&&opts.need);   // u20261227-110: لسه محتاجة رد (مش متحلّة ومش مستنية تأكيد)
     if(NOWRITE){
       // في المعاينة: نحتفظ بحالة كل بند محليًا عشان تجربة الزراير تبان
       return FINAL_ITEMS.map(function(it){
@@ -32767,6 +32768,7 @@ window._plpShareImg=function(dataUrl, name, phone){
     try{ Object.keys(items||{}).forEach(function(k){
       var v=items[k]; if(!v||!v.t) return;
       if((v.s||'open')==='done') return;
+      if(need){ if((v.s||'open')==='claimed') return; out.push(v); return; }
       if(!all){
         if(v.answeredAt) return;
         if((v.ts||0) < cut) return;
@@ -32872,6 +32874,7 @@ window._plpShareImg=function(dataUrl, name, phone){
     // u20261227-109 (تعليمات أحمد ٢٩/١٢): شاشة المشاكل بتعرض كل البنود غير المتحلة (٧)،
     // لكن التوقيت (٢٤ ساعة + ساعة إنذار + قفل) بيتحسب من البنود اللي بتحجب فعلاً بس.
     var blockList=openItems();
+    var needList=openItems({need:true});
     var list=openItems({all:true});
     markSeen(list);
     var _base=0, _du=+st.deferUntil||0;
@@ -32889,7 +32892,7 @@ window._plpShareImg=function(dataUrl, name, phone){
     else if(_lc && Date.now()>=_lc) mode='locknow';
     else if(_lc && Date.now()>=_dl) mode='lastchance';
     else if(_du && Date.now()<_du) mode='deferred';
-    else if(blockList.length) mode='open';
+    else if(needList.length) mode='open';
     // فتحها بنفسه من زرار «⚠️ مشاكل» = يشوف كل البنود غير المتحلة حتى لو مفيش حاجة بتحجب
     if(!mode && FORCED && list.length) mode='open';
     if(!blockList.length && DISMISSED){ hide(); hideWarn(); return; }
@@ -32927,7 +32930,7 @@ window._plpShareImg=function(dataUrl, name, phone){
       head='<div style="font-size:34px;text-align:center">⚠️</div>'
         +'<div style="font-size:16px;font-weight:900;color:#fbbf24;text-align:center;margin:8px 0 4px">مشاكل مفتوحة محتاجة ردك</div>'
         +'<div style="font-size:13px;color:#c2cad6;text-align:center;line-height:1.9;margin-bottom:14px">فيه مشاكل بتأثر على السيستم، ولازم تتحل. كل مشكلة بند لوحده تحت.</div>'
-        +(!openItems().length?'<div style="text-align:center;margin-bottom:12px"><button onclick="try{window._issuesGate.dismiss()}catch(e){}" style="background:#1b1f27;border:1px solid #3d4654;color:#c2cad6;border-radius:10px;padding:8px 16px;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer">✕ رجوع للشغل</button></div>':'');
+        +(!openItems({need:true}).length?'<div style="text-align:center;margin-bottom:12px"><button onclick="try{window._issuesGate.dismiss()}catch(e){}" style="background:#1b1f27;border:1px solid #3d4654;color:#c2cad6;border-radius:10px;padding:8px 16px;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer">✕ رجوع للشغل</button></div>':'');
     }
     var html='<div style="max-width:560px;width:100%;background:#12151b;border:1px solid '+(mode==='locked'?'#ef4444':(mode==='pending'?'#fbbf24':'#c9a84c'))+';border-radius:16px;padding:18px;color:#eef2f7">'+head;
     if(mode!=='pending'){
