@@ -27778,6 +27778,9 @@ function _chatPostTreasuryCard(trId){
   try{
     var tr=(DB.get('treasury')||[]).filter(function(t){ return t&&String(t.id)===String(trId); })[0];
     if(!tr) return;
+    // كروت الخزنة للعميل أو المورد بس — الحركات الداخلية/التحويلات مش بتطلع كارت
+    var _at=String(tr.accType||'');
+    if(_at!=='client'&&_at!=='supplier') return;
     var li=DB.get('labinfo')||{}, st=DB.get('trSetup')||{}, cur=st.cur||'ج.م';
     var clients=DB.get('clients')||[];
     var cl=clients.filter(function(x){ return x&&x.id===tr.clientId; })[0]||clients.filter(function(x){ return x&&x.name===tr.accName; })[0]||{};
@@ -31478,7 +31481,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-94';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-95';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
