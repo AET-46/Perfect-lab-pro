@@ -27784,10 +27784,38 @@ function _chatPostTreasuryCard(trId){
     var li=DB.get('labinfo')||{}, st=DB.get('trSetup')||{}, cur=st.cur||'ج.م';
     var clients=DB.get('clients')||[];
     var cl=clients.filter(function(x){ return x&&x.id===tr.clientId; })[0]||clients.filter(function(x){ return x&&x.name===tr.accName; })[0]||{};
-    var html=_finNoticeDocHTML(tr,cl,li,cur);
+    // u20261227-100: نفس كارت «إشعار قبض/صرف» المعتمد اللي بيتبعت للدكاترة — بنفس دالة الرسم
+    var ts0=DB.get('trSetup')||{}, c0=ts0.cur||'ج.م';
+    var boxLabel={cash:ts0.cash||'كاش',net:ts0.net||'شبكة',bank:ts0.bank||'بنكي'};
+    var isIn=(tr.type==='in');
+    var amt=+tr.amount||0;
+    var after0=0; try{ after0=_clientAccountSummary(cl.id||tr.accName,'',tr.date||'').totalDebt; }catch(e){}
+    var before0=isIn?(after0+amt):(after0-amt);
+    var recent0=(DB.get('treasury')||[]).filter(function(t){ return t&&!t.isTransfer&&_matchClientTreasury(t,cl.id||tr.accName,tr.accName); })
+      .sort(function(a,b){ return (b.date||'').localeCompare(a.date||'')||(+b.num||0)-(+a.num||0); }).slice(0,5);
+    var rows0=recent0.map(function(t){
+      var box=boxLabel[t.box]||t.box||'كاش';
+      return {caseNo:'T-'+String(t.num||''), patient:(t.receiver||t.accName||'—'),
+        product:(t.type==='in'?'قبض':'صرف')+' · '+box, qty:1, price:+t.amount||0, total:+t.amount||0};
+    });
+    var _bNeg=(before0<-0.005), _aNeg=(after0<-0.005);
+    var tiles0=[{label:'طريقة الدفع',value:(boxLabel[tr.box]||tr.box||'كاش')},
+               {label:(_bNeg?'مدفوع زيادة':'المستحق قبل'),value:fmt(Math.abs(before0))+' '+c0},
+               {label:'المدفوع',value:fmt(amt)+' '+c0},
+               {label:(_aNeg?'مدفوع زيادة':'الباقي'),value:fmt(Math.abs(after0))+' '+c0}];
+    var payload0={type:'invoice',themeKey:'fin',clientName:tr.accName||cl.name||'',date:tr.date||today(),
+      rows:rows0,totals:{before:Math.abs(before0),invoice:amt,due:Math.abs(after0)},
+      title:'آخر ٥ حركات مالية',headChip:(isIn?'إشعار قبض':'إشعار صرف'),headIcon:'coin',
+      moneyLabels:[(_bNeg?'مدفوع زيادة':'المستحق قبل'),'المدفوع',(_aNeg?'مدفوع زيادة':'الباقي')],
+      tiles:tiles0,rawName:true,scale:_CARD_SCALE};
     var day=String(tr.date||'').slice(0,10)||_notifDayKey(Date.now());
     _chatCardOnce('tr',String(tr.id),function(){
-      _buildDocImageBlob(html,function(blob){ _chatPostCardBlob(blob,{client:tr.accName||'',day:day,type:'tr'}); });
+      _loadPLCard(function(err){
+        if(err||!window.PLCard) return;
+        PLCard.renderNoticeCard(payload0).then(function(u){
+          try{ _chatPostCardBlob(_dataURLtoBlob(u),{client:tr.accName||'',day:day,type:'tr'}); }catch(e){}
+        }).catch(function(){});
+      });
     });
   }catch(e){}
 }
@@ -31481,7 +31509,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-99';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-100';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
