@@ -14276,7 +14276,7 @@ function _finNoticeDocHTML(tr,cl,li,c){
   const isIn=tr.type==='in';
   const accent=isIn?'#0E9F5C':'#D62A2A';
   const accentBg=isIn?'#EAFBF2':'#FDECEC';
-  const accentRing=isIn?'#3FCC8D':'#EF8A8A';
+  const accentRing='#3FCC8D';
   const purple='#7C3AED',purpleDeep='#5B21B6',purpleDark='#6D28D9',teal='#10B981';
   // FIX #RECEIPT-DOUBLE-SUB: الحركة محفوظة في الخزنة فعلاً، فالرصيد المحسوب من _clientAccountSummary بيشملها —
   // كان بيتخصم مبلغ الدفعة مرة تانية من "المتبقي". دلوقتي الرصيد لحد تاريخ الحركة من غير خصم زيادة، ومن غير قص الدائن عند صفر.
@@ -14304,9 +14304,9 @@ function _finNoticeDocHTML(tr,cl,li,c){
     +'<span style="position:absolute;left:-19px;top:34px;width:12px;height:4px;border-radius:2px;background:'+teal+';transform:rotate(-25deg)"></span>'
     +'<span style="position:absolute;right:-28px;top:6px;width:8px;height:8px;border-radius:50%;background:'+teal+'"></span>'
     +'<span style="position:absolute;right:-19px;top:34px;width:12px;height:4px;border-radius:2px;background:'+purple+';transform:rotate(25deg)"></span>'
-    +'<div style="width:92px;height:92px;border-radius:50%;background:'+(isIn?'conic-gradient(from 200deg,'+purple+','+teal+','+purple+')':accentRing)+';padding:4px;box-shadow:0 6px 22px '+accent+'40">'
+    +'<div style="width:92px;height:92px;border-radius:50%;background:'+(isIn?'conic-gradient(from 200deg,'+purple+','+teal+','+purple+')':accentRing)+';padding:4px;box-shadow:0 6px 22px #0E9F5C40">'
     +'<div style="width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 40% 32%,#fff,'+accentBg+' 78%);display:flex;align-items:center;justify-content:center">'
-    +'<span style="font-size:42px;color:'+accent+'">'+(isIn?'✔':'✕')+'</span>'
+    +'<span style="font-size:42px;color:#0E9F5C">✔</span>'
     +'</div></div></div>'
     +'<div style="font-size:24px;font-weight:900;color:#1E1B33;margin-top:14px">'+(isIn?'تم تسجيل دفعتكم بنجاح':'تم تسجيل الصرف بنجاح')+'</div>'
     +'<div style="display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;font-size:12.5px;font-weight:700;color:#6B7280;margin-top:4px">'
@@ -31481,7 +31481,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-95';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-96';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
