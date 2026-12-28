@@ -27707,7 +27707,7 @@ function _cardQueueAdd(rows,meta){
     });
   }catch(e){}
 }
-function _cardAskText(it){ return 'خلصتي شغل '+String(it.client||'').trim()+' النهارده؟'; }
+function _cardAskText(it){ if(String(it&&it.type||'')==='batch') return 'خلصتي شغل النهارده كله؟'; return 'خلصتي شغل '+String(it.client||'').trim()+' النهارده؟'; }
 function _chatPostAsk(key,it){
   var ts=Date.now();
   CARD_CHAT_ROOMS.forEach(function(room){
@@ -27757,16 +27757,32 @@ function _chatFlush(){
     if(typeof _fbRTDB==='undefined'||!_fbRTDB) return;
     _fbRTDB.ref('support/cardq').once('value',function(qs){
       var q=qs.val()||{};
+      // u20261227-91: سؤال واحد بس في آخر الدفعة — مش سؤال بعد كل كارت
+      var batch=q.__ask||{};
+      var due=[], waiting=false;
       Object.keys(q).forEach(function(key){
+        if(key==='__ask') return;
         var it=q[key]||{}; if(!it.rows||!it.rows.length) return;
-        var ans=it.answer||null;
-        if(ans&&ans.act==='send'){ _cardSendNow(key,it); return; }
-        if(ans&&ans.act==='wait'){ _fbRTDB.ref('support/cardq/'+key).update({dueAt:Date.now()+CARD_DELAY_MS,askedAt:0,answer:null}).catch(function(){}); return; }
-        var due=+it.dueAt||0;
-        if(Date.now()<due) return;
-        if(!it.askedAt){ _chatPostAsk(key,it); _fbRTDB.ref('support/cardq/'+key).update({askedAt:Date.now(),dueAt:Date.now()+CARD_DELAY_MS}).catch(function(){}); return; }
-        _cardSendNow(key,it);
+        if(Date.now() < (+it.dueAt||0)){ waiting=true; return; }
+        due.push(key);
       });
+      if(!due.length) return;
+      if(waiting) return;                       // لسه فيه كارت مستني وقته — نسأل لما يخلصوا كلهم
+      var ans=batch.answer||null;
+      if(ans&&ans.act==='send'){
+        due.forEach(function(k){ _cardSendNow(k,q[k]); });
+        _fbRTDB.ref('support/cardq/__ask').remove().catch(function(){});
+        return;
+      }
+      if(ans&&ans.act==='wait'){
+        due.forEach(function(k){ _fbRTDB.ref('support/cardq/'+k).update({dueAt:Date.now()+CARD_DELAY_MS}).catch(function(){}); });
+        _fbRTDB.ref('support/cardq/__ask').remove().catch(function(){});
+        return;
+      }
+      if(!batch.askedAt){
+        _chatPostAsk('__ask',{type:'batch',client:''});
+        _fbRTDB.ref('support/cardq/__ask').update({askedAt:Date.now(),ts:Date.now()}).catch(function(){});
+      }
     });
   }catch(e){}
 }
@@ -31362,7 +31378,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-90';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261227-91';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
