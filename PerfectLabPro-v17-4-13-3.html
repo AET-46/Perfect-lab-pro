@@ -12955,7 +12955,7 @@ function _notifDueCount(){
   try{
     const all=_notifList; if(!all||!all.total) return 0;
     const list=[].concat(all.docs||[],all.techs||[],all.recs||[],all.purs||[],all.proofs||[]);
-    return list.filter(function(b){ return b&&b.day&&Date.now()>=(+b.lockAt||_notifBlockAt(b.day, b.last)); }).length;
+    return list.filter(function(b){ if(_techGraceActive(b)) return false; return b&&b.day&&Date.now()>=(+b.lockAt||_notifBlockAt(b.day, b.last)); }).length;
   }catch(e){ return 0; }
 }
 function _repairBlocked(){
@@ -13199,6 +13199,47 @@ function _notifDayKey(ms){
 }
 // u20261227-90: البند يبقى مستحق بعد ٥ ساعات من وقت البند نفسه (بدل ٧ الصبح تاني يوم)
 const NOTIF_DUE_MS = 5*60*60*1000;
+// ===== u20261229-111 (قرار أحمد ٢٩/١٢ ١:١٨–١:١٩ظ) =====
+// فك الحجب عن بندي الفنيين ٢٨/١٢ لدقيقتين بس عشان تبعت الكروت، والعدّاد يبدأ أول ما البوابة تتفتح.
+// العدّاد محفوظ في متصفح الجهاز (localStorage) — مفيش أي كتابة على فايربيز ولا تغيير في الداتا.
+const TECH_GRACE_DAY='2026-12-28', TECH_GRACE_MS=2*60*1000;
+// العدّاد يبدأ من أول لحظة تفتح فيها البوابة على جهازها بعد الريفريش (قرار أحمد ٢٩/١٢ ١:٢٠ظ).
+// محفوظ في localStorage — الريفريش التاني مش بيصفّره، ومفيش أي كتابة على فايربيز.
+let _techGraceTicker=null;
+function _techGraceStore(){ try{ return JSON.parse(localStorage.getItem('plp_tech_grace')||'{}')||{}; }catch(e){ return {}; } }
+function _techGraceSave(m){ try{ localStorage.setItem('plp_tech_grace',JSON.stringify(m)); }catch(e){} }
+function _techGraceApplies(b){ return !!(b&&b.kind==='tech'&&String(b.day)===TECH_GRACE_DAY); }
+function _techGraceStartOf(b){
+  if(!_techGraceApplies(b)) return 0;
+  try{ var m=_techGraceStore(); return (+m[(b&&b.key)||'']||0); }catch(e){ return 0; }
+}
+function _techGraceEnsure(b){
+  if(!_techGraceApplies(b)) return 0;
+  var m=_techGraceStore(), k=b.key||'';
+  if(!m[k]){ m[k]=Date.now(); _techGraceSave(m); }
+  return +m[k]||0;
+}
+function _techGraceActive(b){
+  if(!_techGraceApplies(b)) return false;
+  var st=_techGraceStartOf(b);
+  return st>0 && Date.now() < (st+TECH_GRACE_MS);
+}
+function _techGraceCount(list){ try{ return (list||[]).filter(_techGraceActive).length; }catch(e){ return 0; } }
+function _techGraceFmt(ms){ var t=Math.max(0,Math.round((+ms||0)/1000)); return Math.floor(t/60)+':'+String(t%60).padStart(2,'0'); }
+function _techGraceTick(){
+  try{
+    var nodes=document.querySelectorAll('[data-tgrace]'); if(!nodes||!nodes.length) return;
+    for(var i=0;i<nodes.length;i++){
+      var k=nodes[i].getAttribute('data-tgrace'); var st=+((_techGraceStore())[k]||0); if(!st) continue;
+      var left=(st+TECH_GRACE_MS)-Date.now(), on=left>0;
+      var num=nodes[i].querySelector('[data-tgrace-num]');
+      if(num){ num.textContent=(on?'\u23F3 ':'\u23F0 ')+_techGraceFmt(Math.abs(left)); num.style.color=(on?'#fbbf24':'#ef4444'); }
+      if(!on && !nodes[i].getAttribute('data-exp')){ nodes[i].setAttribute('data-exp','1'); try{ setTimeout(function(){ try{ _gatesCheck(); }catch(e){} },250); }catch(e){} }
+    }
+  }catch(e){}
+}
+function _techGraceStartTick(){ try{ if(!_techGraceTicker) _techGraceTicker=setInterval(_techGraceTick,1000); }catch(e){} }
+function _techGraceStopTick(){ try{ if(_techGraceTicker){ clearInterval(_techGraceTicker); _techGraceTicker=null; } }catch(e){} }
 // u20261227-104 (قرار أحمد ٢٨/١٢ ٦:٢٠م): البروفة بقت تدخل بوابة الإشعارات —
 // البند بيظهر بس لو مفيش رسالة/كارت اتبعت للحالة، وأول ما يتبعت بيتشال لوحده.
 // الحد الأدنى: حالات البروفة اللي اتنقلت من ٢٨/١٢ (تصحيح أحمد ٢٨/١٢ ٦:٢٣م: بوابة النهاردة بس).
@@ -13265,7 +13306,7 @@ function _notifBundles(){
   out.sort(function(a,b){ return a.last-b.last; });
   return out;
 }
-function _notifGateHide(){ const el=document.getElementById('plp-notif-gate'); if(el) el.remove(); try{ if(_notifGateTimer){ clearInterval(_notifGateTimer); _notifGateTimer=null; } }catch(e){} try{ _notifFloatRefresh(); }catch(e){} }
+function _notifGateHide(){ const el=document.getElementById('plp-notif-gate'); if(el) el.remove(); try{ _techGraceStopTick(); }catch(e){} try{ if(_notifGateTimer){ clearInterval(_notifGateTimer); _notifGateTimer=null; } }catch(e){} try{ _notifFloatRefresh(); }catch(e){} }
 // ===== البوابة: بسمة حجب كامل · الأدمن شوفة بس بزر إغلاق ومن غير منع كتابة (قرار أحمد ٢٥ ديسمبر ٢٠٢٦) =====
 // الإدارة بتشوف البوابة وتقفلها من غير حجب (أحمد + مريم). الحجب لبسمة بس.
 const NOTIF_VIEWER_IDS=['u_1795861768262'];   // مريم — role: admin
@@ -13385,7 +13426,16 @@ function _notifGateShow(){
       +'<button style="'+btn+'" onclick="_notifSendDoc(\''+esc(b.client).replace(/'/g,'')+'\','+b.rows.length+')" data-k="'+esc(b.day)+'">ابعت</button></div>';
   });
   const techs=_notifSection('🔧 فنيين — كارت صورة','#a855f7',all.techs,function(b){
-    return '<div style="'+rowStyle+'"><div style="font-size:13.5px;line-height:1.75"><b style="color:#ffffff;font-weight:800;font-size:14px">'+esc(b.name)+'</b><br><span style="color:#c2cad6">'+b.cases.length+' حالة — '+esc(b.day)+'</span></div>'
+    // u20261229-111: بندي فنيين ٢٨/١٢ — عدّاد دقيقتين + سطر إجباري + سطر تحذير (نص أحمد بالحرف)
+    var _grace='';
+    if(_techGraceApplies(b)){
+      var _st=_techGraceEnsure(b), _left=(_st+TECH_GRACE_MS)-Date.now(), _on=_left>0;
+      _grace='<div data-tgrace="'+esc(b.key||'')+'" style="margin-top:7px;border-top:1px dashed #3d4654;padding-top:7px">'
+        +'<div style="color:#ef4444;font-weight:900;font-size:12.5px;margin-bottom:4px">إجباري — ابعتي الكروت الآن خلال دقيقتين</div>'
+        +'<div data-tgrace-num style="font-weight:900;font-size:21px;letter-spacing:1px;color:'+(_on?'#fbbf24':'#ef4444')+'">'+(_on?'\u23F3 ':'\u23F0 ')+_techGraceFmt(Math.abs(_left))+'</div>'
+        +'</div>';
+    }
+    return '<div style="'+rowStyle+'"><div style="font-size:13.5px;line-height:1.75"><b style="color:#ffffff;font-weight:800;font-size:14px">'+esc(b.name)+'</b><br><span style="color:#c2cad6">'+b.cases.length+' حالة — '+esc(b.day)+'</span>'+_grace+'</div>'
       +'<div style="display:flex;gap:6px"><button style="'+btn+'" onclick="_techCardSend(\''+esc(b.name).replace(/'/g,'')+'\',\''+esc(b.day)+'\')">كارت الفني</button></div></div>';
   });
   const recs=_notifSection('💵 مقبوضات عملاء','#22c55e',all.recs,function(b){
@@ -13407,10 +13457,11 @@ function _notifGateShow(){
   el.innerHTML='<div style="background:#12151b;border:1px solid #333;border-radius:14px;max-width:720px;width:100%;max-height:90vh;overflow:auto;padding:16px">'
     +'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px">'
     +'<div style="font-size:15px;font-weight:800;color:'+(_empty?'#22c55e':'#fbbf24')+'">'+(_empty?'✅ مفيش إشعارات مستنية':'📨 إشعارات مستنية')+'</div>'
-    +((_notifIsAdmin()||_empty)?'<button onclick="_notifGateClose()" style="background:#1b1f27;border:1px solid #444;color:#c7cdd6;border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12px;cursor:pointer;white-space:nowrap">✕ إغلاق</button>':'')
+    +((_notifIsAdmin()||_empty||_notifDueCount()<=0)?'<button onclick="_notifGateClose()" style="background:#1b1f27;border:1px solid #444;color:#c7cdd6;border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12px;cursor:pointer;white-space:nowrap">✕ إغلاق</button>':'')
     +'</div>'
     +(_empty?'':('<div style="font-size:12px;color:#c2cad6;margin-bottom:6px">'+all.total+' بند. '+(_notifIsAdmin()?'للمراجعة — تقدر تقفلها وتكمل شغلك.':'لازم تبعت الإشعار لكل واحد قبل أي إدخال جديد.')+'</div>'))
     +(_empty?('<div style="text-align:center;padding:26px 10px 14px"><div style="font-size:46px;margin-bottom:10px">✅</div><div style="font-size:15px;font-weight:900;color:#22c55e;margin-bottom:6px">كله تمام — مفيش إشعارات مستنية</div><div style="font-size:12.5px;color:#c2cad6;line-height:1.9">مفيش حالات أو حركات محتاجة إرسال دلوقتي.<br>أي حاجة جديدة هتظهر هنا لوحدها.</div></div>'):(docs+techs+recs+purs+proofs))+'</div>';
+  try{ _techGraceStartTick(); }catch(e){}
   // FIX #GATE-ESC (٢٦ ديسمبر): زرار Esc يقفل البوابة لما يكون مسموح (أدمن أو البوابة فاضية)
   try{
     if(!window._notifEscBound){
@@ -13419,7 +13470,7 @@ function _notifGateShow(){
         if(ev&&(ev.key==='Escape'||ev.key==='Esc')){
           var g=document.getElementById('plp-notif-gate'); if(!g) return;
           var _t=(_notifAllCache&&_notifAllCache.total)||0;
-          if(_notifIsAdmin()||!_t){ try{ _notifGateClose(); }catch(e){} }
+          if(_notifIsAdmin()||!_t||_notifDueCount()<=0){ try{ _notifGateClose(); }catch(e){} }
         }
       });
     }
@@ -14032,7 +14083,12 @@ function _gatesCheck(){
     // قبل كده كانت البوابة بتتقفل على بسمة بمجرد وجود أي بند حتى لو مش مستحق — فكانت بتتحبس
     // من أول ما حالة تتأرشف. دلوقتي بسمة تشوف البوابة بس لما يبقى فيه بند مستحق فعلاً؛
     // الأدمن زي ما هو بيشوف كل حاجة للمراجعة.
-    if(!_adm && _notifDueCount()<=0){ _notifGateHide(); return; }
+    if(!_adm && _notifDueCount()<=0){
+      // u20261229-111: مفيش حجب بس فيه عدّاد شغال → البوابة تفضل ظاهرة، ولو قفلتها تفضل مقفولة لحد ما الوقت يخلص
+      if(_notifSig(all)===_notifGateDismissedSig){ _notifGateHide(); return; }
+      if(_techGraceCount(all&&all.techs)<=0){ _notifGateHide(); return; }
+      _notifGateShow(); return;
+    }
     _notifGateShow(); return;
   }
   _notifGateDismissedSig=null;
@@ -31646,7 +31702,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261227-110';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261229-111';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
