@@ -31702,7 +31702,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261229-111';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261229-112';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -32926,6 +32926,10 @@ window._plpShareImg=function(dataUrl, name, phone){
   function render(){
     if(reasonOpen()) return;
     if(isAdmin() && !FORCED){ hide(); hideWarn(); return; }
+    // ===== u20261229-112 (قرار أحمد ٢٩/١٢ ٤:٠٨م: «افتح اللوك على المشاكل دايماً») =====
+    // شاشة المشاكل بقت عرض بس: ما بتفتحش لوحدها كطبقة قافلة، وما بتحجبش أي حفظ.
+    // بتتفتح من زرار «⚠️ مشاكل» (force) أو من _issuesGate.show()، والعدّاد شغال زي ما هو.
+    if(!FORCED){ hide(); hideWarn(); renderFab(); return; }
     var st=myState();
     // u20261227-109 (تعليمات أحمد ٢٩/١٢): شاشة المشاكل بتعرض كل البنود غير المتحلة (٧)،
     // لكن التوقيت (٢٤ ساعة + ساعة إنذار + قفل) بيتحسب من البنود اللي بتحجب فعلاً بس.
@@ -32943,23 +32947,11 @@ window._plpShareImg=function(dataUrl, name, phone){
       _lc = _dl + GATE_WARN_MS();
     }
     if(_lc) st = Object.assign({}, st, {lastChanceUntil:_lc, deferUntil:_du});
-    var mode=null;
-    if(st.state==='locked' || st.state==='pending') mode=(st.state==='pending')?'pending':'locked';
-    else if(_lc && Date.now()>=_lc) mode='locknow';
-    else if(_lc && Date.now()>=_dl) mode='lastchance';
-    else if(_du && Date.now()<_du) mode='deferred';
-    else if(needList.length) mode='open';
-    // فتحها بنفسه من زرار «⚠️ مشاكل» = يشوف كل البنود غير المتحلة حتى لو مفيش حاجة بتحجب
-    if(!mode && FORCED && list.length) mode='open';
-    if(!blockList.length && DISMISSED){ hide(); hideWarn(); return; }
-    if(!mode){ hide(); hideWarn(); return; }
-
-    if(mode==='deferred'){ hide(); showWarn('deferred', st); return; }
-    if(mode==='lastchance'){ showWarn('lastchance', st); renderGate('lastchance', list, st); return; }
-    if(mode==='locknow'){ doLock(st); mode='locked'; }
-
-    if(mode==='pending'){ renderGate('pending', list, st); return; }
-    if(mode==='locked'){ renderGate('locked', list, st); return; }
+    // u20261229-112: الوضع بقى «عرض» دايماً — مفيش قفل تلقائي (locknow/doLock)، ومفيش «فرصة أخيرة»،
+    // ومفيش «مستني موافقة» بيقفل الشغل. البنود بتفضل ظاهرة والعدّاد شغال.
+    hideWarn();
+    var mode='open';
+    if(!list.length){ hide(); return; }
     renderGate('open', list, st);
   }
 
@@ -32986,7 +32978,7 @@ window._plpShareImg=function(dataUrl, name, phone){
       head='<div style="font-size:34px;text-align:center">⚠️</div>'
         +'<div style="font-size:16px;font-weight:900;color:#fbbf24;text-align:center;margin:8px 0 4px">مشاكل مفتوحة محتاجة ردك</div>'
         +'<div style="font-size:13px;color:#c2cad6;text-align:center;line-height:1.9;margin-bottom:14px">فيه مشاكل بتأثر على السيستم، ولازم تتحل. كل مشكلة بند لوحده تحت.</div>'
-        +(!openItems({need:true}).length?'<div style="text-align:center;margin-bottom:12px"><button onclick="try{window._issuesGate.dismiss()}catch(e){}" style="background:#1b1f27;border:1px solid #3d4654;color:#c2cad6;border-radius:10px;padding:8px 16px;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer">✕ رجوع للشغل</button></div>':'');
+        +'<div style="text-align:center;margin-bottom:12px"><button onclick="try{window._issuesGate.dismiss()}catch(e){}" style="background:#1b1f27;border:1px solid #3d4654;color:#c2cad6;border-radius:10px;padding:8px 16px;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer">✕ رجوع للشغل</button></div>';
     }
     var html='<div style="max-width:560px;width:100%;background:#12151b;border:1px solid '+(mode==='locked'?'#ef4444':(mode==='pending'?'#fbbf24':'#c9a84c'))+';border-radius:16px;padding:18px;color:#eef2f7">'+head;
     if(mode!=='pending'){
@@ -33248,7 +33240,7 @@ window._plpShareImg=function(dataUrl, name, phone){
     if(ADMINVIEW) setTimeout(function(){ renderPanel(); },1500);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
-  function dismiss(){ DISMISSED=true; hide(); }
+  function dismiss(){ DISMISSED=true; FORCED=false; hide(); hideWarn(); }
   window._issuesGate={show:render,hide:hide,dismiss:dismiss,act:act,adminAct:adminAct,force:function(){ FORCED=true; render(); renderFab(); },pick:function(){return {items:openItems(),state:myState()};},
                       isOpen:function(){ return !!document.getElementById(GATE_ID); },
                       locked:lockedList, unlock:unlock, panel:renderPanel};
