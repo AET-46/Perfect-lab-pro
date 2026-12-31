@@ -12753,6 +12753,20 @@ function doArchive(){
     toast('الحالة مش موجودة في القايمة دلوقتي — اعمل تحديث للصفحة وجرّب تاني (مفيش أي حاجة اتغيرت)','err');
     closeOv('ov-ta'); return;
   }
+  // u20261231-114 (قرار أحمد ٣١/١٢): ممنوع أرشفة صف اتأرشف خلاص — الحارس بيبص على sourceId في الأرشيف
+  {
+    const _arcSrcIds=new Set((arc||[]).map(function(x){ return x&&x.sourceId; }).filter(Boolean));
+    const _already=moving.filter(function(r){ return r&&_arcSrcIds.has(r.id); });
+    if(_already.length){
+      moving=moving.filter(function(r){ return !_arcSrcIds.has(r.id); });
+      if(!moving.length){
+        try{ logActivity('archive.move.dup.blocked',{count:_already.length,caseId:_already[0].caseId||'',client:_already[0].client||'-',note:'الصف متأرشف خلاص — اتمنع النقل التاني'}); }catch(e){}
+        toast('الحالة دي اتأرشفت خلاص — مفيش داعي تنقليها تاني، بنحدّث الصفحة','err');
+        closeOv('ov-ta'); try{ renderPage2(_taSrc); }catch(e){}
+        return;
+      }
+    }
+  }
   const _arcBefore=arc.length;   // FIX #ATOMIC-ARCHIVE (u20261226-39): عدد صفوف الأرشيف قبل الإضافة
   const _arcTs=Date.now();
   // FIX #PART-INV: رقم فاتورة الحالة بيتشارك بين أصناف نفس الحالة (الصف الأول هو الأصل)
@@ -12827,8 +12841,25 @@ function doArchive(){
     DB._c['archive']=arc;
     try{ localStorage.setItem('plp_archive', JSON.stringify(arc)); }catch(e){}
     try{
-      if(_srcStore==='dafter'){ _dafterRowWrite(newSrc,_taIds); }
-      else { _listRowWrite(_srcStore,newSrc,_taIds); }
+      var _rmP = (_srcStore==='dafter') ? _dafterRowWrite(newSrc,_taIds) : _listRowWrite(_srcStore,newSrc,_taIds);
+      // u20261231-114: نتأكد إن صف المصدر اتشال فعلاً — لو لسه موجود ننبّه بدل ما نسكت
+      try{
+        Promise.resolve(_rmP).then(function(){
+          try{
+            _fbRTDB.ref('data/shared/'+_srcStore).once('value').then(function(sn){
+              var cur=sn.val()||{};
+              var still=_taIds.filter(function(id){
+                if(Array.isArray(cur)) return cur.some(function(r){ return r&&r.id===id; });
+                return cur[id]!==undefined && cur[id]!==null;
+              });
+              if(still.length){
+                try{ logActivity('archive.src.remove.failed',{count:still.length,store:_srcStore,note:'اتأرشف بس صف المصدر لسه موجود: '+still.join(', ')}); }catch(e){}
+                try{ toast('⚠️ الحالة اتأرشفت بس صفها لسه في '+(_srcStore==='dafter'?'الدفتر':'البروفه')+' — اعمل تحديث للصفحة','err'); }catch(e){}
+              }
+            }).catch(function(){});
+          }catch(e){}
+        });
+      }catch(e){}
     }catch(e){ console.warn('archive src remove',e); }
     DB._c[_srcStore]=newSrc;
     try{ localStorage.setItem('plp_'+_srcStore, JSON.stringify(newSrc)); }catch(e){}
@@ -31712,7 +31743,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261231-113';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261231-114';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
