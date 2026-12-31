@@ -14557,6 +14557,15 @@ function _finNoticeDocHTML(tr,cl,li,c){
 // FIX #FIN-CARD2 (٢٦ ديسمبر): «كارت 2» = التصميم المعتمد للحركة المالية — نفس هيئة كارت الفاتورة
 // (هيدر + لوجو في بلوك أبيض + شبكة صفوف + بلوك فلوس) بلون بنفسجي، وفوقه: طريقة الدفع · المستحق قبل ·
 // المدفوع · الباقي، وبعده آخر ٥ حركات بالمستلم وطريقة الدفع. نفس الأرقام بالحرف.
+// u20261231-113: اسم الصف في كارت الحركة = اسم الدكتور، والمحصّل ملاحظة جانبية (قرار أحمد ٣١/١٢)
+function _finRowName(t){
+  try{
+    var nm=String((t&&t.accName)||'').trim()||'—';
+    var rc=String((t&&t.receiver)||'').trim();
+    if(rc && rc!==nm) nm+=' — تحصيل: '+rc;
+    return nm;
+  }catch(e){ return (t&&t.accName)||'—'; }
+}
 function _finCardSend(tr){
   if(!tr){ toast('مفيش حركة','err'); return; }
   const ts=DB.get('trSetup')||{}, c=ts.cur||'ج.م';
@@ -14567,11 +14576,12 @@ function _finCardSend(tr){
   const amt=+tr.amount||0;
   let after=0; try{ after=_clientAccountSummary(cl.id||tr.accName,'',tr.date||'').totalDebt; }catch(e){}
   const before=isIn?(after+amt):(after-amt);
-  const recent=(DB.get('treasury')||[]).filter(function(t){ return t&&!t.isTransfer&&_matchClientTreasury(t,cl.id||tr.accName,tr.accName); })
+  // u20261231-113: التسوية العكسية مش جزء من «آخر الحركات» اللي بتتعرض (عرض بس — المجاميع من _clientAccountSummary زي ما هي)
+  const recent=(DB.get('treasury')||[]).filter(function(t){ return t&&!t.isTransfer&&!t.isReversal&&_matchClientTreasury(t,cl.id||tr.accName,tr.accName); })
     .sort(function(a,b){ return (b.date||'').localeCompare(a.date||'')||(+b.num||0)-(+a.num||0); }).slice(0,5);
   const rows=recent.map(function(t){
     const box=boxLabel[t.box]||t.box||'كاش';
-    return {caseNo:'T-'+String(t.num||''), patient:(t.receiver||t.accName||'—'),
+    return {caseNo:'T-'+String(t.num||''), patient:_finRowName(t),
       product:(t.type==='in'?'قبض':'صرف')+' · '+box, qty:1, price:+t.amount||0, total:+t.amount||0};
   });
   // u20261227-79: الرصيد السالب ما يتكتبش كأنه مستحق — الخانة بتاخد وصفها الصح
@@ -27991,11 +28001,11 @@ function _chatPostTreasuryCard(trId){
     var amt=+tr.amount||0;
     var after0=0; try{ after0=_clientAccountSummary(cl.id||tr.accName,'',tr.date||'').totalDebt; }catch(e){}
     var before0=isIn?(after0+amt):(after0-amt);
-    var recent0=(DB.get('treasury')||[]).filter(function(t){ return t&&!t.isTransfer&&_matchClientTreasury(t,cl.id||tr.accName,tr.accName); })
+    var recent0=(DB.get('treasury')||[]).filter(function(t){ return t&&!t.isTransfer&&!t.isReversal&&_matchClientTreasury(t,cl.id||tr.accName,tr.accName); })
       .sort(function(a,b){ return (b.date||'').localeCompare(a.date||'')||(+b.num||0)-(+a.num||0); }).slice(0,5);
     var rows0=recent0.map(function(t){
       var box=boxLabel[t.box]||t.box||'كاش';
-      return {caseNo:'T-'+String(t.num||''), patient:(t.receiver||t.accName||'—'),
+      return {caseNo:'T-'+String(t.num||''), patient:_finRowName(t),
         product:(t.type==='in'?'قبض':'صرف')+' · '+box, qty:1, price:+t.amount||0, total:+t.amount||0};
     });
     var _bNeg=(before0<-0.005), _aNeg=(after0<-0.005);
@@ -31702,7 +31712,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261229-112';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261231-113';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
