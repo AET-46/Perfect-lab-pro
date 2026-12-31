@@ -27839,8 +27839,10 @@ var _cardFlushTimer=null;
 function _chatRoomRef(room,path){ return _fbRTDB.ref('support/threads/'+room+'/'+path); }
 function _chatPruneRoom(room){
   try{
-    _fbRTDB.ref('support/threads/'+room+'/messages').limitToFirst(260).once('value',function(s){
+    _fbRTDB.ref('support/threads/'+room+'/messages').once('value',function(s){
       var v=s.val()||{}; var keys=Object.keys(v); if(keys.length<=200) return;
+      // u20261231-115: نحذف الأقدم بالميعاد — الترتيب بالمفتاح كان بيمسح أحدث رسايل hex
+      keys.sort(function(a,b){ return ((v[a]||{}).ts||0)-((v[b]||{}).ts||0); });
       keys.slice(0,keys.length-200).forEach(function(k){ try{ _chatRoomRef(room,'messages/'+k).remove().catch(function(){}); }catch(e){} });
     });
   }catch(e){}
@@ -31712,7 +31714,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261231-113';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261231-115';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -32406,10 +32408,13 @@ window._plpShareImg=function(dataUrl, name, phone){
 
   function loadThread(){
     if(!threadKey) return;
-    threadOf().child('messages').limitToLast(30).on('value',function(s){
+    // u20261231-115: القراءة كلها ثم آخر ٣٠ بالميعاد — limitToLast(30) كان بيرتب بالمفتاح
+    // (بادئات m_/c_/b_/q_ + hex/base36) فكانت رسايل الإدارة الجديدة بتقع بره النافذة
+    threadOf().child('messages').on('value',function(s){
       var v=s.val()||{}; var arr=[];
       Object.keys(v).forEach(function(k){ var m=v[k]; if(m&&typeof m==='object'){ m.id=m.id||k; arr.push(m); } });
       arr.sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
+      if(arr.length>30) arr=arr.slice(arr.length-30);
       msgs=arr; render(); refreshBadge(); try{ staffPing(); }catch(e){}
       // u20261227-62: لو آخر رسالة في غرفة الإدارة جاية من موظف — الرد بيرجع لغرفته
       try{
