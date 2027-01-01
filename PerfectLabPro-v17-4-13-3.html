@@ -673,16 +673,21 @@ body.theme-glass .cat-tabs{background:rgba(37,99,235,.07);border-color:rgba(37,9
 .login-hint{margin-top:16px;font-size:10px;color:var(--text3)}
 /* u20261231-118: شاشة قصيرة أو كيبورد مفتوح — كارت الدخول يصغّر عشان زرار «دخول» يفضل في المتناول */
 @media (max-height:820px){
-  .login-box{padding:16px 18px 16px;border-radius:18px}
-  .login-logo{padding:2px 0 6px !important}
-  .login-logo>div:first-child>div:first-child{width:38px !important;height:38px !important;font-size:21px !important}
-  .login-logo>div:first-child>div:last-child>div:first-child{font-size:19px !important}
-  .login-sub{margin-top:4px !important;margin-bottom:8px !important}
-  .login-field{margin-bottom:8px}
-  .login-field input{padding:9px 12px}
-  .login-err{min-height:16px;margin-bottom:6px}
-  .login-btn{padding:11px}
-  .login-hint{margin-top:10px}
+  .login-box{padding:14px 16px 12px;border-radius:16px}
+  .login-logo{padding:0 0 4px !important}
+  .login-logo>div:first-child{gap:9px !important;margin-bottom:5px !important}
+  .login-logo>div:first-child>div:first-child{width:34px !important;height:34px !important;font-size:19px !important;border-radius:11px !important}
+  .login-logo>div:first-child>div:last-child>div:first-child{font-size:17px !important}
+  .login-logo>div:first-child>div:last-child>div:last-child{font-size:11px !important;letter-spacing:1.5px !important}
+  .login-sub{margin-top:2px !important;margin-bottom:6px !important;font-size:9px !important}
+  .login-field{margin-bottom:7px}
+  .login-field label{margin-bottom:4px}
+  .login-field input{padding:8px 12px}
+  .login-err{min-height:0;margin-bottom:4px}
+  #login-err:not(:empty){padding:6px 9px;margin:0 0 7px}
+  .login-btn{padding:10px}
+  .login-hint{margin-top:8px}
+  #login-form>div:last-child{margin-top:8px !important}
 }
 .user-chip{cursor:pointer;position:relative}
 .user-menu{position:absolute;top:calc(100% + 8px);right:0;left:auto;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:6px;min-width:160px;max-width:calc(100vw - 24px);box-shadow:0 8px 24px rgba(0,0,0,.4);z-index:500;display:none}
@@ -1120,9 +1125,6 @@ body.theme-glass .ph h2{color:var(--blue2)}
     </div>
     <div class="login-sub" style="margin-top:10px;font-size:10px;letter-spacing:2px;color:rgba(201,168,76,0.45);font-weight:600;margin-bottom:4px">نظام إدارة مختبرات الأسنان</div>
 
-    <!-- u20261231-120: رسالة الخطأ فوق الكارت — مش تحت، عشان تبان والكيبورد مفتوح -->
-    <div class="login-err" id="login-err"></div>
-
     <!-- FIX #51: loading indicator shown while Firebase authenticates -->
     <div id="app-loading" style="display:none;text-align:center;padding:24px 0;color:var(--text3)">
       <div style="font-size:28px;animation:spin 1.2s linear infinite;display:inline-block">⚙️</div>
@@ -1142,6 +1144,8 @@ body.theme-glass .ph h2{color:var(--blue2)}
         <input type="password" id="login-pass" placeholder="••••••••"
           onkeydown="if(event.key==='Enter')doLogin()">
       </div>
+      <!-- u20261231-121: رسالة الخطأ وسط الكارت — بين الباسورد والزرار -->
+      <div class="login-err" id="login-err"></div>
       <button class="login-btn" onclick="doLogin()">🔓 دخول</button>
       <div style="margin-top:12px;font-size:11px">
         <span style="color:var(--text3)">أول مرة؟ </span>
@@ -31750,7 +31754,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261231-120';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261231-121';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -33517,8 +33521,18 @@ window._plpShareImg=function(dataUrl, name, phone){
     e._plpErrWatch=1;
     var go=function(){
       if(!String(e.textContent||'').trim()) return;
-      try{ e.scrollIntoView({block:'center',behavior:'smooth'}); }
-      catch(_){ try{ e.scrollIntoView(); }catch(__){} }
+      // u20261231-121: تمرير محسوب يخلي الرسالة في منتصف الشاشة الظاهرة بالظبط
+      try{
+        var sc=document.getElementById('login-screen');
+        if(!sc) return;
+        var r=e.getBoundingClientRect(), lr=sc.getBoundingClientRect();
+        var delta=(r.top+r.height/2)-(lr.top+lr.height/2);
+        var target=sc.scrollTop+delta;
+        if(target<0) target=0;
+        var max=sc.scrollHeight-sc.clientHeight; if(max<0) max=0;
+        if(target>max) target=max;
+        try{ sc.scrollTo({top:target,behavior:'smooth'}); }catch(_){ sc.scrollTop=target; }
+      }catch(_){}
     };
     try{ new MutationObserver(go).observe(e,{childList:true,characterData:true,subtree:true}); }catch(_){}
     e.addEventListener('DOMNodeInserted',go);
