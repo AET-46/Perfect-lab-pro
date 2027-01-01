@@ -1142,6 +1142,36 @@ body.theme-glass .ph h2{color:var(--blue2)}
 </style>
 </head>
 <body class="theme-glass">
+<script>
+/* u20261231-126: الأزرار تشتغل من أول لحظة.
+   الملف كبير (٢.٩ ميجا) ودوال الدخول بتتعرف عند ٨١٪ منه — فقبل كده الضغط كان بيعمل «ولا حاجة».
+   هنا بنحط بدائل مؤقتة بتقول للمستخدم إن السيستم لسه بيحمّل، وأول ما الدوال الحقيقية تتحمّل بتحل مكانها. */
+(function(){
+  function notReady(){
+    var e=document.getElementById('login-err');
+    if(e){ e.textContent='السيستم لسه بيحمّل — استنى ثواني وجرّب تاني \u23f3'; }
+  }
+  window.doLogin=window.doLogin||notReady;
+  window.forgotPassword=window.forgotPassword||notReady;
+  window.showSetup=window.showSetup||notReady;
+  function arm(){
+    var btn=document.querySelector('#login-form button');
+    if(!btn) return;
+    if(typeof window._fbLogin==='function'){ btn.disabled=false; btn.textContent='\ud83d\udd13 \u062f\u062e\u0648\u0644'; return; }
+    btn.disabled=true; btn.textContent='\u23f3 \u062c\u0627\u0631\u064a \u0627\u0644\u062a\u062d\u0645\u064a\u0644\u2026';
+    var t=setInterval(function(){
+      if(typeof window._fbLogin==='function'){
+        clearInterval(t);
+        btn.disabled=false;
+        btn.textContent='\ud83d\udd13 \u062f\u062e\u0648\u0644';
+      }
+    },400);
+    setTimeout(function(){ try{ clearInterval(t); }catch(e){} },120000);
+  }
+  if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded',arm); } else { arm(); }
+})();
+</script>
+
 <!-- ===== LOGIN SCREEN ===== -->
 <div id="login-screen">
   <div class="login-box">
@@ -31833,7 +31863,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261231-125';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261231-126';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
