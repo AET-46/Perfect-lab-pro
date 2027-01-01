@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* u20261231-125: أي خطأ JS يظهر في شريط أحمر فوق الصفحة — ممنوع فشل صامت */
 (function () {
   function show(msg, extra) {
@@ -38182,6 +38182,7 @@ function downloadClientCardDetailedPDF() {
       overlay.style.cssText = 'position:fixed;inset:0;background:rgba(10,12,16,.88);z-index:99998;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:700;text-align:center;padding:20px';
       overlay.textContent = '⏳ جارِ إنشاء ملف PDF...';
       const holder = document.createElement('div');
+      holder.id = 'cc-pdf-holder'; // u20270101-140: عشان نقدر نعرف إن التصدير لسه شغال
       holder.style.cssText = 'position:fixed;top:0;left:0;z-index:99997;width:100%';
       // #FEAT-STATEMENT-A4: عرض بطاقة الكشف بقى عرض A4 حقيقي (210mm) بدل عرض الموبايل الثابت
       holder.innerHTML = '<style>.cc-pdf-wrap *{margin:0;padding:0;box-sizing:border-box;font-family:"Cairo",sans-serif}.cc-pdf-wrap .pp{margin:0 auto 24px;overflow:hidden}</style>' + '<div class="cc-pdf-wrap" style="background:#e8edf5;padding:20px">' + data.pages + '</div>';
@@ -38208,6 +38209,25 @@ function downloadClientCardDetailedPDF() {
       const _vpOld = _metaVp ? _metaVp.getAttribute('content') : null;
       const _STMT_A4_CAPTURE_W = 900; // 794px (210mm) + هامش أمان
       if (_metaVp) _metaVp.setAttribute('content', 'width=' + _STMT_A4_CAPTURE_W + ',initial-scale=1');
+      /* u20270101-140: شبكة أمان — لو التصدير فشل (jsPDF مش محمّل مثلًا) الدالة finish مش بتتنادى،
+         والـ meta بيفضل على width=900 فالصفحة كلها بتترسم مصغّرة لحد ما المستخدم يعمل refresh.
+         المراقب ده بيرجّع الـ meta أول ما يختفي الهولدر (يعني التصدير خلص أو فشل). */
+      try{
+        if (window.__plpVpWatch) clearInterval(window.__plpVpWatch);
+        window.__plpVpWatch = setInterval(function(){
+          try{
+            var mv = document.querySelector('meta[name="viewport"]');
+            if(!mv){ clearInterval(window.__plpVpWatch); window.__plpVpWatch=null; return; }
+            var c = mv.getAttribute('content')||'';
+            if(c.indexOf('width=900')===-1){ clearInterval(window.__plpVpWatch); window.__plpVpWatch=null; return; }
+            if(!document.getElementById('cc-pdf-holder')){
+              if(_vpOld!==null) mv.setAttribute('content', _vpOld);
+              clearInterval(window.__plpVpWatch); window.__plpVpWatch=null;
+            }
+          }catch(_){}
+        }, 2000);
+      }catch(_){}
+
       document.body.appendChild(holder);
       document.body.appendChild(overlay);
       const finish = function () {
@@ -38216,6 +38236,7 @@ function downloadClientCardDetailedPDF() {
         document.documentElement.style.overflowX = _ovHtml;
         document.body.style.overflowX = _ovBody;
         if (_metaVp && _vpOld !== null) _metaVp.setAttribute('content', _vpOld);
+        try{ if (window.__plpVpWatch){ clearInterval(window.__plpVpWatch); window.__plpVpWatch=null; } }catch(_){}
         if (btn) {
           btn.disabled = false;
           btn.textContent = btnOldTxt || '📄 تحميل PDF تفصيلي';
@@ -42103,7 +42124,7 @@ window._goPage_prospects = function (p) {
 <script>(function () {
   'use strict';
 
-  var PLP_BUILD = 'u20270101-139'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20270101-140'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000; // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000; // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000; // أقل مدة بين فحصين متتاليين
@@ -44995,7 +45016,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
     if (location.protocol !== 'https:') return;
     window.addEventListener('load', function () {
       setTimeout(function () {
-        navigator.serviceWorker.register('sw.js').catch(function (e) {
+        navigator.serviceWorker.register('sw.js?v='+encodeURIComponent('u20270101-140')).catch(function (e) {
           try {
             console.warn('sw register:', e && e.message);
           } catch (_) {}
@@ -45157,20 +45178,10 @@ window._plpShareImg = function (dataUrl, name, phone) {
     else if(!b.disabled || b.textContent!=='جاري التحميل…'){ b.disabled=true; b.textContent='جاري التحميل…'; }
   },350);
   setTimeout(function(){ try{ clearInterval(t); }catch(_){} },180000);
-  function onErr(e){
-    try{
-      var now=Date.now(); if(now-lastMsg<4000) return;
-      if(!visible()) return;
-      lastMsg=now;
-      var er=e&&e.error||null;
-      if(!er && e && e.message){ er={name:'Error',message:e.message,stack:'',file:e.filename||'',line:e.lineno||0}; }
-      if(!er && e && e.reason){ er=e.reason; }
-      msg('حصل خطأ، جرّب تحدّث الصفحة', true, er);
-    }catch(_){}
-  }
-  window.addEventListener('error', onErr, true);
-  window.addEventListener('unhandledrejection', onErr);
-  // لو الدخول لسه مش جاهز بعد 20 ثانية: اكتب السبب على الشاشة
+  /* u20270101-140: ممنوع نعلن خطأ لمجرد إن التحميل بطيء. الأخطاء العابرة بتتسجل في __plpErrs
+     (اللي بيلتقطها السكربت اللي فوق) وبس، ومش بتظهر على الشاشة. الخطأ بيظهر في حالتين بس:
+     محاولة الدخول نفسها فشلت، أو التحميل واقف بقاله ٦٠ ثانية. */
+  // لو الدخول لسه مش جاهز بعد 60 ثانية: اكتب السبب بهدوء على الشاشة (مش قبل كده)
   setTimeout(function(){
     try{
       if(typeof window._fbLogin==='function') return;
@@ -45179,7 +45190,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
       if(e.getAttribute('data-diag')==='1') return;
       e.setAttribute('data-diag','1');
       e.textContent='';
-      e.appendChild(document.createTextNode('الدخول مش جاهز على الجهاز ده — التفاصيل:'));
+      e.appendChild(document.createTextNode('التحميل واقف على الجهاز ده — التفاصيل:'));
       e.appendChild(small(diag()));
       var b=document.createElement('button');
       b.type='button'; b.textContent='تحديث الصفحة';
@@ -45187,10 +45198,41 @@ window._plpShareImg = function (dataUrl, name, phone) {
       b.onclick=function(){ try{ location.reload(); }catch(_){} };
       e.appendChild(b);
     }catch(_){}
-  },20000);
+  },60000);
   // رسالة الخطأ تحت الزرار زي البوابة بالحرف
   try{ var f=document.getElementById('login-form'), eb=errBox();
     if(f&&eb&&eb.parentNode===f) f.appendChild(eb); }catch(_){}
+})();</script>
+<script>/* u20270101-140: كسر الكاش — لو النسخة المنشورة غير المدمجة في الصفحة، reload مرة واحدة بس */
+(function(){
+  var BUILD='u20270101-140';
+  var KEY='plp_vchk_';
+  function tried(v){ try{ return sessionStorage.getItem(KEY+v)==='1'; }catch(e){ return false; } }
+  function mark(v){ try{ sessionStorage.setItem(KEY+v,'1'); }catch(e){} }
+  function bust(remote){
+    try{
+      var u=location.pathname+'?v='+encodeURIComponent(remote||String(Date.now()))+'&n='+Date.now().toString(36)+Math.random().toString(36).slice(2,7)+(location.hash||'');
+      location.replace(u);
+    }catch(e){ try{ location.reload(); }catch(_){} }
+  }
+  function check(){
+    try{
+      if(!window.fetch) return;
+      var url='version.json?v='+encodeURIComponent(BUILD)+'&n='+Date.now().toString(36);
+      fetch(url,{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+        try{
+          var remote=j&&j.build;
+          if(!remote||remote===BUILD) return;
+          if(tried(remote)) return;
+          mark(remote);
+          setTimeout(function(){ bust(remote); },1200);
+        }catch(_){}
+      })['catch'](function(){});
+    }catch(e){}
+  }
+  function go(){ setTimeout(check,800); }
+  if(document.readyState==='complete') go();
+  else window.addEventListener('load',go);
 })();</script>
 </body>
 </html>
