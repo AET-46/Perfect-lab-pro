@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B0B0D">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Perfect Lab">
+<title>Perfect Lab Pro — تسجيل الدخول</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%;background:#06070a;color:#F2F3F7;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+#login-screen{position:fixed;inset:0;padding:16px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;background:radial-gradient(125% 85% at 50% -12%,#1d1708 0%,#0b0c11 46%,#06070a 100%)}
+.login-box{position:relative;margin:auto;width:100%;max-width:360px;padding:26px 22px 20px;border-radius:24px;background:linear-gradient(180deg,rgba(21,22,28,.96),rgba(10,11,15,.985));border:1px solid rgba(252,214,9,.34);box-shadow:0 30px 70px rgba(0,0,0,.78),inset 0 1px 0 rgba(255,255,255,.05);text-align:center}
+.login-box::before{content:"";position:absolute;top:0;left:15%;right:15%;height:1px;background:linear-gradient(90deg,transparent,rgba(230,203,119,.9),transparent)}
+.login-logo{display:flex;flex-direction:column;align-items:center;gap:4px;line-height:1}
+.logo-mark{width:56px;height:56px;display:block}
+.logo-word{font-size:19px;font-weight:900;letter-spacing:.6px;color:#FCD609;direction:ltr;line-height:1.15}
+.logo-sub{font-size:10px;font-weight:700;letter-spacing:2.4px;color:rgba(255,255,255,.68);text-transform:uppercase;direction:ltr}
+.plp-pill{display:block;width:fit-content;margin:12px auto 16px;background:#fff;color:#1A1B1C;font-size:15px;font-weight:800;padding:8px 26px;border-radius:999px;box-shadow:0 3px 12px rgba(0,0,0,.45)}
+.login-field{margin:0 0 12px;text-align:right}
+.login-field label{display:block;font-size:11px;font-weight:700;color:#E8E8E8;margin:0 0 6px}
+.login-field input{display:block;width:100%;background:#fff;border:2px solid #FCD609;border-radius:12px;padding:12px 14px;font-size:16px;color:#1A1B1C;caret-color:#1A1B1C;box-shadow:0 2px 10px rgba(0,0,0,.45);font-family:inherit}
+.login-field input:focus{outline:none;box-shadow:0 0 0 4px rgba(252,214,9,.2),0 2px 10px rgba(0,0,0,.45)}
+.login-field input::placeholder{color:#8A8A8A;opacity:1}
+.login-btn{display:block;width:100%;background:#FCD609;color:#1A1B1C;font-weight:900;font-size:17px;border:0;border-radius:12px;padding:13px;margin:4px 0 0;box-shadow:0 6px 16px rgba(0,0,0,.45);white-space:nowrap;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.login-btn:hover{background:#FFE24A}
+.login-btn:active{transform:translateY(1px)}
+.login-err{color:#FF6B6B;font-size:13px;font-weight:600;margin:8px 0 0;text-align:center;line-height:1.5;background:rgba(255,107,107,.12);border:1px solid rgba(255,107,107,.45);border-radius:10px;padding:8px 10px}
+.login-err:empty{display:none;padding:0;margin:0;border:0}
+.diag{font-size:9px;line-height:1.4;opacity:.85;direction:ltr;text-align:left;margin:6px 2px 0;word-break:break-word;font-family:ui-monospace,monospace;max-height:66px;overflow:auto}
+.retry-btn{display:block;margin:8px auto 0;background:#FCD609;color:#1A1B1C;border:0;border-radius:8px;padding:7px 16px;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer}
+@media (max-height:720px){#login-screen{padding:10px}.login-box{padding:16px 18px 14px;max-width:340px}.logo-mark{width:44px;height:44px}.plp-pill{margin:8px auto 10px;padding:6px 20px;font-size:14px}.login-field label{margin:0 0 4px}.login-field input{padding:10px 12px}.login-btn{padding:11px}}
+@media (max-height:560px){.login-box{padding:12px 16px 10px}.logo-mark{width:36px;height:36px}.logo-word{font-size:16px}.plp-pill{margin:6px auto 8px;padding:5px 18px;font-size:13px}.login-field{margin:0 0 8px}.login-field input{padding:8px 10px}.login-btn{padding:10px}}
+@media (max-width:359px){#login-screen{padding:8px}.login-box{padding:14px 12px 12px;max-width:100%}.login-field input{font-size:15px;padding:9px 10px}.login-btn{font-size:15px;padding:11px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script>window.__plpErrs = [];
+(function () {
+  function r(e) {
+    try {
+      window.__plpErrs.push({
+        name: e && e.name || 'Error',
+        message: (e && e.message) !== undefined ? String(e.message) : String(e || ''),
+        file: e && e.filename || '',
+        line: e && e.lineno || 0
+      });
+      if (window.__plpErrs.length > 10) window.__plpErrs.shift();
+    } catch (_) {}
+  }
+  window.addEventListener('error', function (ev) {
+    if (ev && ev.target && ev.target !== window && ev.target.tagName) return;
+    r(ev && ev.error ? ev.error : {
+      name: 'Error',
+      message: ev && ev.message,
+      filename: ev && ev.filename,
+      lineno: ev && ev.lineno
+    });
+  }, true);
+  window.addEventListener('unhandledrejection', function (ev) {
+    var x = ev && ev.reason;
+    r(x && typeof x === 'object' ? x : {
+      name: 'PromiseRejection',
+      message: String(x || '')
+    });
+  });
+})();</script>
+</head>
+<body>
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo" aria-label="perfect dental lab">
+      <svg class="logo-mark" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M21 10c-7.2 0-12 5.4-12 12.8 0 6.8 2.8 11.4 4.2 17.6 1 4.4 2.1 13.6 6.4 13.6 3.5 0 4.3-8.1 6.3-13.2.8-2 2.2-3.3 6.1-3.3s5.3 1.3 6.1 3.3c2 5.1 2.8 13.2 6.3 13.2 4.3 0 5.4-9.2 6.4-13.6 1.4-6.2 4.2-10.8 4.2-17.6C55 15.4 50.2 10 43 10c-4.5 0-7.7 2.2-11 2.2S25.5 10 21 10Z" stroke="#FCD609" stroke-width="3.2" stroke-linejoin="round" fill="rgba(252,214,9,.12)"/>
+        <path d="M22 21c1.8-2.2 4.6-3.2 7.5-2.6" stroke="#FFE45C" stroke-width="2.6" stroke-linecap="round"/>
+      </svg>
+      <div class="logo-word">PERFECT</div>
+      <div class="logo-sub">Dental Lab</div>
+    </div>
+    <div class="plp-pill">السيستم</div>
+    <div id="login-form">
+      <div class="login-field">
+        <label for="login-user">اسم المستخدم</label>
+        <input type="text" id="login-user" placeholder="أدخل اسم المستخدم" autocomplete="username">
+      </div>
+      <div class="login-field">
+        <label for="login-pass">كلمة المرور</label>
+        <input type="password" id="login-pass" placeholder="••••••••" autocomplete="current-password">
+      </div>
+      <button type="button" class="login-btn" id="login-btn">دخول</button>
+      <div class="login-err" id="login-err" role="alert" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+
+<script id="plp-vchk" data-build="u20270101-146">/* u20270101-146: فحص نسخة مرة واحدة بكسر كاش + عدّاد في اللينك — ممنوع لف */
+(function () {
+  var B = (document.getElementById('plp-vchk') || {}).getAttribute ? document.getElementById('plp-vchk').getAttribute('data-build') : '';
+  function tries() {
+    var m = /[?&]r=(\d+)/.exec(location.search);
+    return m ? +m[1] : 0;
+  }
+  function stop(v) {
+    try {
+      var e = document.getElementById('login-err');
+      if (e && (!e.textContent || e.textContent.indexOf('تحديث') < 0)) {
+        e.textContent = 'النسخة على الجهاز قديمة — اضغط «تحديث الصفحة»';
+        e.style.display = 'block';
+      }
+    } catch (_) {}
+    try {
+      console.warn('vchk stop build=' + B + ' remote=' + v);
+    } catch (_) {}
+  }
+  function bust(r) {
+    try {
+      var n = tries();
+      if (n >= 2) {
+        stop(r);
+        return;
+      }
+      location.replace(location.pathname + '?v=' + encodeURIComponent(r || String(Date.now())) + '&r=' + (n + 1) + '&n=' + Date.now().toString(36) + (location.hash || ''));
+    } catch (e) {
+      try {
+        location.reload();
+      } catch (_) {}
+    }
+  }
+  function chk() {
+    try {
+      if (!window.fetch) return;
+      fetch('version.json?v=' + encodeURIComponent(B) + '&n=' + Date.now().toString(36), {
+        cache: 'no-store'
+      }).then(function (r) {
+        return r.ok ? r.json() : null;
+      }).then(function (j) {
+        try {
+          var v = j && (j.login || j.build);
+          if (!v || v === B) return;
+          setTimeout(function () {
+            bust(v);
+          }, 1200);
+        } catch (_) {}
+      })['catch'](function () {});
+    } catch (e) {}
+  }
+  function go() {
+    setTimeout(chk, 800);
+  }
+  if (document.readyState === 'complete') go();else window.addEventListener('load', go);
+})();</script>
+
+<script>function _regenerator() { /*! regenerator-runtime -- Copyright (c) 2014-present, Facebook, Inc. -- license (MIT): https://github.com/babel/babel/blob/main/packages/babel-helpers/LICENSE */ var r, e, o = "function" == typeof Symbol ? Symbol : {}, n = o.iterator || "@@iterator", a = o.toStringTag || "@@toStringTag"; function i(o, n, a, i) { var u = n && n.prototype instanceof Generator ? n : Generator, f = Object.create(u.prototype); return _regeneratorDefine2(f, "_invoke", function (t, o, n) { var a, i, u, f = 0, p = n || [], y = !1, G = { p: 0, n: 0, v: r, a: l, f: l.bind(r, 4), d: function d(t, e) { return a = t, i = 0, u = r, G.n = e, c; } }; function l(t, o) { for (i = t, u = o, e = 0; !y && f && !n && e < p.length; e++) { var n, a = p[e], l = G.p, F = a[2]; t > 3 ? (n = F === o) && (u = a[(i = a[4]) ? 5 : (i = 3, 3)], a[4] = a[5] = r) : a[0] <= l && ((n = t < 2 && l < a[1]) ? (i = 0, G.v = o, G.n = a[1]) : l < F && (n = t < 3 || a[0] > o || o > F) && (a[4] = t, a[5] = o, G.n = F, i = 0)); } if (n || t > 1) return c; throw y = !0, o; } return function (n, p, F) { if (f > 1) throw TypeError("Generator is already running"); for (y && 1 === p && l(p, F), i = p, u = F; (e = i < 2 ? r : u) || !y;) { a || (i ? (i > 1 && (G.n = i < 3 ? -1 : u), l(i, u)) : G.v = u); try { if (f = 2, a) { if (i || (n = "next"), e = a[n]) { if (!(e = e.call(a, u))) throw TypeError("iterator result is not an object"); if (!e.done) return e; u = e.value, i < 2 && (i = 0); } else 1 === i && (e = a.return) && e.call(a), i < 2 && (u = TypeError("The iterator does not provide a '" + n + "' method"), i = 1); a = r; } else if ((e = (y = G.n < 0) ? u : t.call(o, G)) !== c) break; } catch (t) { a = r, i = 1, u = t; } finally { f = 1; } } return { value: e, done: y }; }; }(o, a, i), !0), f; } var c = {}; function Generator() {} function GeneratorFunction() {} function GeneratorFunctionPrototype() {} e = Object.getPrototypeOf; var u = [][n] ? e(e([][n]())) : (_regeneratorDefine2(e = {}, n, function () { return this; }), e), f = GeneratorFunctionPrototype.prototype = Generator.prototype = Object.create(u); function p(r) { return Object.setPrototypeOf ? Object.setPrototypeOf(r, GeneratorFunctionPrototype) : (r.__proto__ = GeneratorFunctionPrototype, _regeneratorDefine2(r, a, "GeneratorFunction")), r.prototype = Object.create(f), r; } return GeneratorFunction.prototype = GeneratorFunctionPrototype, _regeneratorDefine2(f, "constructor", GeneratorFunctionPrototype), _regeneratorDefine2(GeneratorFunctionPrototype, "constructor", GeneratorFunction), GeneratorFunction.displayName = "GeneratorFunction", _regeneratorDefine2(GeneratorFunctionPrototype, a, "GeneratorFunction"), _regeneratorDefine2(f), _regeneratorDefine2(f, a, "Generator"), _regeneratorDefine2(f, n, function () { return this; }), _regeneratorDefine2(f, "toString", function () { return "[object Generator]"; }), (_regenerator = function _regenerator() { return { w: i, m: p }; })(); }
+function _regeneratorDefine2(e, r, n, t) { var i = Object.defineProperty; try { i({}, "", {}); } catch (e) { i = 0; } _regeneratorDefine2 = function _regeneratorDefine(e, r, n, t) { function o(r, n) { _regeneratorDefine2(e, r, function (e) { return this._invoke(r, n, e); }); } r ? i ? i(e, r, { value: n, enumerable: !t, configurable: !t, writable: !t }) : e[r] = n : (o("next", 0), o("throw", 1), o("return", 2)); }, _regeneratorDefine2(e, r, n, t); }
+function asyncGeneratorStep(n, t, e, r, o, a, c) { try { var i = n[a](c), u = i.value; } catch (n) { return void e(n); } i.done ? t(u) : Promise.resolve(u).then(r, o); }
+function _asyncToGenerator(n) { return function () { var t = this, e = arguments; return new Promise(function (r, o) { var a = n.apply(t, e); function _next(n) { asyncGeneratorStep(a, r, o, _next, _throw, "next", n); } function _throw(n) { asyncGeneratorStep(a, r, o, _next, _throw, "throw", n); } _next(void 0); }); }; }
+(function () {
+  'use strict';
+
+  var MAIN_APP = 'PerfectLabPro-app.html';
+  var BUILD = document.getElementById('plp-vchk') && document.getElementById('plp-vchk').getAttribute('data-build') || 'u20270101-146';
+  var FB_API_KEY = 'AIzaSyC_j5V6H_hrO5DhBIlipBFYks0uZ2vrO3I';
+  var FB_DB_URL = 'https://perfect-lab-25-default-rtdb.europe-west1.firebasedatabase.app';
+  var FB_AUTH_URL = 'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + encodeURIComponent(FB_API_KEY);
+  var K_S = 'plp_session',
+    K_A = 'plp_admin_account',
+    K_T = 'plp_fast_fb_anon',
+    K_RT = 'plp_fast_rt',
+    QUIET_MS = 60000;
+  var busy = false,
+    redirecting = false,
+    stallTimer = null,
+    ctrls = [];
+  function $(id) {
+    return document.getElementById(id);
+  }
+  function errBox() {
+    return $('login-err');
+  }
+  function btn() {
+    return $('login-btn');
+  }
+  function mainUrl() {
+    return MAIN_APP + (location.search || '') + (location.hash || '');
+  }
+  try {
+    var ex = localStorage.getItem(K_S);
+    if (ex) {
+      var p = JSON.parse(ex);
+      if (p && typeof p === 'object' && (p.uid || p.id || p.email)) {
+        if (p.pass) {
+          delete p.pass;
+          localStorage.setItem(K_S, JSON.stringify(p));
+        }
+        location.replace(mainUrl());
+        return;
+      }
+    }
+  } catch (_) {}
+  function isHash(v) {
+    return typeof v === 'string' && /^[0-9a-f]{64}$/i.test(v);
+  }
+  function hashPassword(_x) {
+    return _hashPassword.apply(this, arguments);
+  }
+  function _hashPassword() {
+    _hashPassword = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee(pass) {
+      var b;
+      return _regenerator().w(function (_context) {
+        while (1) switch (_context.n) {
+          case 0:
+            _context.n = 1;
+            return crypto.subtle.digest('SHA-256', new TextEncoder().encode(pass));
+          case 1:
+            b = _context.v;
+            return _context.a(2, Array.from(new Uint8Array(b)).map(function (x) {
+              return x.toString(16).padStart(2, '0');
+            }).join(''));
+        }
+      }, _callee);
+    }));
+    return _hashPassword.apply(this, arguments);
+  }
+  function verifyPassword(_x2, _x3) {
+    return _verifyPassword.apply(this, arguments);
+  }
+  function _verifyPassword() {
+    _verifyPassword = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee2(pass, stored) {
+      var _t, _t2, _t3;
+      return _regenerator().w(function (_context2) {
+        while (1) switch (_context2.n) {
+          case 0:
+            if (stored) {
+              _context2.n = 1;
+              break;
+            }
+            return _context2.a(2, false);
+          case 1:
+            stored = String(stored);
+            if (!isHash(stored)) {
+              _context2.n = 3;
+              break;
+            }
+            _context2.n = 2;
+            return hashPassword(pass);
+          case 2:
+            _t2 = _context2.v;
+            _t3 = stored.toLowerCase();
+            _t = _t2 === _t3;
+            _context2.n = 4;
+            break;
+          case 3:
+            _t = pass === stored;
+          case 4:
+            return _context2.a(2, _t);
+        }
+      }, _callee2);
+    }));
+    return _verifyPassword.apply(this, arguments);
+  }
+  function saveSession(p) {
+    var safe = {
+      id: p.id,
+      uid: p.uid,
+      name: p.name,
+      email: p.email,
+      role: p.role,
+      active: p.active,
+      ph: p.passHash || ''
+    };
+    localStorage.setItem(K_S, JSON.stringify(safe));
+    return safe;
+  }
+  function setMsg(t) {
+    var e = errBox();
+    if (!e) return;
+    e.removeAttribute('data-diag');
+    e.textContent = t || '';
+  }
+  function fmtErr(e) {
+    if (!e) return '';
+    try {
+      return ((e.name || 'Error') + ': ' + (e.message === undefined ? '' : String(e.message)) + (e.file ? ' @' + String(e.file).split('/').pop() + ':' + (e.line || 0) : '')).slice(0, 260);
+    } catch (_) {
+      return 'fmt-fail';
+    }
+  }
+  function diag() {
+    var s = 'mode=fast-rest';
+    try {
+      s += ' | crypto=' + !!(window.crypto && window.crypto.subtle) + ' | online=' + navigator.onLine + ' | rs=' + document.readyState + ' | build=' + BUILD;
+      var e0 = window.__plpErrs && window.__plpErrs[0];
+      if (e0) s += ' | first=' + fmtErr(e0);
+    } catch (_) {
+      s += ' | diag-fail';
+    }
+    return s;
+  }
+  function showDiag(prefix) {
+    var e = errBox();
+    if (!e || e.getAttribute('data-diag') === '1') return;
+    e.setAttribute('data-diag', '1');
+    e.textContent = '';
+    e.appendChild(document.createTextNode(prefix));
+    var d = document.createElement('div');
+    d.className = 'diag';
+    d.textContent = diag();
+    e.appendChild(d);
+    var rb = document.createElement('button');
+    rb.type = 'button';
+    rb.className = 'retry-btn';
+    rb.textContent = 'تحديث الصفحة';
+    rb.onclick = function () {
+      try {
+        location.reload();
+      } catch (_) {}
+    };
+    e.appendChild(rb);
+  }
+  function clearStall() {
+    if (stallTimer) {
+      clearTimeout(stallTimer);
+      stallTimer = null;
+    }
+  }
+  function armStall() {
+    clearStall();
+    stallTimer = setTimeout(function () {
+      stallTimer = null;
+      if (busy) showDiag('التحميل واقف على الجهاز ده — التفاصيل:');
+    }, QUIET_MS);
+  }
+  function setWaiting(on) {
+    var b = btn();
+    if (!b) return;
+    b.disabled = false;
+    b.textContent = on ? 'جاري التحميل…' : 'دخول';
+  }
+  function abortPrefetch() {
+    while (ctrls.length) {
+      try {
+        ctrls.pop().abort();
+      } catch (_) {}
+    }
+  }
+  function startPrefetch() {
+    try {
+      if (!window.fetch || busy || navigator.connection && navigator.connection.saveData) return;
+      [MAIN_APP, 'plp-js-1.js?v=' + encodeURIComponent(BUILD), 'plp-js-2.js?v=' + encodeURIComponent(BUILD), 'plp-js-3.js?v=' + encodeURIComponent(BUILD)].forEach(function (u) {
+        try {
+          var c = typeof AbortController === 'function' ? new AbortController() : null;
+          if (c) ctrls.push(c);
+          var o = {
+            cache: 'no-cache',
+            credentials: 'same-origin'
+          };
+          if (c) o.signal = c.signal;
+          try {
+            o.priority = 'low';
+          } catch (_) {}
+          fetch(u, o)['catch'](function () {});
+        } catch (_) {}
+      });
+    } catch (_) {}
+  }
+  function getTokCache() {
+    try {
+      var o = JSON.parse(sessionStorage.getItem(K_T) || 'null');
+      if (o && o.t && o.exp > Date.now() + 60000) return String(o.t);
+    } catch (_) {}
+    return '';
+  }
+  function setTokCache(t, exp) {
+    try {
+      sessionStorage.setItem(K_T, JSON.stringify({
+        t: t,
+        exp: Date.now() + Math.max(60, parseInt(exp, 10) || 3600) * 1000
+      }));
+    } catch (_) {}
+  }
+  function clrTokCache() {
+    try {
+      sessionStorage.removeItem(K_T);
+    } catch (_) {}
+  }
+  /* u20270101-146: ممنوع حساب مجهول جديد كل مرة.
+     بنستخدم refresh token محفوظ على الجهاز (نفس فكرة التطبيق الكبير: حساب واحد لكل جهاز)،
+     وبنجدده من securetoken بدل ما نعمل حساب جديد. signUp بيحصل مرة واحدة بس في أول زيارة للمتصفح. */
+  function getRT() {
+    try {
+      return localStorage.getItem(K_RT) || '';
+    } catch (_) {
+      return '';
+    }
+  }
+  function setRT(t) {
+    try {
+      if (t) localStorage.setItem(K_RT, t);
+    } catch (_) {}
+  }
+  function clrRT() {
+    try {
+      localStorage.removeItem(K_RT);
+    } catch (_) {}
+  }
+  function refreshIdToken(_x4) {
+    return _refreshIdToken.apply(this, arguments);
+  }
+  function _refreshIdToken() {
+    _refreshIdToken = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee3(rt) {
+      var r, j;
+      return _regenerator().w(function (_context3) {
+        while (1) switch (_context3.n) {
+          case 0:
+            _context3.n = 1;
+            return fetch('https://securetoken.googleapis.com/v1/token?key=' + encodeURIComponent(FB_API_KEY), {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/x-www-form-urlencoded'
+              },
+              body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(rt),
+              cache: 'no-store'
+            });
+          case 1:
+            r = _context3.v;
+            if (r.ok) {
+              _context3.n = 2;
+              break;
+            }
+            throw new Error('refresh_http_' + r.status);
+          case 2:
+            _context3.n = 3;
+            return r.json();
+          case 3:
+            j = _context3.v;
+            if (!(!j || !j.id_token)) {
+              _context3.n = 4;
+              break;
+            }
+            throw new Error('refresh_no_token');
+          case 4:
+            if (j.refresh_token) setRT(j.refresh_token);
+            setTokCache(j.id_token, j.expires_in);
+            return _context3.a(2, j.id_token);
+        }
+      }, _callee3);
+    }));
+    return _refreshIdToken.apply(this, arguments);
+  }
+  function getIdToken(_x5) {
+    return _getIdToken.apply(this, arguments);
+  }
+  function _getIdToken() {
+    _getIdToken = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee4(force) {
+      var c, rt, r, j, _t4;
+      return _regenerator().w(function (_context4) {
+        while (1) switch (_context4.p = _context4.n) {
+          case 0:
+            if (force) {
+              _context4.n = 1;
+              break;
+            }
+            c = getTokCache();
+            if (!c) {
+              _context4.n = 1;
+              break;
+            }
+            return _context4.a(2, c);
+          case 1:
+            rt = getRT();
+            if (!rt) {
+              _context4.n = 5;
+              break;
+            }
+            _context4.p = 2;
+            _context4.n = 3;
+            return refreshIdToken(rt);
+          case 3:
+            return _context4.a(2, _context4.v);
+          case 4:
+            _context4.p = 4;
+            _t4 = _context4.v;
+            clrRT();
+          case 5:
+            _context4.n = 6;
+            return fetch(FB_AUTH_URL, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json'
+              },
+              body: '{"returnSecureToken":true}',
+              cache: 'no-store'
+            });
+          case 6:
+            r = _context4.v;
+            if (r.ok) {
+              _context4.n = 7;
+              break;
+            }
+            throw new Error('auth_http_' + r.status);
+          case 7:
+            _context4.n = 8;
+            return r.json();
+          case 8:
+            j = _context4.v;
+            if (!(!j || !j.idToken)) {
+              _context4.n = 9;
+              break;
+            }
+            throw new Error('auth_no_token');
+          case 9:
+            setRT(j.refreshToken);
+            setTokCache(j.idToken, j.expiresIn);
+            return _context4.a(2, j.idToken);
+        }
+      }, _callee4, null, [[2, 4]]);
+    }));
+    return _getIdToken.apply(this, arguments);
+  }
+  function fbGet(_x6, _x7) {
+    return _fbGet.apply(this, arguments);
+  }
+  function _fbGet() {
+    _fbGet = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee5(path, tok) {
+      var r, _t5;
+      return _regenerator().w(function (_context5) {
+        while (1) switch (_context5.n) {
+          case 0:
+            _context5.n = 1;
+            return fetch(FB_DB_URL + '/' + path + '.json?auth=' + encodeURIComponent(tok), {
+              method: 'GET',
+              cache: 'no-store'
+            });
+          case 1:
+            r = _context5.v;
+            if (!(r.status === 401)) {
+              _context5.n = 2;
+              break;
+            }
+            return _context5.a(2, {
+              unauth: true,
+              val: null
+            });
+          case 2:
+            if (r.ok) {
+              _context5.n = 3;
+              break;
+            }
+            throw new Error('db_http_' + r.status);
+          case 3:
+            _context5.n = 4;
+            return r.json();
+          case 4:
+            _t5 = _context5.v;
+            return _context5.a(2, {
+              unauth: false,
+              val: _t5
+            });
+        }
+      }, _callee5);
+    }));
+    return _fbGet.apply(this, arguments);
+  }
+  function syncAdminHash(fh) {
+    if (!isHash(fh)) return;
+    var la = null;
+    try {
+      la = JSON.parse(localStorage.getItem(K_A) || 'null');
+    } catch (_) {}
+    if (!la) la = {
+      uid: 'admin_main',
+      name: 'Ahmed Elsabbagh',
+      email: 'ahmedabadelsabbagh@gmail.com',
+      role: 'admin',
+      active: true,
+      createdAt: Date.now()
+    };
+    if (la.passHash !== fh || la.pass) {
+      la.passHash = fh;
+      delete la.pass;
+      localStorage.setItem(K_A, JSON.stringify(la));
+    }
+  }
+  function normUsers(raw) {
+    if (Array.isArray(raw)) return raw.filter(Boolean);
+    if (raw && typeof raw === 'object') return Object.keys(raw).map(function (k) {
+      return raw[k];
+    }).filter(Boolean);
+    return [];
+  }
+  function nameKey(v) {
+    return String(v || '').toLowerCase().replace(/\s+/g, '');
+  }
+  function doLogin() {
+    return _doLogin.apply(this, arguments);
+  }
+  function _doLogin() {
+    _doLogin = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee6() {
+      var email, pass, isPhone, inputNorm, inputNS, emailLower, tok, adminP, usersP, aRes, aRaw, ad, ae, ap, aSt, uRes, users, i, u, uSt, out, exists, a, eb, _t6, _t7, _t8;
+      return _regenerator().w(function (_context6) {
+        while (1) switch (_context6.p = _context6.n) {
+          case 0:
+            if (!busy) {
+              _context6.n = 1;
+              break;
+            }
+            setMsg('لسه بيحمّل — استنى ثانية وجرّب تاني');
+            return _context6.a(2);
+          case 1:
+            email = (($('login-user') || {}).value || '').trim();
+            pass = ($('login-pass') || {}).value || '';
+            if (!(!email || !pass)) {
+              _context6.n = 2;
+              break;
+            }
+            setMsg('يرجى إدخال اسم المستخدم وكلمة المرور');
+            return _context6.a(2);
+          case 2:
+            if (window.crypto && window.crypto.subtle) {
+              _context6.n = 3;
+              break;
+            }
+            setMsg('المتصفح مش بيدعم تسجيل الدخول هنا — افتح اللينك في كروم أو سفاري');
+            return _context6.a(2);
+          case 3:
+            abortPrefetch();
+            busy = true;
+            setWaiting(true);
+            setMsg('');
+            armStall();
+            isPhone = /^01[0-9]{9}$/.test(email.replace(/\s/g, ''));
+            inputNorm = email.replace(/\s/g, '').toLowerCase(), inputNS = inputNorm.replace(/\s+/g, ''), emailLower = email.toLowerCase();
+            _context6.p = 4;
+            _context6.n = 5;
+            return getIdToken(false);
+          case 5:
+            tok = _context6.v;
+            adminP = fbGet('data/shared/admin/passHash', tok);
+            usersP = fbGet('data/shared/users', tok);
+            _context6.n = 6;
+            return adminP;
+          case 6:
+            aRes = _context6.v;
+            if (!aRes.unauth) {
+              _context6.n = 9;
+              break;
+            }
+            usersP['catch'](function () {});
+            clrTokCache();
+            _context6.n = 7;
+            return getIdToken(true);
+          case 7:
+            tok = _context6.v;
+            _context6.n = 8;
+            return fbGet('data/shared/admin/passHash', tok);
+          case 8:
+            aRes = _context6.v;
+            usersP = fbGet('data/shared/users', tok);
+            if (!aRes.unauth) {
+              _context6.n = 9;
+              break;
+            }
+            throw new Error('db_unauth');
+          case 9:
+            if (aRes.val) syncAdminHash(String(aRes.val));
+            aRaw = localStorage.getItem(K_A);
+            if (!aRaw) {
+              _context6.n = 13;
+              break;
+            }
+            ad = null;
+            try {
+              ad = JSON.parse(aRaw);
+            } catch (_) {}
+            if (!ad) {
+              _context6.n = 13;
+              break;
+            }
+            ae = (ad.email || '').toLowerCase(), ap = (ad.phone || '').replace(/\s/g, '');
+            if (!(ae === inputNorm || nameKey(ad.name) === inputNS || isPhone && (ap === inputNorm || ae === inputNorm))) {
+              _context6.n = 13;
+              break;
+            }
+            aSt = ad.passHash || ad.pass || '';
+            _context6.n = 10;
+            return verifyPassword(pass, aSt);
+          case 10:
+            if (!_context6.v) {
+              _context6.n = 13;
+              break;
+            }
+            if (!(!ad.passHash || !isHash(aSt))) {
+              _context6.n = 12;
+              break;
+            }
+            _t6 = ad;
+            _context6.n = 11;
+            return hashPassword(pass);
+          case 11:
+            _t6.passHash = _context6.v;
+            delete ad.pass;
+            localStorage.setItem(K_A, JSON.stringify(ad));
+          case 12:
+            usersP['catch'](function () {});
+            clearStall();
+            saveSession(ad);
+            redirecting = true;
+            location.replace(mainUrl());
+            return _context6.a(2);
+          case 13:
+            _context6.n = 14;
+            return usersP;
+          case 14:
+            uRes = _context6.v;
+            if (!uRes.unauth) {
+              _context6.n = 17;
+              break;
+            }
+            clrTokCache();
+            _context6.n = 15;
+            return getIdToken(true);
+          case 15:
+            tok = _context6.v;
+            _context6.n = 16;
+            return fbGet('data/shared/users', tok);
+          case 16:
+            uRes = _context6.v;
+            if (!uRes.unauth) {
+              _context6.n = 17;
+              break;
+            }
+            throw new Error('db_unauth');
+          case 17:
+            users = normUsers(uRes.val);
+            i = 0;
+          case 18:
+            if (!(i < users.length)) {
+              _context6.n = 23;
+              break;
+            }
+            u = users[i];
+            if (!(u.email && (String(u.email).toLowerCase() === emailLower || u.email === email) || nameKey(u.name) === emailLower.replace(/\s+/g, '') || isPhone && u.phone && String(u.phone).replace(/\s/g, '') === inputNorm)) {
+              _context6.n = 22;
+              break;
+            }
+            uSt = u.passHash || u.pass || '';
+            _context6.n = 19;
+            return verifyPassword(pass, uSt);
+          case 19:
+            if (!_context6.v) {
+              _context6.n = 22;
+              break;
+            }
+            out = Object.assign({}, u);
+            if (!(!out.passHash || !isHash(uSt))) {
+              _context6.n = 21;
+              break;
+            }
+            _t7 = out;
+            _context6.n = 20;
+            return hashPassword(pass);
+          case 20:
+            _t7.passHash = _context6.v;
+            delete out.pass;
+          case 21:
+            clearStall();
+            saveSession(out);
+            redirecting = true;
+            location.replace(mainUrl());
+            return _context6.a(2);
+          case 22:
+            i++;
+            _context6.n = 18;
+            break;
+          case 23:
+            exists = users.some(function (x) {
+              return x.email && String(x.email).toLowerCase() === inputNorm || nameKey(x.name) === inputNorm || x.phone && String(x.phone).replace(/\s/g, '') === inputNorm;
+            });
+            if (!exists) {
+              try {
+                a = JSON.parse(localStorage.getItem(K_A) || 'null');
+                if (a && (String(a.email || '').toLowerCase() === inputNorm || nameKey(a.name) === inputNorm || String(a.phone || '').replace(/\s/g, '') === inputNorm)) exists = true;
+              } catch (_) {}
+            }
+            setMsg(exists ? 'الباسورد غلط ❌' : 'الاسم غلط ❌');
+            _context6.n = 25;
+            break;
+          case 24:
+            _context6.p = 24;
+            _t8 = _context6.v;
+            setMsg('خطأ في الاتصال — تأكد من الإنترنت');
+            try {
+              console.error('login error', _t8);
+            } catch (_) {}
+          case 25:
+            _context6.p = 25;
+            clearStall();
+            if (!redirecting) {
+              _context6.n = 26;
+              break;
+            }
+            return _context6.a(2);
+          case 26:
+            busy = false;
+            setWaiting(false);
+            try {
+              eb = errBox();
+              if (eb && !String(eb.textContent || '').trim()) setMsg('مش قادر أدخل — جرّب تاني، ولو فضلت المشكلة اعمل تحديث للصفحة 🔄');
+            } catch (_) {}
+            return _context6.f(25);
+          case 27:
+            return _context6.a(2);
+        }
+      }, _callee6, null, [[4, 24, 25, 27]]);
+    }));
+    return _doLogin.apply(this, arguments);
+  }
+  window.plpLoginClick = doLogin;
+  window.doLogin = doLogin;
+  var b = btn();
+  if (b) b.addEventListener('click', doLogin);
+  var ui = $('login-user'),
+    pi = $('login-pass');
+  if (ui) ui.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      if (pi) pi.focus();
+    }
+  });
+  if (pi) pi.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      doLogin();
+    }
+  });
+  window.addEventListener('error', function (ev) {
+    if (ev && ev.target && ev.target !== window && ev.target.tagName) return;
+    if (!busy && errBox() && !errBox().textContent) showDiag('حصل خطأ، جرّب تحدّث الصفحة');
+  });
+  function sched() {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(function () {
+      setTimeout(startPrefetch, 400);
+    }, {
+      timeout: 2000
+    });else setTimeout(startPrefetch, 1200);
+  }
+  if (document.readyState === 'complete') sched();else window.addEventListener('load', sched);
+})();</script>
+</body>
+</html>
+
