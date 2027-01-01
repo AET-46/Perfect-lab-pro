@@ -88,6 +88,8 @@ body{background:var(--bg);color:var(--text);font-family:'Cairo',sans-serif;min-h
 #login-screen input::placeholder{color:#8A8A8A;opacity:1}
 #login-screen .btn-login{background:#FCD609;background-image:none;color:#1A1B1C;font-weight:900;border-radius:12px;box-shadow:0 6px 16px rgba(0,0,0,.45);margin-top:4px}
 #login-screen .btn-login:hover{background:#FFE24A}
+#login-screen .btn-login:disabled{opacity:.72;cursor:default}
+#login-screen .login-err{display:none}
 #login-screen .login-err{color:#FF6B6B}
 
 /* HEADER */
@@ -372,10 +374,66 @@ body{background:#f3f5ff}
     <input type="text" id="lg-user" placeholder="أدخل اسم المستخدم">
     <label for="lg-pass">كلمة المرور</label>
     <input type="password" id="lg-pass" placeholder="••••••••">
-    <button class="btn-login" onclick="doLogin()">دخول</button>
+    <button class="btn-login" id="lg-btn" onclick="lgClick()" disabled>جاري التحميل…</button>
     <div class="login-err" id="lg-err"></div>
   </div>
 </div>
+<script>/* u20270101-136 — دخول مضمون في البوابة: الزرار بيوضّح كل حالة، وأي خطأ يبان */
+(function(){
+  var BUSY=false,lastMsg=0;
+  function btn(){ return document.getElementById('lg-btn'); }
+  function errBox(){ return document.getElementById('lg-err'); }
+  function visible(){
+    try{ var l=document.getElementById('login-screen'); if(!l) return false;
+      if(l.classList.contains('hidden')) return false;
+      return getComputedStyle(l).display!=='none'; }catch(e){ return false; }
+  }
+  function msg(t,withReload){
+    var e=errBox(); if(!e) return;
+    e.textContent=''; e.style.display='block';
+    e.appendChild(document.createTextNode(t));
+    if(withReload){
+      var b=document.createElement('button');
+      b.type='button'; b.textContent='تحديث الصفحة';
+      b.setAttribute('style','display:block;margin:8px auto 0;background:#FCD609;color:#1A1B1C;border:0;border-radius:8px;padding:7px 16px;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer');
+      b.onclick=function(){ try{ location.reload(); }catch(_){} };
+      e.appendChild(b);
+    }
+  }
+  function setBusy(on){
+    var b=btn(); if(!b) return;
+    if(on){ b.disabled=true; b.textContent='جاري التحقق…'; }
+    else { b.disabled=false; b.textContent='دخول'; }
+  }
+  window.lgMsg=msg;
+  window.lgClick=function(){
+    if(BUSY) return;
+    if(typeof window.doLogin!=='function'){ msg('السيستم لسه بيحمّل — استنى ثانية وجرّب تاني', true); return; }
+    BUSY=true; setBusy(true);
+    try{
+      var r=window.doLogin();
+      if(r && typeof r.then==='function'){
+        r.then(function(){ BUSY=false; setBusy(false); })
+         .catch(function(){ BUSY=false; setBusy(false); msg('حصل خطأ، جرّب تحدّث الصفحة', true); });
+      } else { BUSY=false; setBusy(false); }
+    }catch(e){ BUSY=false; setBusy(false); msg('حصل خطأ، جرّب تحدّث الصفحة', true); }
+  };
+  try{ var b0=btn(); if(b0){ b0.disabled=true; b0.textContent='جاري التحميل…'; } }catch(e){}
+  var t=setInterval(function(){
+    if(BUSY) return;
+    var b=btn(); if(!b) return;
+    if(typeof window.doLogin==='function'){ if(b.disabled){ b.disabled=false; b.textContent='دخول'; } }
+    else if(!b.disabled || b.textContent!=='جاري التحميل…'){ b.disabled=true; b.textContent='جاري التحميل…'; }
+  },350);
+  setTimeout(function(){ try{ clearInterval(t); }catch(_){} },180000);
+  function onErr(){
+    var now=Date.now(); if(now-lastMsg<4000) return;
+    if(!visible()) return;
+    lastMsg=now; msg('حصل خطأ، جرّب تحدّث الصفحة', true);
+  }
+  window.addEventListener('error', onErr);
+  window.addEventListener('unhandledrejection', onErr);
+})();</script>
 
 <!-- LOGIN SCREEN REMOVED PERMANENTLY -->
 
