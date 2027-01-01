@@ -651,10 +651,10 @@ body.theme-glass .cat-tabs{background:rgba(37,99,235,.07);border-color:rgba(37,9
 @media(max-width:750px){#dash-charts-row{grid-template-columns:1fr}}
 #dash-charts-row canvas,#pg-dashboard canvas{width:100%!important;display:block}
 /* ===== LOGIN SCREEN ===== */
-#login-screen{position:fixed;inset:0;z-index:9999;background:linear-gradient(160deg,#0a0c10 0%,#13110a 60%,#1a1500 100%);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:0;overflow:hidden}
+#login-screen{position:fixed;inset:0;z-index:9999;background:linear-gradient(160deg,#0a0c10 0%,#13110a 60%,#1a1500 100%);display:flex;align-items:center;justify-content:flex-start;flex-direction:column;gap:0;overflow-y:auto;overflow-x:hidden;padding:14px 12px 18px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 #login-screen::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(201,168,76,0.07) 0%,transparent 70%);pointer-events:none}
 #login-screen.hidden{display:none}
-.login-box{background:rgba(17,19,24,0.92);border:1px solid rgba(201,168,76,0.18);border-radius:24px;padding:36px 36px 32px;width:100%;max-width:420px;box-shadow:0 32px 80px rgba(0,0,0,.7),0 0 0 1px rgba(201,168,76,0.08),inset 0 1px 0 rgba(255,255,255,0.04);text-align:center;backdrop-filter:blur(12px);position:relative}
+.login-box{background:rgba(17,19,24,0.92);border:1px solid rgba(201,168,76,0.18);border-radius:24px;padding:36px 36px 32px;width:100%;max-width:420px;box-shadow:0 32px 80px rgba(0,0,0,.7),0 0 0 1px rgba(201,168,76,0.08),inset 0 1px 0 rgba(255,255,255,0.04);text-align:center;backdrop-filter:blur(12px);position:relative;margin:auto;flex:0 0 auto}
 .login-box::before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:60%;height:1px;background:linear-gradient(90deg,transparent,rgba(201,168,76,0.5),transparent)}
 .login-logo{font-size:52px;margin-bottom:8px}
 .login-title{font-size:20px;font-weight:800;color:var(--text);margin-bottom:4px}
@@ -668,6 +668,16 @@ body.theme-glass .cat-tabs{background:rgba(37,99,235,.07);border-color:rgba(37,9
 .login-btn:hover{background-position:right center;box-shadow:0 6px 28px rgba(201,168,76,0.45);transform:translateY(-1px)}
 .login-btn:active{transform:translateY(0)}
 .login-hint{margin-top:16px;font-size:10px;color:var(--text3)}
+/* u20261231-118: شاشة قصيرة أو كيبورد مفتوح — كارت الدخول يصغّر عشان زرار «دخول» يفضل في المتناول */
+@media (max-height:640px){
+  .login-box{padding:20px 20px 18px;border-radius:18px}
+  .login-logo{padding:6px 0 8px !important}
+  .login-logo>div:first-child>div:first-child{width:40px !important;height:40px !important;font-size:22px !important}
+  .login-sub{margin-top:6px !important;margin-bottom:10px !important}
+  .login-field{margin-bottom:10px}
+  .login-field input{padding:10px 14px}
+  .login-btn{padding:12px}
+}
 .user-chip{cursor:pointer;position:relative}
 .user-menu{position:absolute;top:calc(100% + 8px);right:0;left:auto;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:6px;min-width:160px;max-width:calc(100vw - 24px);box-shadow:0 8px 24px rgba(0,0,0,.4);z-index:500;display:none}
 .user-chip:hover .user-menu,.user-chip:focus-within .user-menu{display:block}
@@ -31722,7 +31732,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261231-117';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261231-118';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
