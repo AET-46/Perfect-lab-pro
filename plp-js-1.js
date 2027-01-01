@@ -17125,6 +17125,17 @@ window.addEventListener('resize', () => {
 // ============================================================
 // سجل النشاط — Activity Log
 // ============================================================
+// u20270101-145: بصمة الجهاز — كل سطر في سجل الحركة بيقول اتعمل من أنهي جهاز
+function _deviceTag() {
+  try {
+    var id = '';
+    try { id = localStorage.getItem('plp_device_id') || ''; if (!id) { id = Math.random().toString(36).slice(2, 8); localStorage.setItem('plp_device_id', id); } } catch (e) {}
+    var ua = navigator.userAgent || '';
+    var os = /Android/i.test(ua) ? 'Android' : (/iPhone|iPad|iPod/i.test(ua) ? 'iOS' : (/Windows/i.test(ua) ? 'Windows' : (/Mac/i.test(ua) ? 'Mac' : 'Linux')));
+    var m = ua.match(/(Chrome|CriOS|Firefox|Safari|Edg|OPR)\/([0-9]+)/) || [];
+    return os + (m[1] ? (' · ' + m[1] + ' ' + m[2]) : '') + (id ? (' · ' + id) : '');
+  } catch (e) { return ''; }
+}
 function logActivity(action, details = {}) {
   try {
     const log = DB.get('activityLog') || [];
@@ -17139,6 +17150,7 @@ function logActivity(action, details = {}) {
       }),
       user: (user === null || user === void 0 ? void 0 : user.name) || (user === null || user === void 0 ? void 0 : user.uname) || 'مجهول',
       role: (user === null || user === void 0 ? void 0 : user.role) || '-',
+      device: _deviceTag(),
       action
     }, details);
     log.unshift(entry);
