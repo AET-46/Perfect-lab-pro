@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Perfect Dental Lab — تصميم 1 (أسود ملكي)</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{font-family:'Cairo',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+#login-screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:22px 16px 54px}
+.login-box{position:relative;width:100%;max-width:352px;text-align:center}
+.brand{display:flex;align-items:center;justify-content:center;gap:12px}
+.mark{display:flex;align-items:center;justify-content:center}
+.b1{font-weight:900;line-height:1.05;letter-spacing:-.4px}
+.b2{font-weight:700;letter-spacing:3px}
+.rule{height:1px;margin:14px auto 12px}
+.sub{letter-spacing:2.5px;font-weight:600;text-align:center}
+.ver{letter-spacing:1px;text-align:center}
+.field{text-align:right}
+.field label{display:block}
+.field input{width:100%;font-family:inherit;outline:none;-webkit-appearance:none}
+.field input::placeholder{opacity:1}
+.err{text-align:center;font-weight:700;color:#ff6b6b}
+.btn{position:relative;width:100%;border:0;cursor:pointer;overflow:hidden;font-family:inherit;font-weight:900}
+.links{display:flex;flex-direction:column;align-items:center}
+.links a{cursor:pointer;text-decoration:none}
+#mtn{position:fixed;bottom:9px;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:20px;
+  font-family:inherit;font-size:10px;cursor:pointer;z-index:9;white-space:nowrap}
+.nomotion *{animation:none!important;transition:none!important}
+.nomotion #mtn{opacity:1}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.001s!important;animation-iteration-count:1!important}}
+
+body{background:#07080b}
+#login-screen{background:radial-gradient(125% 85% at 50% -12%,#1d1708 0%,#0b0c11 46%,#06070a 100%)}
+#login-screen::before{content:'';position:fixed;top:-170px;left:50%;margin-left:-270px;width:540px;height:540px;border-radius:50%;
+  background:radial-gradient(circle,rgba(201,168,76,.20) 0%,rgba(201,168,76,0) 62%);pointer-events:none;
+  animation:d1drift 17s ease-in-out infinite alternate}
+@keyframes d1drift{from{transform:translate3d(-34px,-18px,0) scale(1)}to{transform:translate3d(46px,44px,0) scale(1.16)}}
+.login-box{padding:30px 24px 22px;border-radius:24px;
+  background:linear-gradient(180deg,rgba(21,22,28,.96) 0%,rgba(10,11,15,.985) 100%);
+  border:1px solid rgba(201,168,76,.22);
+  box-shadow:0 30px 70px rgba(0,0,0,.78),inset 0 1px 0 rgba(255,255,255,.05),0 0 0 1px rgba(201,168,76,.04);
+  animation:d1rise .75s cubic-bezier(.2,.8,.2,1) both}
+@keyframes d1rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.login-box::before{content:'';position:absolute;top:0;left:15%;right:15%;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(230,203,119,.9),transparent)}
+.mark{width:52px;height:52px;border-radius:15px;font-size:27px;
+  background:linear-gradient(135deg,#e6cb77,#c9a84c 46%,#8a6520);
+  box-shadow:0 7px 22px rgba(201,168,76,.42),inset 0 1px 0 rgba(255,255,255,.45)}
+.brand-txt{text-align:right}
+.b1{font-size:23px;color:#fff}
+.b2{font-size:11.5px;color:#c9a84c}
+.rule{width:0;background:linear-gradient(90deg,transparent,#c9a84c,transparent);animation:d1draw 1s .3s ease-out forwards}
+@keyframes d1draw{to{width:78%}}
+.sub{font-size:9.5px;color:rgba(201,168,76,.5)}
+.ver{font-size:9px;color:rgba(255,255,255,.28);margin:6px 0 20px}
+.field{margin-bottom:12px}
+.field label{font-size:11px;color:rgba(255,255,255,.55);margin-bottom:6px}
+.field input{padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.035);
+  border:1px solid rgba(201,168,76,.16);color:#fff;font-size:14px;transition:border-color .25s,background .25s,box-shadow .25s}
+.field input::placeholder{color:rgba(255,255,255,.22)}
+.field input:focus{border-color:rgba(230,203,119,.72);background:rgba(201,168,76,.06);box-shadow:0 0 0 3px rgba(201,168,76,.10)}
+.err{min-height:16px;font-size:11px;margin:2px 0 9px;visibility:hidden}
+.btn{padding:13px;border-radius:13px;font-size:15px;color:#0a0800;
+  background:linear-gradient(135deg,#e6cb77,#c9a84c 55%,#a8802f);
+  box-shadow:0 8px 24px rgba(201,168,76,.26),inset 0 1px 0 rgba(255,255,255,.4);
+  transition:transform .18s,box-shadow .25s}
+.btn:hover{transform:translateY(-1px);box-shadow:0 12px 30px rgba(201,168,76,.4)}
+.btn::after{content:'';position:absolute;top:0;bottom:0;left:-60%;width:45%;transform:skewX(-18deg);
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);animation:d1sweep 5.5s ease-in-out infinite}
+@keyframes d1sweep{0%{left:-60%}52%{left:125%}100%{left:125%}}
+.links{margin-top:15px;gap:9px;font-size:11px;color:rgba(255,255,255,.42)}
+.links a{color:#e6cb77}
+.links a.red{color:#ff6b6b;text-decoration:underline}
+#mtn{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);color:rgba(255,255,255,.62);backdrop-filter:blur(8px)}
+
+
+.brandX{--g:#e6cb77;--c:#f4f1e9}
+.brandX.row{gap:12px}
+.brandX.col{flex-direction:column;gap:8px}
+.brandX .mkx{line-height:0;flex:0 0 auto}
+.brandX .word{text-align:right}
+
+.brandX.row .w1{font-size:18px;font-weight:600;letter-spacing:1.2px;color:#fff;line-height:1.2}
+.brandX.row .w2{font-size:8px;font-weight:400;letter-spacing:3.6px;color:rgba(230,203,119,.85);margin-top:4px}
+
+#sheet{--g:#b0851f;--c:#14150f;position:absolute;top:0;left:0;width:780px;height:780px;background:#f2efe6;display:none;
+  flex-direction:column;align-items:center;justify-content:center;gap:0;font-family:Cairo,sans-serif}
+#sheet .ttl{font-size:12px;letter-spacing:3px;color:#8a7b52;font-weight:700;margin-bottom:6px}
+#sheet .sub{font-size:10px;letter-spacing:1.5px;color:#a89a76;margin-bottom:26px}
+#sheet .big{line-height:0;margin-bottom:18px}
+#sheet .lock{display:flex;align-items:center;gap:14px;margin-bottom:34px}
+#sheet .lock .nm{text-align:right;color:#14150f}
+#sheet .lock .nm .n1{font-size:22px;font-weight:800;letter-spacing:3.5px}
+#sheet .lock .nm .n2{font-size:9px;font-weight:600;letter-spacing:5px;color:#a8862c;margin-top:4px}
+#sheet .row{display:flex;align-items:flex-end;gap:26px;padding:0 40px}
+#sheet .row .it{display:flex;flex-direction:column;align-items:center;gap:7px}
+#sheet .row .it span{font-size:8px;color:#a89a76;letter-spacing:1px}
+</style>
+</head>
+<body>
+<div id="sheet">
+  <div class="ttl">علامة 2 — جوهرة متعددة الأوجه</div>
+  <div class="sub">PERFECT DENTAL LAB — facet</div>
+  <div class="big"><svg viewBox="0 0 64 64" width="250" height="250" aria-hidden="true">
+  <polygon points="12,22 52,22 58,33 32,57 6,33" fill="none" stroke="var(--g)" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="22,28 42,28 45,33.5 32,45.5 19,33.5" fill="none" stroke="var(--g)" stroke-width="1" stroke-opacity=".85" stroke-linejoin="round"/>
+  <g stroke="var(--g)" stroke-width=".85" stroke-opacity=".6">
+    <path d="M12 22 L22 28"/><path d="M52 22 L42 28"/>
+    <path d="M58 33 L45 33.5"/><path d="M6 33 L19 33.5"/>
+    <path d="M32 57 L32 45.5"/>
+  </g>
+  <polygon points="52,22 58,33 45,33.5 42,28" fill="var(--c)" fill-opacity=".14" stroke="none"/>
+</svg></div>
+  <div class="lock"><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+  <polygon points="12,22 52,22 58,33 32,57 6,33" fill="none" stroke="var(--g)" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="22,28 42,28 45,33.5 32,45.5 19,33.5" fill="none" stroke="var(--g)" stroke-width="1" stroke-opacity=".85" stroke-linejoin="round"/>
+  <g stroke="var(--g)" stroke-width=".85" stroke-opacity=".6">
+    <path d="M12 22 L22 28"/><path d="M52 22 L42 28"/>
+    <path d="M58 33 L45 33.5"/><path d="M6 33 L19 33.5"/>
+    <path d="M32 57 L32 45.5"/>
+  </g>
+  <polygon points="52,22 58,33 45,33.5 42,28" fill="var(--c)" fill-opacity=".14" stroke="none"/>
+</svg><div class="nm"><div class="n1">PERFECT</div><div class="n2">DENTAL LAB</div></div></div>
+  <div class="row"><div class="it"><svg viewBox="0 0 64 64" width="96" height="96" aria-hidden="true">
+  <polygon points="12,22 52,22 58,33 32,57 6,33" fill="none" stroke="var(--g)" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="22,28 42,28 45,33.5 32,45.5 19,33.5" fill="none" stroke="var(--g)" stroke-width="1" stroke-opacity=".85" stroke-linejoin="round"/>
+  <g stroke="var(--g)" stroke-width=".85" stroke-opacity=".6">
+    <path d="M12 22 L22 28"/><path d="M52 22 L42 28"/>
+    <path d="M58 33 L45 33.5"/><path d="M6 33 L19 33.5"/>
+    <path d="M32 57 L32 45.5"/>
+  </g>
+  <polygon points="52,22 58,33 45,33.5 42,28" fill="var(--c)" fill-opacity=".14" stroke="none"/>
+</svg><span>96px</span></div><div class="it"><svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
+  <polygon points="12,22 52,22 58,33 32,57 6,33" fill="none" stroke="var(--g)" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="22,28 42,28 45,33.5 32,45.5 19,33.5" fill="none" stroke="var(--g)" stroke-width="1" stroke-opacity=".85" stroke-linejoin="round"/>
+  <g stroke="var(--g)" stroke-width=".85" stroke-opacity=".6">
+    <path d="M12 22 L22 28"/><path d="M52 22 L42 28"/>
+    <path d="M58 33 L45 33.5"/><path d="M6 33 L19 33.5"/>
+    <path d="M32 57 L32 45.5"/>
+  </g>
+  <polygon points="52,22 58,33 45,33.5 42,28" fill="var(--c)" fill-opacity=".14" stroke="none"/>
+</svg><span>56px</span></div><div class="it"><svg viewBox="0 0 64 64" width="32" height="32" aria-hidden="true">
+  <polygon points="12,22 52,22 58,33 32,57 6,33" fill="none" stroke="var(--g)" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="22,28 42,28 45,33.5 32,45.5 19,33.5" fill="none" stroke="var(--g)" stroke-width="1" stroke-opacity=".85" stroke-linejoin="round"/>
+  <g stroke="var(--g)" stroke-width=".85" stroke-opacity=".6">
+    <path d="M12 22 L22 28"/><path d="M52 22 L42 28"/>
+    <path d="M58 33 L45 33.5"/><path d="M6 33 L19 33.5"/>
+    <path d="M32 57 L32 45.5"/>
+  </g>
+  <polygon points="52,22 58,33 45,33.5 42,28" fill="var(--c)" fill-opacity=".14" stroke="none"/>
+</svg><span>32px</span></div><div class="it"><svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true">
+  <polygon points="12,22 52,22 58,33 32,57 6,33" fill="none" stroke="var(--g)" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="22,28 42,28 45,33.5 32,45.5 19,33.5" fill="none" stroke="var(--g)" stroke-width="1" stroke-opacity=".85" stroke-linejoin="round"/>
+  <g stroke="var(--g)" stroke-width=".85" stroke-opacity=".6">
+    <path d="M12 22 L22 28"/><path d="M52 22 L42 28"/>
+    <path d="M58 33 L45 33.5"/><path d="M6 33 L19 33.5"/>
+    <path d="M32 57 L32 45.5"/>
+  </g>
+  <polygon points="52,22 58,33 45,33.5 42,28" fill="var(--c)" fill-opacity=".14" stroke="none"/>
+</svg><span>24px</span></div></div>
+</div>
+
+<div id="login-screen">
+  <div class="login-box">
+    <div class="brand brandX row">
+      <div class="mkx"><svg viewBox="0 0 64 64" width="52" height="52" aria-hidden="true">
+  <polygon points="12,22 52,22 58,33 32,57 6,33" fill="none" stroke="var(--g)" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="22,28 42,28 45,33.5 32,45.5 19,33.5" fill="none" stroke="var(--g)" stroke-width="1" stroke-opacity=".85" stroke-linejoin="round"/>
+  <g stroke="var(--g)" stroke-width=".85" stroke-opacity=".6">
+    <path d="M12 22 L22 28"/><path d="M52 22 L42 28"/>
+    <path d="M58 33 L45 33.5"/><path d="M6 33 L19 33.5"/>
+    <path d="M32 57 L32 45.5"/>
+  </g>
+  <polygon points="52,22 58,33 45,33.5 42,28" fill="var(--c)" fill-opacity=".14" stroke="none"/>
+</svg></div>
+      <div class="word"><div class="w1">PERFECT</div><div class="w2">DENTAL LAB</div></div>
+    </div>
+    <div class="rule"></div>
+    <div class="sub">&#x646;&#x638;&#x627;&#x645; &#x625;&#x62F;&#x627;&#x631;&#x629; &#x645;&#x62E;&#x62A;&#x628;&#x631;&#x627;&#x62A; &#x627;&#x644;&#x623;&#x633;&#x646;&#x627;&#x646;</div>
+    <div class="ver" id="plp-build-tag">v2027.01 &mdash; علامة 2 — جوهرة متعددة الأوجه</div>
+
+    <div class="field">
+      <label>&#x627;&#x633;&#x645; &#x627;&#x644;&#x645;&#x633;&#x62A;&#x62E;&#x62F;&#x645;</label>
+      <input type="text" id="login-user" placeholder="&#x623;&#x62F;&#x62E;&#x644; &#x627;&#x633;&#x645; &#x627;&#x644;&#x645;&#x633;&#x62A;&#x62E;&#x62F;&#x645;" autocomplete="username">
+    </div>
+    <div class="field">
+      <label>&#x643;&#x644;&#x645;&#x629; &#x627;&#x644;&#x645;&#x631;&#x648;&#x631;</label>
+      <input type="password" id="login-pass" placeholder="&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;" autocomplete="current-password">
+    </div>
+
+    <div class="err" id="login-err"></div>
+    <button class="btn" id="login-go" type="button">&#x1F513; &#x62F;&#x62E;&#x648;&#x644;</button>
+
+    <div class="links">
+      <div>&#x623;&#x648;&#x644; &#x645;&#x631;&#x629;&#x61F; <a id="ln-setup">&#x625;&#x646;&#x634;&#x627;&#x621; &#x62D;&#x633;&#x627;&#x628; &#x627;&#x644;&#x645;&#x62F;&#x64A;&#x631; &#x2190;</a></div>
+      <div><a id="ln-forgot" class="red">&#x1F511; &#x646;&#x633;&#x64A;&#x62A; &#x643;&#x644;&#x645;&#x629; &#x627;&#x644;&#x645;&#x631;&#x648;&#x631;&#x61F;</a></div>
+    </div>
+  </div>
+  <button id="mtn" type="button">&#x23F8; &#x625;&#x64A;&#x642;&#x627;&#x641; &#x627;&#x644;&#x62D;&#x631;&#x643;&#x629;</button>
+</div>
+
+<script>
+(function(){
+  if (!/[?&]plate=1/.test(location.search)) return;
+  var s = document.getElementById('sheet');
+  var l = document.getElementById('login-screen');
+  s.style.display = 'flex';
+  l.style.display = 'none';
+})();
+</script>
+<script>
+(function () {
+  'use strict';
+  // ---- phone frame mode: ?frame=1 renders this page inside a 390x844 phone viewport ----
+  if (/[?&]frame=1/.test(location.search)) {
+    var src = location.pathname + '?raw=1';
+    var s = 0.94;
+    document.documentElement.style.background = '#101216';
+    document.body.style.margin = '0';
+    document.body.style.padding = '0';
+    document.body.innerHTML = '<iframe src="' + src + '" scrolling="no" style="position:absolute;top:0;left:0;width:390px;height:844px;border:0;transform:scale(' + s + ');transform-origin:top left"></iframe>';
+    return;
+  }
+
+  var scr = document.getElementById('login-screen');
+  var errEl = document.getElementById('login-err');
+  var mtn = document.getElementById('mtn');
+
+  function say(t) {
+    errEl.textContent = t;
+    errEl.style.visibility = 'visible';
+  }
+  function preview() {
+    say('دى معاينة للتصميم — الدخول الفعلي في النسخة الرسمية');
+  }
+  document.getElementById('login-go').addEventListener('click', preview);
+  document.getElementById('ln-setup').addEventListener('click', preview);
+  document.getElementById('ln-forgot').addEventListener('click', preview);
+  document.getElementById('login-pass').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { preview(); }
+  });
+
+  function setLabel() {
+    var off = scr.classList.contains('nomotion');
+    mtn.innerHTML = off ? '▶ تشغيل الحركة' : '⏸ إيقاف الحركة';
+  }
+  mtn.addEventListener('click', function () {
+    scr.classList.toggle('nomotion');
+    setLabel();
+  });
+  setLabel();
+})();
+</script>
+</body>
+</html>
