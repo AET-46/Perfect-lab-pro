@@ -42091,7 +42091,7 @@ window._goPage_prospects = function (p) {
 <script>(function () {
   'use strict';
 
-  var PLP_BUILD = 'u20261231-134'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261231-135'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000; // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000; // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000; // أقل مدة بين فحصين متتاليين
@@ -44374,17 +44374,9 @@ window._plpShareImg = function (dataUrl, name, phone) {
       return;
     }
     var n = lockedList().length;
+    // u20261231-135: اتشال الزرار الطاير — الوظيفة بقت من زرار القفل في الهيدر
     var f = document.getElementById(FAB_ID);
-    if (!f) {
-      f = document.createElement('button');
-      f.id = FAB_ID;
-      f.setAttribute('style', 'position:fixed;bottom:18px;left:18px;z-index:2147483550;background:#7f1d1d;color:#fff;border:none;border-radius:12px;padding:10px 14px;font-family:Cairo,sans-serif;font-weight:800;font-size:12.5px;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.45);direction:rtl');
-      f.onclick = function () {
-        togglePanel();
-      };
-      (document.body || document.documentElement).appendChild(f);
-    }
-    f.textContent = '🔒 الحسابات المقفولة' + (n ? ' (' + n + ')' : '');
+    if (f && f.parentNode) f.parentNode.removeChild(f);
     try { if (window._plpHeaderLock) window._plpHeaderLock(n); } catch (e) {}
   }
   function togglePanel() {
@@ -44872,18 +44864,9 @@ window._plpShareImg = function (dataUrl, name, phone) {
     return (me() || {}).role === 'admin';
   }
   function fab() {
-    if (!isAdmin()) {
-      var f = document.getElementById(FAB);
-      if (f && f.parentNode) f.parentNode.removeChild(f);
-      return;
-    }
-    if (document.getElementById(FAB)) return;
-    var b = document.createElement('button');
-    b.id = FAB;
-    b.textContent = '➕ إضافة بند';
-    b.setAttribute('style', 'position:fixed;bottom:18px;right:18px;z-index:2147483550;background:#c9a84c;color:#141414;border:none;border-radius:12px;padding:10px 14px;font-family:Cairo,sans-serif;font-weight:900;font-size:12.5px;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.45);direction:rtl');
-    b.onclick = open;
-    (document.body || document.documentElement).appendChild(b);
+    // u20261231-135: اتشال الزرار الطاير — الوظيفة بقت من زرار ➕ في الهيدر
+    var f = document.getElementById(FAB);
+    if (f && f.parentNode) f.parentNode.removeChild(f);
   }
   function close() {
     var m = document.getElementById(MOD);
