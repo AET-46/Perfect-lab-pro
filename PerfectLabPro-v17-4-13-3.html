@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>🦷 Perfect Lab Pro v25</title>
+<!-- ===== PWA (u20261231-116): تثبيت كتطبيق — مانيفست + أيقونات. مفيش أي كاش للأبلكيشن ===== -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1a2744">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Perfect Lab">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
@@ -31714,7 +31722,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261231-115';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261231-116';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -33471,6 +33479,23 @@ window._plpShareImg=function(dataUrl, name, phone){
 })();
 </script>
 
+<!-- u20261231-116: تسجيل service worker. ملف sw.js مش بيعمل كاش خالص — كل حاجة من الشبكة،
+     عشان مفيش أي احتمال نخدم نسخة قديمة من التطبيق أو من version.json. -->
+<script>
+(function(){
+  try{
+    if(!('serviceWorker' in navigator)) return;
+    if(location.protocol!=='https:') return;
+    window.addEventListener('load',function(){
+      setTimeout(function(){
+        navigator.serviceWorker.register('sw.js').catch(function(e){
+          try{ console.warn('sw register:',e&&e.message); }catch(_){}
+        });
+      },1500);
+    });
+  }catch(e){}
+})();
+</script>
 </body>
 </html>
 
