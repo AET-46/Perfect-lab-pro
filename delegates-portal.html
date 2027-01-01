@@ -377,7 +377,16 @@ body{background:#f3f5ff}
 @media (max-height:520px){.nav-item{padding:8px 12px;font-size:14px}.nav-fab{bottom:12px}.nav-menu{bottom:76px;max-height:calc(100vh - 88px);max-height:calc(100dvh - 88px)}}
 </style>
 </head>
-<body>
+<body><style id="plp-gate">html.plp-nosession body>*:not(#login-screen):not(script):not(style):not(link):not(meta){display:none!important}</style>
+<script>/* u20270101-143: ممنوع يظهر أي محتوى قبل التحقق من الجلسة */
+(function(){
+  var ok=false;
+  try{ var s=JSON.parse(localStorage.getItem('dp_user')||'null'); ok=!!(s&&(s.name||s.id)); }catch(e){}
+  window.__plpSessionOK=ok;
+  try{ if(!ok) document.documentElement.className+=' plp-nosession'; }catch(e){}
+  window.__plpGate=function(on){ try{ if(on) document.documentElement.classList.add('plp-nosession'); else document.documentElement.classList.remove('plp-nosession'); }catch(e){} };
+})();</script>
+
 
 <!-- LOGIN -->
 <div id="login-screen">
@@ -1487,6 +1496,7 @@ function _doLogout() {
         case 2:
           _user = null;
           localStorage.removeItem('dp_user');
+          try { window.__plpGate(true); } catch (e) {}
           location.reload();
         case 3:
           return _context16.a(2);
@@ -1633,6 +1643,7 @@ function _plpSocialInit() {
   }).catch(function () {});
 }
 function showApp() {
+  try { window.__plpGate(false); } catch (e) {}
   var _document$getElementB;
   try {
     if (!sessionStorage.getItem('dp_session_start')) sessionStorage.setItem('dp_session_start', String(Date.now()));
@@ -5027,9 +5038,9 @@ window.addEventListener('load', /*#__PURE__*/_asyncToGenerator(/*#__PURE__*/_reg
 @media (max-width:359px){#login-screen{padding:8px}#login-screen .login-card{padding:14px 12px 12px;max-width:100%}#login-screen .plp-login-logo{max-width:58%!important}#login-screen label{margin:0 0 4px}#login-screen input{padding:9px 10px;font-size:15px}#login-screen .btn-login{padding:11px;font-size:15px}}
 @media (max-height:480px){#login-screen .login-card{padding:10px 14px 8px}#login-screen .plp-login-logo{width:92px!important}#login-screen .plp-pill{display:none}#login-screen label{margin:0 0 3px}#login-screen input{padding:7px 10px;margin-bottom:7px}#login-screen .btn-login{padding:9px;font-size:15px}}
 </style>
-<script id="plp-pvchk" data-build="u20270101-142">/* u20270101-138: كسر الكاش في البوابة — لو نسخة البوابة المنشورة غير المدمجة، reload مرة واحدة */
+<script id="plp-pvchk" data-build="u20270101-143">/* u20270101-138: كسر الكاش في البوابة — لو نسخة البوابة المنشورة غير المدمجة، reload مرة واحدة */
 (function () {
-  var BUILD = (document.getElementById('plp-pvchk') || {}).getAttribute ? document.getElementById('plp-pvchk').getAttribute('data-build') : 'u20270101-142';
+  var BUILD = (document.getElementById('plp-pvchk') || {}).getAttribute ? document.getElementById('plp-pvchk').getAttribute('data-build') : 'u20270101-143';
   var KEY = 'plp_pvchk_';
   function tried(v) {
     try {
