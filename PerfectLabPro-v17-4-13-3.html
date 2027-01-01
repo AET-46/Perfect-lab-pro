@@ -1196,7 +1196,6 @@ body.theme-glass .ph h2{color:var(--blue2)}
       btn.textContent = '\u062f\u062e\u0648\u0644';
       return;
     }
-    btn.disabled = true;
     btn.textContent = '\u062c\u0627\u0631\u064a \u0627\u0644\u062a\u062d\u0645\u064a\u0644\u2026';
     var t = setInterval(function () {
       if (typeof window._fbLogin === 'function') {
@@ -1358,7 +1357,7 @@ body.theme-glass .ph h2{color:var(--blue2)}
       </div>
       <!-- u20261231-121: رسالة الخطأ وسط الكارت — بين الباسورد والزرار -->
       <div class="login-err" id="login-err"></div>
-      <button class="login-btn" id="login-btn" onclick="plpLoginClick()" disabled>جاري التحميل…</button>
+      <button type="button" class="login-btn" id="login-btn" onclick="plpLoginClick()">جاري التحميل…</button>
       <div class="login-extra" style="margin-top:12px;font-size:11px">
         <span style="color:var(--text3)">أول مرة؟ </span>
         <span style="color:var(--gold);cursor:pointer" onclick="showSetup(true)">إنشاء حساب المدير</span>
@@ -42124,7 +42123,7 @@ window._goPage_prospects = function (p) {
 <script>(function () {
   'use strict';
 
-  var PLP_BUILD = 'u20270101-140'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20270101-141'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000; // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000; // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000; // أقل مدة بين فحصين متتاليين
@@ -45016,7 +45015,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
     if (location.protocol !== 'https:') return;
     window.addEventListener('load', function () {
       setTimeout(function () {
-        navigator.serviceWorker.register('sw.js?v='+encodeURIComponent('u20270101-140')).catch(function (e) {
+        navigator.serviceWorker.register('sw.js?v='+encodeURIComponent('u20270101-141')).catch(function (e) {
           try {
             console.warn('sw register:', e && e.message);
           } catch (_) {}
@@ -45170,12 +45169,14 @@ window._plpShareImg = function (dataUrl, name, phone) {
       } else { BUSY=false; setBusy(false); }
     }catch(e){ BUSY=false; setBusy(false); msg('حصل خطأ، جرّب تحدّث الصفحة', true, e); }
   };
-  try{ var b0=btn(); if(b0){ b0.disabled=true; b0.textContent='جاري التحميل…'; } }catch(e){}
+  /* u20270101-141: الزرار بيفضل قابل للضغط دايمًا — لو لسه مش جاهز الضغط بيقول «لسه بيحمّل»،
+     عشان مايحصلش أبدًا إن المستخدم يدوس ومفيش أي حاجة تحصل. */
+  try{ var b0=btn(); if(b0){ b0.disabled=false; b0.textContent='جاري التحميل…'; } }catch(e){}
   var t=setInterval(function(){
     if(BUSY) return;
     var b=btn(); if(!b) return;
     if(typeof window._fbLogin==='function'){ if(b.disabled){ b.disabled=false; b.textContent='دخول'; } }
-    else if(!b.disabled || b.textContent!=='جاري التحميل…'){ b.disabled=true; b.textContent='جاري التحميل…'; }
+    else if(b.textContent!=='جاري التحميل…'){ b.disabled=false; b.textContent='جاري التحميل…'; }
   },350);
   setTimeout(function(){ try{ clearInterval(t); }catch(_){} },180000);
   /* u20270101-140: ممنوع نعلن خطأ لمجرد إن التحميل بطيء. الأخطاء العابرة بتتسجل في __plpErrs
