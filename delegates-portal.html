@@ -374,7 +374,7 @@ body{background:#f3f5ff}
     <input type="text" id="lg-user" placeholder="أدخل اسم المستخدم">
     <label for="lg-pass">كلمة المرور</label>
     <input type="password" id="lg-pass" placeholder="••••••••">
-    <button class="btn-login" id="lg-btn" onclick="lgClick()" disabled>جاري التحميل…</button>
+    <button type="button" class="btn-login" id="lg-btn" onclick="lgClick()">جاري التحميل…</button>
     <div class="login-err" id="lg-err"></div>
   </div>
 </div>
@@ -418,12 +418,13 @@ body{background:#f3f5ff}
       } else { BUSY=false; setBusy(false); }
     }catch(e){ BUSY=false; setBusy(false); msg('حصل خطأ، جرّب تحدّث الصفحة', true); }
   };
-  try{ var b0=btn(); if(b0){ b0.disabled=true; b0.textContent='جاري التحميل…'; } }catch(e){}
+  /* u20270101-139: الزرار قابل للضغط دايمًا — الضغط قبل الجاهزية بيقول «لسه بيحمّل» بدل ما يبقى ميت */
+  try{ var b0=btn(); if(b0){ b0.disabled=false; b0.textContent='جاري التحميل…'; } }catch(e){}
   var t=setInterval(function(){
     if(BUSY) return;
     var b=btn(); if(!b) return;
     if(typeof window.doLogin==='function'){ if(b.disabled){ b.disabled=false; b.textContent='دخول'; } }
-    else if(!b.disabled || b.textContent!=='جاري التحميل…'){ b.disabled=true; b.textContent='جاري التحميل…'; }
+    else if(b.textContent!=='جاري التحميل…'){ b.disabled=false; b.textContent='جاري التحميل…'; }
   },350);
   setTimeout(function(){ try{ clearInterval(t); }catch(_){} },180000);
   /* u20270101-138: ممنوع نعلن خطأ لمجرد إن التحميل بطيء — الخطأ يظهر بس لو الدخول نفسه فشل */
@@ -3175,7 +3176,7 @@ window.addEventListener('load',async ()=>{
 </style>
 <script>/* u20270101-138: كسر الكاش في البوابة — لو نسخة البوابة المنشورة غير المدمجة، reload مرة واحدة */
 (function(){
-  var BUILD='u20270101-138';
+  var BUILD='u20270101-139';
   var KEY='plp_pvchk_';
   function tried(v){ try{ return sessionStorage.getItem(KEY+v)==='1'; }catch(e){ return false; } }
   function mark(v){ try{ sessionStorage.setItem(KEY+v,'1'); }catch(e){} }
