@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Perfect Dental Lab — تصميم 1 (أسود ملكي)</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{font-family:'Cairo',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+#login-screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:22px 16px 54px}
+.login-box{position:relative;width:100%;max-width:352px;text-align:center}
+.brand{display:flex;align-items:center;justify-content:center;gap:12px}
+.mark{display:flex;align-items:center;justify-content:center}
+.b1{font-weight:900;line-height:1.05;letter-spacing:-.4px}
+.b2{font-weight:700;letter-spacing:3px}
+.rule{height:1px;margin:14px auto 12px}
+.sub{letter-spacing:2.5px;font-weight:600;text-align:center}
+.ver{letter-spacing:1px;text-align:center}
+.field{text-align:right}
+.field label{display:block}
+.field input{width:100%;font-family:inherit;outline:none;-webkit-appearance:none}
+.field input::placeholder{opacity:1}
+.err{text-align:center;font-weight:700;color:#ff6b6b}
+.btn{position:relative;width:100%;border:0;cursor:pointer;overflow:hidden;font-family:inherit;font-weight:900}
+.links{display:flex;flex-direction:column;align-items:center}
+.links a{cursor:pointer;text-decoration:none}
+#mtn{position:fixed;bottom:9px;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:20px;
+  font-family:inherit;font-size:10px;cursor:pointer;z-index:9;white-space:nowrap}
+.nomotion *{animation:none!important;transition:none!important}
+.nomotion #mtn{opacity:1}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.001s!important;animation-iteration-count:1!important}}
+
+body{background:#07080b}
+#login-screen{background:radial-gradient(125% 85% at 50% -12%,#1d1708 0%,#0b0c11 46%,#06070a 100%)}
+#login-screen::before{content:'';position:fixed;top:-170px;left:50%;margin-left:-270px;width:540px;height:540px;border-radius:50%;
+  background:radial-gradient(circle,rgba(201,168,76,.20) 0%,rgba(201,168,76,0) 62%);pointer-events:none;
+  animation:d1drift 17s ease-in-out infinite alternate}
+@keyframes d1drift{from{transform:translate3d(-34px,-18px,0) scale(1)}to{transform:translate3d(46px,44px,0) scale(1.16)}}
+.login-box{padding:30px 24px 22px;border-radius:24px;
+  background:linear-gradient(180deg,rgba(21,22,28,.96) 0%,rgba(10,11,15,.985) 100%);
+  border:1px solid rgba(201,168,76,.22);
+  box-shadow:0 30px 70px rgba(0,0,0,.78),inset 0 1px 0 rgba(255,255,255,.05),0 0 0 1px rgba(201,168,76,.04);
+  animation:d1rise .75s cubic-bezier(.2,.8,.2,1) both}
+@keyframes d1rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.login-box::before{content:'';position:absolute;top:0;left:15%;right:15%;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(230,203,119,.9),transparent)}
+.mark{width:52px;height:52px;border-radius:15px;font-size:27px;
+  background:linear-gradient(135deg,#e6cb77,#c9a84c 46%,#8a6520);
+  box-shadow:0 7px 22px rgba(201,168,76,.42),inset 0 1px 0 rgba(255,255,255,.45)}
+.brand-txt{text-align:right}
+.b1{font-size:23px;color:#fff}
+.b2{font-size:11.5px;color:#c9a84c}
+.rule{width:0;background:linear-gradient(90deg,transparent,#c9a84c,transparent);animation:d1draw 1s .3s ease-out forwards}
+@keyframes d1draw{to{width:78%}}
+.sub{font-size:9.5px;color:rgba(201,168,76,.5)}
+.ver{font-size:9px;color:rgba(255,255,255,.28);margin:6px 0 20px}
+.field{margin-bottom:12px}
+.field label{font-size:11px;color:rgba(255,255,255,.55);margin-bottom:6px}
+.field input{padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.035);
+  border:1px solid rgba(201,168,76,.16);color:#fff;font-size:14px;transition:border-color .25s,background .25s,box-shadow .25s}
+.field input::placeholder{color:rgba(255,255,255,.22)}
+.field input:focus{border-color:rgba(230,203,119,.72);background:rgba(201,168,76,.06);box-shadow:0 0 0 3px rgba(201,168,76,.10)}
+.err{min-height:16px;font-size:11px;margin:2px 0 9px;visibility:hidden}
+.btn{padding:13px;border-radius:13px;font-size:15px;color:#0a0800;
+  background:linear-gradient(135deg,#e6cb77,#c9a84c 55%,#a8802f);
+  box-shadow:0 8px 24px rgba(201,168,76,.26),inset 0 1px 0 rgba(255,255,255,.4);
+  transition:transform .18s,box-shadow .25s}
+.btn:hover{transform:translateY(-1px);box-shadow:0 12px 30px rgba(201,168,76,.4)}
+.btn::after{content:'';position:absolute;top:0;bottom:0;left:-60%;width:45%;transform:skewX(-18deg);
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);animation:d1sweep 5.5s ease-in-out infinite}
+@keyframes d1sweep{0%{left:-60%}52%{left:125%}100%{left:125%}}
+.links{margin-top:15px;gap:9px;font-size:11px;color:rgba(255,255,255,.42)}
+.links a{color:#e6cb77}
+.links a.red{color:#ff6b6b;text-decoration:underline}
+#mtn{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);color:rgba(255,255,255,.62);backdrop-filter:blur(8px)}
+
+
+.brandA{gap:13px}
+.mkA{flex:0 0 auto;display:block}
+.wordA{text-align:right}
+.brandA .w1{font-size:18px;font-weight:700;letter-spacing:4.5px;color:#fff;line-height:1.2}
+.brandA .w2{font-size:8px;font-weight:600;letter-spacing:4px;color:rgba(230,203,119,.85);margin-top:4px}
+</style>
+</head>
+<body>
+<div id="login-screen">
+  <div class="login-box">
+    <div class="brand brandA">
+      <svg class="mkA" viewBox="0 0 64 64" width="40" height="40" aria-hidden="true">
+        <path d="M32 7C24.6 7 20.6 10.4 14.6 10.4 8.7 10.4 6 13.9 6 19.5c0 7.6 3.9 11.4 5 19.2 1.1 7.6 2.6 17.3 6.6 17.3 3.9 0 4.2-13.4 14.4-13.4s10.5 13.4 14.4 13.4c4 0 5.5-9.7 6.6-17.3 1.1-7.8 5-11.6 5-19.2 0-5.6-2.7-9.1-8.6-9.1C43.4 10.4 39.4 7 32 7Z" fill="none" stroke="#e6cb77" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+      </svg>
+      <div class="wordA">
+        <div class="w1">PERFECT</div>
+        <div class="w2">DENTAL&nbsp;&nbsp;LAB</div>
+      </div>
+    </div>
+    <div class="rule"></div>
+    <div class="sub">&#x646;&#x638;&#x627;&#x645; &#x625;&#x62F;&#x627;&#x631;&#x629; &#x645;&#x62E;&#x62A;&#x628;&#x631;&#x627;&#x62A; &#x627;&#x644;&#x623;&#x633;&#x646;&#x627;&#x646;</div>
+    <div class="ver" id="plp-build-tag">v2027.01 &mdash; تصميم 1 — تصميم اللوجو أ</div>
+
+    <div class="field">
+      <label>&#x627;&#x633;&#x645; &#x627;&#x644;&#x645;&#x633;&#x62A;&#x62E;&#x62F;&#x645;</label>
+      <input type="text" id="login-user" placeholder="&#x623;&#x62F;&#x62E;&#x644; &#x627;&#x633;&#x645; &#x627;&#x644;&#x645;&#x633;&#x62A;&#x62E;&#x62F;&#x645;" autocomplete="username">
+    </div>
+    <div class="field">
+      <label>&#x643;&#x644;&#x645;&#x629; &#x627;&#x644;&#x645;&#x631;&#x648;&#x631;</label>
+      <input type="password" id="login-pass" placeholder="&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;" autocomplete="current-password">
+    </div>
+
+    <div class="err" id="login-err"></div>
+    <button class="btn" id="login-go" type="button">&#x1F513; &#x62F;&#x62E;&#x648;&#x644;</button>
+
+    <div class="links">
+      <div>&#x623;&#x648;&#x644; &#x645;&#x631;&#x629;&#x61F; <a id="ln-setup">&#x625;&#x646;&#x634;&#x627;&#x621; &#x62D;&#x633;&#x627;&#x628; &#x627;&#x644;&#x645;&#x62F;&#x64A;&#x631; &#x2190;</a></div>
+      <div><a id="ln-forgot" class="red">&#x1F511; &#x646;&#x633;&#x64A;&#x62A; &#x643;&#x644;&#x645;&#x629; &#x627;&#x644;&#x645;&#x631;&#x648;&#x631;&#x61F;</a></div>
+    </div>
+  </div>
+  <button id="mtn" type="button">&#x23F8; &#x625;&#x64A;&#x642;&#x627;&#x641; &#x627;&#x644;&#x62D;&#x631;&#x643;&#x629;</button>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  // ---- phone frame mode: ?frame=1 renders this page inside a 390x844 phone viewport ----
+  if (/[?&]frame=1/.test(location.search)) {
+    var src = location.pathname + '?raw=1';
+    var s = 0.94;
+    document.documentElement.style.background = '#101216';
+    document.body.style.margin = '0';
+    document.body.style.padding = '0';
+    document.body.innerHTML = '<iframe src="' + src + '" scrolling="no" style="position:absolute;top:0;left:0;width:390px;height:844px;border:0;transform:scale(' + s + ');transform-origin:top left"></iframe>';
+    return;
+  }
+
+  var scr = document.getElementById('login-screen');
+  var errEl = document.getElementById('login-err');
+  var mtn = document.getElementById('mtn');
+
+  function say(t) {
+    errEl.textContent = t;
+    errEl.style.visibility = 'visible';
+  }
+  function preview() {
+    say('دى معاينة للتصميم — الدخول الفعلي في النسخة الرسمية');
+  }
+  document.getElementById('login-go').addEventListener('click', preview);
+  document.getElementById('ln-setup').addEventListener('click', preview);
+  document.getElementById('ln-forgot').addEventListener('click', preview);
+  document.getElementById('login-pass').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { preview(); }
+  });
+
+  function setLabel() {
+    var off = scr.classList.contains('nomotion');
+    mtn.innerHTML = off ? '▶ تشغيل الحركة' : '⏸ إيقاف الحركة';
+  }
+  mtn.addEventListener('click', function () {
+    scr.classList.toggle('nomotion');
+    setLabel();
+  });
+  setLabel();
+})();
+</script>
+</body>
+</html>
