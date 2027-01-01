@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>📋 مركز المناديب — Perfect Lab</title>
 <!-- Firebase SDK — نفس تحميل السيستم الكبير -->
 <script>
@@ -426,13 +426,21 @@ body{background:#f3f5ff}
     else if(!b.disabled || b.textContent!=='جاري التحميل…'){ b.disabled=true; b.textContent='جاري التحميل…'; }
   },350);
   setTimeout(function(){ try{ clearInterval(t); }catch(_){} },180000);
-  function onErr(){
-    var now=Date.now(); if(now-lastMsg<4000) return;
-    if(!visible()) return;
-    lastMsg=now; msg('حصل خطأ، جرّب تحدّث الصفحة', true);
-  }
-  window.addEventListener('error', onErr);
-  window.addEventListener('unhandledrejection', onErr);
+  /* u20270101-138: ممنوع نعلن خطأ لمجرد إن التحميل بطيء — الخطأ يظهر بس لو الدخول نفسه فشل */
+  setTimeout(function(){
+    try{
+      if(typeof window.doLogin==='function') return;
+      if(!visible()) return;
+      var e=errBox(); if(!e) return;
+      if(e.getAttribute('data-diag')==='1') return;
+      e.setAttribute('data-diag','1');
+      msg('التحميل واقف على الجهاز ده — التفاصيل:', true);
+      var d=document.createElement('div');
+      d.setAttribute('style','font-size:9px;line-height:1.4;opacity:.85;direction:ltr;text-align:left;margin:6px 2px 0;word-break:break-word;font-family:ui-monospace,monospace;max-height:66px;overflow:auto');
+      d.textContent='login='+(typeof window.doLogin)+' | rs='+document.readyState+' | scripts='+document.scripts.length;
+      e.appendChild(d);
+    }catch(_){}
+  },60000);
 })();</script>
 
 <!-- LOGIN SCREEN REMOVED PERMANENTLY -->
@@ -3165,5 +3173,36 @@ window.addEventListener('load',async ()=>{
 @media (max-width:359px){#login-screen{padding:8px}#login-screen .login-card{padding:14px 12px 12px;max-width:100%}#login-screen .plp-login-logo{max-width:58%!important}#login-screen label{margin:0 0 4px}#login-screen input{padding:9px 10px;font-size:15px}#login-screen .btn-login{padding:11px;font-size:15px}}
 @media (max-height:480px){#login-screen .login-card{padding:10px 14px 8px}#login-screen .plp-login-logo{width:92px!important}#login-screen .plp-pill{display:none}#login-screen label{margin:0 0 3px}#login-screen input{padding:7px 10px;margin-bottom:7px}#login-screen .btn-login{padding:9px;font-size:15px}}
 </style>
+<script>/* u20270101-138: كسر الكاش في البوابة — لو نسخة البوابة المنشورة غير المدمجة، reload مرة واحدة */
+(function(){
+  var BUILD='u20270101-138';
+  var KEY='plp_pvchk_';
+  function tried(v){ try{ return sessionStorage.getItem(KEY+v)==='1'; }catch(e){ return false; } }
+  function mark(v){ try{ sessionStorage.setItem(KEY+v,'1'); }catch(e){} }
+  function bust(remote){
+    try{
+      var u=location.pathname+'?v='+encodeURIComponent(remote||String(Date.now()))+'&n='+Date.now().toString(36)+Math.random().toString(36).slice(2,7)+(location.hash||'');
+      location.replace(u);
+    }catch(e){ try{ location.reload(); }catch(_){} }
+  }
+  function check(){
+    try{
+      if(!window.fetch) return;
+      var url='version.json?v='+encodeURIComponent(BUILD)+'&n='+Date.now().toString(36);
+      fetch(url,{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+        try{
+          var remote=j&&j.portal;
+          if(!remote||remote===BUILD) return;
+          if(tried(remote)) return;
+          mark(remote);
+          setTimeout(function(){ bust(remote); },1200);
+        }catch(_){}
+      })['catch'](function(){});
+    }catch(e){}
+  }
+  function go(){ setTimeout(check,800); }
+  if(document.readyState==='complete') go();
+  else window.addEventListener('load',go);
+})();</script>
 </body>
 </html>
