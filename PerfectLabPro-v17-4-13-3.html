@@ -42091,7 +42091,7 @@ window._goPage_prospects = function (p) {
 <script>(function () {
   'use strict';
 
-  var PLP_BUILD = 'u20261231-135'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261231-136'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000; // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000; // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000; // أقل مدة بين فحصين متتاليين
@@ -44992,6 +44992,12 @@ window._plpShareImg = function (dataUrl, name, phone) {
     });
   } catch (e) {}
 })();</script>
+<style id="plp-login-fit">
+/* u20261231-136: شاشة الدخول تبان كاملة على أي مقاس */
+@media (max-height:720px){#login-screen{padding:8px 10px 28px}#login-screen .plp-login-logo{width:150px!important}#login-screen .login-box{max-width:360px!important}}
+@media (max-height:560px){#login-screen .plp-login-logo{width:120px!important}#login-screen .login-logo{padding:6px 0 4px!important}#login-screen .login-sub{margin-top:4px!important;font-size:9px!important}}
+@media (max-height:480px){#login-screen{padding:6px 8px 18px}#login-screen .plp-login-logo{width:104px!important}#login-screen #plp-build-tag{display:none}#login-screen .login-field{margin-bottom:8px!important}}
+</style>
 </body>
 </html>
 
