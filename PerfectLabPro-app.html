@@ -31,6 +31,7 @@
         try {
           if (src.split('?')[0] === location.href.split('?')[0]) return;
         } catch (_) {}
+        if (t.getAttribute && t.getAttribute('data-plp-quiet') === '1') return; /* u20270101-148: ملفات مش حرجة (موديول الكارت) — بدون بانر */
         if (t.tagName === 'SCRIPT' || t.tagName === 'LINK') {
           show('\u062a\u0639\u0630\u0651\u0631 \u062a\u062d\u0645\u064a\u0644 \u0645\u0644\u0641 \u0645\u0637\u0644\u0648\u0628: ' + String(src).split('/').pop());
         }
@@ -1148,14 +1149,27 @@ body.theme-glass .ph h2{color:var(--blue2)}
 @media (prefers-reduced-motion:reduce){#hdr-lock.plp-pulse{animation:none}}
 </style>
 </head>
-<body class="theme-glass"><style id="plp-gate">html.plp-nosession body>*:not(#login-screen):not(script):not(style):not(link):not(meta){display:none!important}</style>
-<script>/* u20270101-147: ممنوع يظهر أي محتوى قبل التحقق من الجلسة — لو مفيش جلسة، كل حاجة تتخفي وشاشة الدخول بس */
+<body class="theme-glass"><style id="plp-gate">html.plp-nosession body>*:not(#login-screen):not(script):not(style):not(link):not(meta){display:none!important}
+html.plp-hassession #login-screen{display:none!important}</style>
+<script>/* u20270101-148: ممنوع أي بناء/رسم قبل التحقق من الجلسة.
+   - مفيش جلسة صالحة → تحويل فوري لصفحة الدخول السريعة قبل تحميل أي حاجة من التطبيق.
+   - فيه جلسة → PLP_OK=true، وشاشة الدخول تتخفي من أول رسم، والتطبيق يبني عادي. */
 (function(){
   var ok=false;
-  try{ var s=JSON.parse(localStorage.getItem('plp_session')||'null'); ok=!!(s&&(s.uid||s.id||s.email||s.role)); }catch(e){}
+  try{ var s=JSON.parse(localStorage.getItem('plp_session')||'null'); ok=!!(s&&(s.uid||s.id||s.email||s.role)); }catch(e){ ok=false; }
+  window.PLP_OK=ok;
   window.__plpSessionOK=ok;
-  try{ if(!ok) document.documentElement.className+=' plp-nosession'; }catch(e){}
   window.__plpGate=function(on){ try{ if(on) document.documentElement.classList.add('plp-nosession'); else document.documentElement.classList.remove('plp-nosession'); }catch(e){} };
+  if(!ok){
+    try{ document.documentElement.className+=' plp-nosession'; }catch(e){}
+    /* u20270101-148: نمسح أي جلسة مكسورة قبل التحويل — ممنوع نسيب قيمة تالفة في localStorage */
+    try{ localStorage.removeItem('plp_session'); }catch(e){}
+    try{ location.replace('login-fast.html?from=app'); return; }catch(e){}
+  }else{
+    try{ document.documentElement.className+=' plp-hassession'; }catch(e){}
+  }
+  /* شبكة أمان: لو ظهرت شاشة الدخول لأي سبب، الزرار يودّي على صفحة الدخول السريعة بدل ما يعلّق */
+  try{ if(typeof window._fbLogin!=='function'){ window._fbLogin=function(){ location.replace('login-fast.html?from=btn'); }; } }catch(e){}
 })();</script>
 
 <script>/* u20270101-139: التقاط أي خطأ من أول لحظة + بدائل للأجهزة القديمة */
@@ -1613,6 +1627,7 @@ function plpToggleMotion(){
       try { if (window._issuesGate && window._issuesGate.toggle) window._issuesGate.toggle(); } catch (e) {}
     }
     function init() {
+    if (!window.PLP_OK) return; /* u20270101-148: ممنوع أي رسم قبل التحقق من الجلسة */
       var a = document.getElementById('hdr-add'), l = document.getElementById('hdr-lock');
       if (a) a.onclick = addBtn;
       if (l) l.onclick = lockBtn;
@@ -1670,6 +1685,7 @@ function plpToggleMotion(){
       return chip;
     }
     function render() {
+    if (!window.PLP_OK) return; /* u20270101-148: ممنوع أي رسم قبل التحقق من الجلسة */
       var chip = build();
       if (!chip) return;
       var u = window._currentUser;
@@ -1710,6 +1726,7 @@ function plpToggleMotion(){
     }
     window._plpSocialRender = render;
     function init() {
+    if (!window.PLP_OK) return; /* u20270101-148: ممنوع أي رسم قبل التحقق من الجلسة */
       try {
         if (window.DB && DB._scheduleRealtimeRender && !DB._plpSocWrapped) {
           DB._plpSocWrapped = 1;
@@ -5698,7 +5715,7 @@ function plpToggleMotion(){
   </div>
 </div>
 
-<script src="plp-js-1.js?v=u20270101-147"></script>
+<script src="plp-js-1.js?v=u20270101-148"></script>
 
 <!-- ============================================
      PROFESSIONAL INVOICE PRINT MODAL
@@ -8515,6 +8532,7 @@ function _toPrimitive(t, e) { if ("object" != typeof t && "function" != typeof t
     }
   })();
   function showLogin() {
+    try { document.documentElement.classList.remove('plp-hassession'); } catch (e) {}
     const loader = document.getElementById('app-loading');
     if (loader) loader.style.display = 'none';
   }
@@ -8855,8 +8873,8 @@ function _toPrimitive(t, e) { if ("object" != typeof t && "function" != typeof t
   console.log('✅ Firebase Auth Engine ready — SHA-256 + Realtime DB');
 })();</script>
 
-<script src="plp-js-2.js?v=u20270101-147"></script>
-<script src="plp-js-3.js?v=u20270101-147"></script>
+<script src="plp-js-2.js?v=u20270101-148"></script>
+<script src="plp-js-3.js?v=u20270101-148"></script>
 
 
 <!-- ====== REPORT DATE PICKER MODAL ====== -->
@@ -8910,7 +8928,7 @@ function _toPrimitive(t, e) { if ("object" != typeof t && "function" != typeof t
 <script>(function () {
   'use strict';
 
-  var PLP_BUILD = 'u20270101-147'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20270101-148'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000; // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000; // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000; // أقل مدة بين فحصين متتاليين
@@ -9455,6 +9473,7 @@ function _toPrimitive(t, e) { if ("object" != typeof t && "function" != typeof t
     }, RETRY_WHILE_BUSY_MS);
   }
   function start() {
+    if (!window.PLP_OK) return; /* u20270101-148: ممنوع أي رسم قبل التحقق من الجلسة */
     if (_timer) return;
     _timer = setInterval(check, CHECK_EVERY_MS);
     setTimeout(check, FIRST_DELAY_MS);
@@ -9773,6 +9792,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
     return _fbRTDB.ref(ROOT + '/' + threadKey + '/messages/' + id);
   }
   function render() {
+    if (!window.PLP_OK) return; /* u20270101-148: ممنوع أي رسم قبل التحقق من الجلسة */
     var box = $('sup-msgs');
     if (!box) return;
     // u20261227-65: ما نرميش السكرول لتحت غصبًا لو الموظفة طالعة تقرا فوق
@@ -10457,6 +10477,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
     });
   }
   function init() {
+    if (!window.PLP_OK) return; /* u20270101-148: ممنوع أي رسم قبل التحقق من الجلسة */
     if (inited) return;
     var u = window._currentUser;
     if (!u) return;
@@ -10558,6 +10579,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
   'use strict';
 
   function setup() {
+    if (!window.PLP_OK) return; /* u20270101-148: ممنوع أي رسم قبل التحقق من الجلسة */
     try {
       var chip = document.querySelector('.user-chip'),
         menu = document.querySelector('.user-menu');
@@ -10906,6 +10928,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
     return false;
   }
   function render() {
+    if (!window.PLP_OK) return; /* u20270101-148: ممنوع أي رسم قبل التحقق من الجلسة */
     if (reasonOpen()) return;
     if (isAdmin() && !FORCED) {
       hide();
@@ -11356,6 +11379,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
     } catch (e) {}
   }
   function boot() {
+    if (!window.PLP_OK) return; /* u20270101-148: ممنوع أي رسم قبل التحقق من الجلسة */
     if (started) return;
     started = true;
     listen();
@@ -11802,7 +11826,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
     if (location.protocol !== 'https:') return;
     window.addEventListener('load', function () {
       setTimeout(function () {
-        navigator.serviceWorker.register('sw.js?v='+encodeURIComponent('u20270101-147')).catch(function (e) {
+        navigator.serviceWorker.register('sw.js?v='+encodeURIComponent('u20270101-148')).catch(function (e) {
           try {
             console.warn('sw register:', e && e.message);
           } catch (_) {}
@@ -11991,7 +12015,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
   try{ var f=document.getElementById('login-form'), eb=errBox();
     if(f&&eb&&eb.parentNode===f) f.appendChild(eb); }catch(_){}
 })();</script>
-<script id="plp-vchk" data-build="u20270101-147">/* u20270101-144: كسر الكاش — لو النسخة المنشورة غير المدمجة في الصفحة، reload مرة واحدة بس */
+<script id="plp-vchk" data-build="u20270101-148">/* u20270101-144: كسر الكاش — لو النسخة المنشورة غير المدمجة في الصفحة، reload مرة واحدة بس */
 (function(){
   var BUILD=(document.getElementById('plp-vchk')||{}).getAttribute?document.getElementById('plp-vchk').getAttribute('data-build'):'';
   var KEY='plp_vchk_';
