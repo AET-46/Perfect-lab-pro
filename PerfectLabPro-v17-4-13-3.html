@@ -1266,7 +1266,7 @@ body.theme-glass .ph h2{color:var(--blue2)}
 #ov-user .plp-pass-hint{display:none;margin-top:6px;font-size:12px;font-weight:800;color:#FCD609;background:rgba(252,214,9,.10);border:1px solid rgba(252,214,9,.40);border-radius:8px;padding:7px 10px;line-height:1.5}
 #ov-pass-show .plp-pw{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:20px;font-weight:900;letter-spacing:1px;color:#1A1B1C;background:#FFFFFF;border:2px solid #FCD609;border-radius:10px;padding:12px;text-align:center;direction:ltr;word-break:break-all}
 /* u20270101-139: أيقونات السوشيال الجانبية — كل أيقونة لوحدها من غير إطار، بوميض، وتظهر بس لما فيه بوست جديد */
-#plp-soc-chip{position:fixed;left:14px;top:128px;z-index:2100;display:none;flex-direction:column;align-items:center;gap:18px;background:none;border:none;padding:0;box-shadow:none}
+#plp-soc-chip{position:fixed;left:16px;top:188px;z-index:2100;display:none;flex-direction:column;align-items:center;gap:18px;background:none;border:none;padding:0;box-shadow:none}
 #plp-soc-chip .plp-soc{position:relative;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;flex-shrink:0;background:none;border:none;box-shadow:none;animation:plpChipPulse 2.2s ease-in-out infinite}
 #plp-soc-chip .plp-soc:nth-child(2){animation-delay:.55s}
 @keyframes plpChipPulse{0%,100%{transform:scale(1);filter:drop-shadow(0 3px 6px rgba(0,0,0,.45))}50%{transform:scale(1.08);filter:drop-shadow(0 4px 10px rgba(252,214,9,.85))}}
@@ -1673,7 +1673,12 @@ function plpToggleMotion(){
       if (!any) { chip.style.display = 'none'; return; }
       var hdr = document.querySelector('.topbar');
       var top = 70;
-      try { if (hdr) top = Math.round(hdr.getBoundingClientRect().bottom) + 8; } catch (e) {}
+      try {
+        var ph = document.querySelector('.page.active .ph') || document.querySelector('.ph');
+        if (ph && ph.getBoundingClientRect().height > 10) top = Math.round(ph.getBoundingClientRect().bottom) + 10;
+        else if (hdr) top = Math.round(hdr.getBoundingClientRect().bottom) + 8;
+        if (top > (window.innerHeight || 800) - 140) top = Math.round((hdr ? hdr.getBoundingClientRect().bottom : 60)) + 8;
+      } catch (e) {}
       chip.style.top = top + 'px';
       chip.style.display = 'inline-flex';
     }
@@ -42086,7 +42091,7 @@ window._goPage_prospects = function (p) {
 <script>(function () {
   'use strict';
 
-  var PLP_BUILD = 'u20261231-133'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261231-134'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000; // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000; // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000; // أقل مدة بين فحصين متتاليين
