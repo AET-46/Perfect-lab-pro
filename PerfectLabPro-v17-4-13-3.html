@@ -26156,7 +26156,9 @@ function renderBackup(){
       try{ profile=JSON.parse(saved); }catch(e){ localStorage.removeItem('plp_session'); showLogin(); return; }
       // نظّف كلمة المرور القديمة لو موجودة
       if(profile.pass){delete profile.pass;localStorage.setItem('plp_session',JSON.stringify(profile));}
-      // u20261231-123: لو الباسورد اتغيّر من أي جهاز، الجلسة القديمة تبقى باطلة
+      // تزامن البيانات من Firebase — الفشل لا يُخرج المستخدم، يستمر بالـ localStorage
+      try{ await DB.syncFromFirebase('shared'); }catch(e){ console.warn('Firebase sync skipped:',e.message); DB._syncOK=false; }
+      // u20261231-124: فحص الباسورد بعد المزامنة (قبل كده كان فايربيز لسه ما جهز فبيتخطّى)
       try{
         if(_fbRTDB){
           let cur='';
@@ -26182,8 +26184,6 @@ function renderBackup(){
           if(cur&&!profile.ph){ profile.ph=cur; localStorage.setItem('plp_session',JSON.stringify(profile)); }
         }
       }catch(e){ console.warn('session pass check skipped',e&&e.message); }
-      // تزامن البيانات من Firebase — الفشل لا يُخرج المستخدم، يستمر بالـ localStorage
-      try{ await DB.syncFromFirebase('shared'); }catch(e){ console.warn('Firebase sync skipped:',e.message); DB._syncOK=false; }
       ensureDefaults();
       setTimeout(()=>startApp(profile),100);
     } else {
@@ -31798,7 +31798,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261231-123';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261231-124';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
