@@ -378,6 +378,7 @@ body{background:#f3f5ff}
     <div class="login-err" id="lg-err"></div>
   </div>
 </div>
+<script>(function(){window.addEventListener('error',function(ev){try{if(!window.__plpErr0&&ev){var er=ev.error||{};window.__plpErr0=(er.name||'Error')+': '+((er.message)||ev.message||'')+' @'+String(ev.filename||'').split('/').pop()+':'+(ev.lineno||0)}}catch(_){}},true);})();</script>
 <script>/* u20270101-136 — دخول مضمون في البوابة: الزرار بيوضّح كل حالة، وأي خطأ يبان */
 (function(){
   var BUSY=false,lastMsg=0;
@@ -893,8 +894,9 @@ function toast(msg,type='ok'){
 // AUTH
 // ═══════════════════════════════════════
 async function doLogin(){
+  /* u20270101-140: نفس مطابقة تطبيق الكبير — مسافات/حالة أحرف/إيميل/موبايل — والباسورد من غير trim */
   const uname=document.getElementById('lg-user').value.trim();
-  const pass=document.getElementById('lg-pass').value.trim();
+  const pass=document.getElementById('lg-pass').value;
   if(!uname||!pass){toast('أدخل البيانات','err');return;}
   try{
     await waitForFirebase();
@@ -904,8 +906,16 @@ async function doLogin(){
       showErr('لا يوجد اتصال بالإنترنت');return;
     }
     const users=toArr(await fbGet('data/shared/users'));
-    const u=users.find(x=>x.role==='delegate'&&(x.name===uname||x.email===uname)&&x.active!==false);
-    if(!u||!(await verifyPassword(pass,u.passHash||u.pass||''))){
+    const _key=uname.replace(/\s/g,'').toLowerCase();
+    const _nm=v=>String(v==null?'':v).toLowerCase().replace(/\s+/g,'');
+    const u=users.find(x=>x&&x.role==='delegate'&&x.active!==false&&(
+        _nm(x.name)===_key ||
+        _nm(x.email)===_key ||
+        String(x.email||'').toLowerCase()===uname.toLowerCase() ||
+        (x.phone&&String(x.phone).replace(/\s/g,'')===_key)));
+    const _st=u?(u.passHash||u.pass||''):'';
+    const _okPw=u?((await verifyPassword(pass,_st)) || (pass!==pass.trim() && await verifyPassword(pass.trim(),_st))):false;
+    if(!u||!_okPw){
       _logVisitEvent('delegate.login_failed',null,{note:'محاولة دخول فاشلة',triedUser:uname});
       showErr();return;
     }
@@ -927,13 +937,34 @@ async function doLogin(){
     showApp();
   }catch(e){
     console.error(e);
+    try{ window.__plpErr0=(e&&(e.name||'Error'))+': '+((e&&e.message)||String(e)); }catch(_){}
     const saved=localStorage.getItem('dp_user');
     if(saved){_user=JSON.parse(saved);showApp();}
-    else showErr('خطأ في الاتصال');
+    else showErr('خطأ في الاتصال — '+((e&&(e.code||e.message))||''));
   }
 }
+function _pdiag(){
+  var s='';
+  try{
+    var v=document.getElementById('plp-pvchk');
+    s='build='+(v&&v.getAttribute?v.getAttribute('data-build'):'-');
+    s+=' | fb='+(typeof window.firebase);
+    s+=' | login='+(typeof window.doLogin);
+    s+=' | crypto='+(!!(window.crypto&&window.crypto.subtle));
+    s+=' | rs='+document.readyState;
+    if(window.__plpErr0) s+=' | first='+window.__plpErr0;
+  }catch(e){ s='diag-fail'; }
+  return s;
+}
+window.plpDiag=_pdiag;
 function showErr(m='اسم المستخدم أو كلمة المرور غلط'){
   const el=document.getElementById('lg-err');el.textContent=m;el.style.display='block';
+  try{
+    var d=document.createElement('div');
+    d.setAttribute('style','font-size:9px;line-height:1.4;opacity:.85;direction:ltr;text-align:left;margin:6px 2px 0;word-break:break-word;font-family:ui-monospace,monospace;max-height:60px;overflow:auto');
+    d.textContent=_pdiag();
+    el.appendChild(d);
+  }catch(_){}
 }
 async function doLogout(){
   if(!confirm('تسجيل الخروج؟'))return;
@@ -3174,9 +3205,9 @@ window.addEventListener('load',async ()=>{
 @media (max-width:359px){#login-screen{padding:8px}#login-screen .login-card{padding:14px 12px 12px;max-width:100%}#login-screen .plp-login-logo{max-width:58%!important}#login-screen label{margin:0 0 4px}#login-screen input{padding:9px 10px;font-size:15px}#login-screen .btn-login{padding:11px;font-size:15px}}
 @media (max-height:480px){#login-screen .login-card{padding:10px 14px 8px}#login-screen .plp-login-logo{width:92px!important}#login-screen .plp-pill{display:none}#login-screen label{margin:0 0 3px}#login-screen input{padding:7px 10px;margin-bottom:7px}#login-screen .btn-login{padding:9px;font-size:15px}}
 </style>
-<script>/* u20270101-138: كسر الكاش في البوابة — لو نسخة البوابة المنشورة غير المدمجة، reload مرة واحدة */
+<script id="plp-pvchk" data-build="u20270101-140">/* u20270101-138: كسر الكاش في البوابة — لو نسخة البوابة المنشورة غير المدمجة، reload مرة واحدة */
 (function(){
-  var BUILD='u20270101-139';
+  var BUILD=(document.getElementById('plp-pvchk')||{}).getAttribute?document.getElementById('plp-pvchk').getAttribute('data-build'):'u20270101-140';
   var KEY='plp_pvchk_';
   function tried(v){ try{ return sessionStorage.getItem(KEY+v)==='1'; }catch(e){ return false; } }
   function mark(v){ try{ sessionStorage.setItem(KEY+v,'1'); }catch(e){} }
