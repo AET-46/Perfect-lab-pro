@@ -1149,6 +1149,32 @@ body.theme-glass .ph h2{color:var(--blue2)}
 </style>
 </head>
 <body class="theme-glass">
+<script>/* u20270101-139: التقاط أي خطأ من أول لحظة + بدائل للأجهزة القديمة */
+(function(){
+  window.__plpErrs=[];
+  function rec(o){ try{ if(window.__plpErrs.length<8) window.__plpErrs.push(o); }catch(e){} }
+  window.__plpErr=rec;
+  function put(name,message,stack,file,line,col){
+    rec({name:name||'Error',message:String(message||''),stack:String(stack||''),file:file||'',line:line||0,col:col||0,t:Date.now()});
+  }
+  window.addEventListener('error',function(e){
+    try{
+      var er=e&&e.error||null;
+      var msg=(er&&er.message)||e.message||'';
+      if(!msg&&e.target&&e.target.tagName){ msg='failed to load '+(e.target.src||e.target.href||e.target.tagName); }
+      put((er&&er.name)||'Error',msg,(er&&er.stack)||'',e.filename||'',e.lineno||0,e.colno||0);
+    }catch(_){}
+  },true);
+  window.addEventListener('unhandledrejection',function(e){
+    try{ var r=e&&e.reason||null; put((r&&r.name)||'PromiseRejection',(r&&r.message)||String(r),(r&&r.stack)||'','',0,0); }catch(_){}
+  });
+  if(!Object.fromEntries){ Object.fromEntries=function(it){ var o={}; try{ if(it&&typeof it[Symbol.iterator]==='function'){ var a=it[Symbol.iterator](),s; while(!(s=a.next()).done){ o[s.value[0]]=s.value[1]; } } else { for(var k in it){ if(Object.prototype.hasOwnProperty.call(it,k)) o[k]=it[k]; } } }catch(e){} return o; }; }
+  if(!Array.prototype.flat){ Array.prototype.flat=function(d){ d=(d===undefined)?1:d; var o=[]; (function f(a,n){ for(var i=0;i<a.length;i++){ var v=a[i]; if(Array.isArray(v)&&n>0) f(v,n-1); else o.push(v); } })(this,d); return o; }; }
+  if(!Array.prototype.flatMap){ Array.prototype.flatMap=function(fn,th){ var o=[]; for(var i=0;i<this.length;i++){ var v=fn.call(th,this[i],i,this); if(Array.isArray(v)) o=o.concat(v); else o.push(v); } return o; }; }
+  if(!String.prototype.trimStart){ String.prototype.trimStart=function(){ return this.replace(/^\s+/,''); }; }
+  if(!String.prototype.trimEnd){ String.prototype.trimEnd=function(){ return this.replace(/\s+$/,''); }; }
+  if(!Promise.prototype['finally']){ Promise.prototype['finally']=function(f){ return this.then(function(v){ try{ f&&f(); }catch(e){} return v; },function(e){ try{ f&&f(); }catch(_){} throw e; }); }; }
+})();</script>
 <script>/* u20261231-126: الأزرار تشتغل من أول لحظة.
    الملف كبير (٢.٩ ميجا) ودوال الدخول بتتعرف عند ٨١٪ منه — فقبل كده الضغط كان بيعمل «ولا حاجة».
    هنا بنحط بدائل مؤقتة بتقول للمستخدم إن السيستم لسه بيحمّل، وأول ما الدوال الحقيقية تتحمّل بتحل مكانها. */
@@ -1333,11 +1359,11 @@ body.theme-glass .ph h2{color:var(--blue2)}
       <!-- u20261231-121: رسالة الخطأ وسط الكارت — بين الباسورد والزرار -->
       <div class="login-err" id="login-err"></div>
       <button class="login-btn" id="login-btn" onclick="plpLoginClick()" disabled>جاري التحميل…</button>
-      <div style="margin-top:12px;font-size:11px">
+      <div class="login-extra" style="margin-top:12px;font-size:11px">
         <span style="color:var(--text3)">أول مرة؟ </span>
         <span style="color:var(--gold);cursor:pointer" onclick="showSetup(true)">إنشاء حساب المدير</span>
       </div>
-      <div style="margin-top:10px;font-size:11px">
+      <div class="login-extra" style="margin-top:10px;font-size:11px">
         <span style="color:#B9BCC2;cursor:pointer" onclick="forgotPassword()">نسيت كلمة المرور؟</span>
       </div>
     </div>
@@ -42077,7 +42103,7 @@ window._goPage_prospects = function (p) {
 <script>(function () {
   'use strict';
 
-  var PLP_BUILD = 'u20270101-138'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20270101-139'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000; // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000; // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000; // أقل مدة بين فحصين متتاليين
@@ -44978,27 +45004,79 @@ window._plpShareImg = function (dataUrl, name, phone) {
     });
   } catch (e) {}
 })();</script>
-<style id="plp-login-fit">
-/* u20261231-136: شاشة الدخول تبان كاملة على أي مقاس */
-@media (max-height:720px){#login-screen{padding:8px 10px 28px}#login-screen .plp-login-logo{width:150px!important}#login-screen .login-box{max-width:360px!important}}
-@media (max-height:560px){#login-screen .plp-login-logo{width:120px!important}#login-screen .login-logo{padding:6px 0 4px!important}#login-screen .login-sub{margin-top:4px!important;font-size:9px!important}}
-@media (max-height:480px){#login-screen{padding:6px 8px 18px}#login-screen .plp-login-logo{width:104px!important}#login-screen #plp-build-tag{display:none}#login-screen .login-field{margin-bottom:8px!important}}
-</style>
+<style id="plp-login-fit">/* u20270101-139: اتشال — القواعد كلها بقت في plp-login-139 */</style>
 
 <!-- u20270101-138: شاشة الدخول بنفس معالجة بوابة المناديب + الزرار بيتكلم في كل حالة -->
-<style id="plp-login-138">
-#login-screen{display:flex;flex-direction:column;align-items:center;padding:16px 16px 46px}
-#login-screen .login-box{margin:auto;max-width:360px;padding:26px 22px 20px;border-radius:24px;
+<style id="plp-login-139">
+/* u20270101-139: شاشة دخول السيستم = بوابة المناديب بالحرف (نفس الكارت والزر والمسافات والمقاسات) */
+#login-screen{position:fixed;inset:0;padding:16px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  background:radial-gradient(125% 85% at 50% -12%,#1d1708 0%,#0b0c11 46%,#06070a 100%)}
+#login-screen .login-box{margin:auto;width:100%;max-width:360px;box-sizing:border-box;
+  padding:26px 22px 20px;border-radius:24px;
   background:linear-gradient(180deg,rgba(21,22,28,.96) 0%,rgba(10,11,15,.985) 100%);
   border:1px solid rgba(252,214,9,.34);
   box-shadow:0 30px 70px rgba(0,0,0,.78),inset 0 1px 0 rgba(255,255,255,.05)}
-#login-screen #plp-build-tag{display:none!important}
+#login-screen .login-logo{padding:0!important;margin:0!important;background:none!important;box-shadow:none!important;line-height:0}
+#login-screen .login-logo>div{line-height:0}
+#login-screen .plp-login-logo{width:190px!important;max-width:68%!important;height:auto!important;display:block;margin:0 auto}
 #login-screen .plp-pill{display:block;width:fit-content;margin:12px auto 16px;background:#FFFFFF;color:#1A1B1C;
   font-size:15px;font-weight:800;letter-spacing:0;padding:8px 26px;border-radius:999px;text-align:center;
   box-shadow:0 3px 12px rgba(0,0,0,.45)}
+#login-screen #plp-build-tag{display:none!important}
+#login-screen #login-form{padding:0;margin:0}
+#login-screen .login-field{margin:0 0 12px!important;padding:0}
+#login-screen .login-field label{display:block;text-align:right;font-size:11px;font-weight:700;color:#E8E8E8;margin:0 0 6px;padding:0}
+#login-screen .login-field input,#login-screen #login-form input{display:inline-block;width:100%;box-sizing:border-box;
+  background:#FFFFFF;border:2px solid #FCD609;border-radius:12px;padding:12px 14px;font-size:16px;line-height:normal;
+  color:#1A1B1C;caret-color:#1A1B1C;box-shadow:0 2px 10px rgba(0,0,0,.45);margin:0;height:auto}
+#login-screen #login-form input:focus{outline:none;border-color:#FCD609;box-shadow:0 0 0 4px rgba(252,214,9,.20),0 2px 10px rgba(0,0,0,.45)}
+#login-screen #login-form input::placeholder{color:#8A8A8A;opacity:1}
+#login-screen .login-btn{display:inline-block;width:100%;box-sizing:border-box;background:#FCD609;background-image:none;
+  color:#1A1B1C;font-weight:900;font-size:17px;line-height:normal;border:0;border-radius:12px;padding:13px;
+  margin:4px 0 0;box-shadow:0 6px 16px rgba(0,0,0,.45);white-space:nowrap;font-family:inherit}
 #login-btn:disabled{opacity:.72;cursor:default}
+#login-screen .login-err{color:#FF6B6B;font-size:13px;margin:6px 0 0;text-align:center}
+#login-screen .login-err:empty{display:none}
+#login-screen::before,#login-screen::after{content:none!important;display:none!important;animation:none!important;background:none!important}
+#login-screen .login-extra{display:none!important}
+#login-screen #login-mtn{display:none!important}
+@media (max-height:720px){
+  #login-screen{padding:10px}
+  #login-screen .login-box{padding:16px 18px 14px;max-width:340px}
+  #login-screen .plp-login-logo{width:140px!important}
+  #login-screen .plp-pill{margin:8px auto 10px;padding:6px 20px;font-size:14px}
+  #login-screen .login-field label{margin:0 0 4px}
+  #login-screen .login-field input,#login-screen #login-form input{padding:10px 12px}
+  #login-screen .login-btn{padding:11px}
+}
+@media (max-height:560px){
+  #login-screen .login-box{padding:12px 16px 10px}
+  #login-screen .plp-login-logo{width:112px!important}
+  #login-screen .plp-pill{margin:6px auto 8px;padding:5px 18px;font-size:13px}
+  #login-screen .login-field{margin:0 0 8px!important}
+  #login-screen .login-field input,#login-screen #login-form input{padding:8px 10px}
+  #login-screen .login-btn{padding:10px}
+}
+@media (max-height:480px){
+  #login-screen .login-box{padding:10px 14px 8px}
+  #login-screen .plp-login-logo{width:92px!important}
+  #login-screen .plp-pill{display:none}
+  #login-screen .login-field label{margin:0 0 3px}
+  #login-screen .login-field{margin:0 0 7px!important}
+  #login-screen .login-field input,#login-screen #login-form input{padding:7px 10px}
+  #login-screen .login-btn{padding:9px;font-size:15px}
+}
+/* عرض ضيق جدًا (split screen) — التصميم مايتكسرش تحت 360px */
+@media (max-width:359px){
+  #login-screen{padding:8px}
+  #login-screen .login-box{padding:14px 12px 12px;max-width:100%}
+  #login-screen .plp-login-logo{max-width:58%!important}
+  #login-screen .login-field input,#login-screen #login-form input{font-size:15px;padding:9px 10px}
+  #login-screen .login-btn{font-size:15px;padding:11px}
+}
 </style>
-<script>/* u20270101-138 — دخول مضمون: الزرار بيوضّح كل حالة، وأي خطأ يبان على الشاشة */
+<script>/* u20270101-139 — دخول مضمون: بيان الخطأ الحقيقي على الشاشة + تشخيص لو الدخول مش جاهز */
 (function(){
   var BUSY=false, lastMsg=0;
   function btn(){ return document.getElementById('login-btn') || document.querySelector('#login-form button'); }
@@ -45008,14 +45086,34 @@ window._plpShareImg = function (dataUrl, name, phone) {
       if(l.classList.contains('hidden')) return false;
       var st=getComputedStyle(l); return st.display!=='none' && st.visibility!=='hidden'; }catch(e){ return false; }
   }
-  function msg(t, withReload){
+  function fmt(e){
+    if(!e) return '';
+    try{
+      var n=e.name||'Error', m=(e.message===undefined?'':String(e.message));
+      var loc=(e.file?(' @'+String(e.file).split('/').pop()+':'+(e.line||0)):'');
+      var st=String(e.stack||'').split('\n').filter(function(x){return !!x && x.replace(/\s/g,'')!=='';}).slice(0,3).join(' | ');
+      return (n+': '+m+loc+(st?(' | '+st):'')).slice(0,280);
+    }catch(_){ return 'fmt-fail'; }
+  }
+  function firstErr(){
+    try{ return (window.__plpErrs && window.__plpErrs.length)? window.__plpErrs[0] : null; }catch(_){ return null; }
+  }
+  function small(text){
+    var d=document.createElement('div');
+    d.setAttribute('style','font-size:9px;line-height:1.4;opacity:.85;direction:ltr;text-align:left;margin:6px 2px 0;word-break:break-word;font-family:ui-monospace,monospace;max-height:66px;overflow:auto');
+    d.textContent=text;
+    return d;
+  }
+  function msg(t, withReload, err){
     var e=errBox(); if(!e) return;
     e.textContent='';
     e.appendChild(document.createTextNode(t));
+    var d=fmt(err) || fmt(firstErr());
+    if(d) e.appendChild(small(d));
     if(withReload){
       var b=document.createElement('button');
       b.type='button'; b.textContent='تحديث الصفحة';
-      b.setAttribute('style','display:block;margin:8px auto 0;background:#FCD609;color:#1A1B1C;border:0;border-radius:8px;padding:7px 16px;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer');
+      b.setAttribute('style','display:block;margin:8px auto 0;background:#FCD609;color:#1A1B1C;border:0;border-radius:8px;padding:7px 16px;font-family:inherit;font-weight:800;font-size:12px');
       b.onclick=function(){ try{ location.reload(); }catch(_){} };
       e.appendChild(b);
     }
@@ -45025,18 +45123,31 @@ window._plpShareImg = function (dataUrl, name, phone) {
     if(on){ b.disabled=true; b.textContent='جاري التحقق…'; }
     else { b.disabled=false; b.textContent='دخول'; }
   }
+  function diag(){
+    var s='';
+    try{
+      s+='login='+(typeof window._fbLogin);
+      s+=' | fb='+(typeof window.firebase);
+      s+=' | db='+(window.firebase?typeof window.firebase.database:'-');
+      s+=' | rs='+document.readyState;
+      s+=' | scripts='+document.scripts.length;
+      var e0=firstErr(); if(e0) s+=' | first='+fmt(e0);
+    }catch(_){ s+=' | diag-fail'; }
+    return s;
+  }
   window.plpLoginMsg=msg;
+  window.plpLoginDiag=diag;
   window.plpLoginClick=function(){
     if(BUSY) return;
-    if(typeof window._fbLogin!=='function'){ msg('السيستم لسه بيحمّل — استنى ثانية وجرّب تاني', true); return; }
+    if(typeof window._fbLogin!=='function'){ msg('السيستم لسه بيحمّل — استنى ثانية وجرّب تاني', true, null); return; }
     BUSY=true; setBusy(true);
     try{
       var r=window._fbLogin();
       if(r && typeof r.then==='function'){
         r.then(function(){ BUSY=false; setBusy(false); })
-         .catch(function(){ BUSY=false; setBusy(false); msg('حصل خطأ، جرّب تحدّث الصفحة', true); });
+         .catch(function(e){ BUSY=false; setBusy(false); msg('حصل خطأ، جرّب تحدّث الصفحة', true, e); });
       } else { BUSY=false; setBusy(false); }
-    }catch(e){ BUSY=false; setBusy(false); msg('حصل خطأ، جرّب تحدّث الصفحة', true); }
+    }catch(e){ BUSY=false; setBusy(false); msg('حصل خطأ، جرّب تحدّث الصفحة', true, e); }
   };
   try{ var b0=btn(); if(b0){ b0.disabled=true; b0.textContent='جاري التحميل…'; } }catch(e){}
   var t=setInterval(function(){
@@ -45046,13 +45157,40 @@ window._plpShareImg = function (dataUrl, name, phone) {
     else if(!b.disabled || b.textContent!=='جاري التحميل…'){ b.disabled=true; b.textContent='جاري التحميل…'; }
   },350);
   setTimeout(function(){ try{ clearInterval(t); }catch(_){} },180000);
-  function onErr(){
-    var now=Date.now(); if(now-lastMsg<4000) return;
-    if(!visible()) return;
-    lastMsg=now; msg('حصل خطأ، جرّب تحدّث الصفحة', true);
+  function onErr(e){
+    try{
+      var now=Date.now(); if(now-lastMsg<4000) return;
+      if(!visible()) return;
+      lastMsg=now;
+      var er=e&&e.error||null;
+      if(!er && e && e.message){ er={name:'Error',message:e.message,stack:'',file:e.filename||'',line:e.lineno||0}; }
+      if(!er && e && e.reason){ er=e.reason; }
+      msg('حصل خطأ، جرّب تحدّث الصفحة', true, er);
+    }catch(_){}
   }
-  window.addEventListener('error', onErr);
+  window.addEventListener('error', onErr, true);
   window.addEventListener('unhandledrejection', onErr);
+  // لو الدخول لسه مش جاهز بعد 20 ثانية: اكتب السبب على الشاشة
+  setTimeout(function(){
+    try{
+      if(typeof window._fbLogin==='function') return;
+      if(!visible()) return;
+      var e=errBox(); if(!e) return;
+      if(e.getAttribute('data-diag')==='1') return;
+      e.setAttribute('data-diag','1');
+      e.textContent='';
+      e.appendChild(document.createTextNode('الدخول مش جاهز على الجهاز ده — التفاصيل:'));
+      e.appendChild(small(diag()));
+      var b=document.createElement('button');
+      b.type='button'; b.textContent='تحديث الصفحة';
+      b.setAttribute('style','display:block;margin:8px auto 0;background:#FCD609;color:#1A1B1C;border:0;border-radius:8px;padding:7px 16px;font-family:inherit;font-weight:800;font-size:12px');
+      b.onclick=function(){ try{ location.reload(); }catch(_){} };
+      e.appendChild(b);
+    }catch(_){}
+  },20000);
+  // رسالة الخطأ تحت الزرار زي البوابة بالحرف
+  try{ var f=document.getElementById('login-form'), eb=errBox();
+    if(f&&eb&&eb.parentNode===f) f.appendChild(eb); }catch(_){}
 })();</script>
 </body>
 </html>
