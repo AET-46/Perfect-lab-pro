@@ -22,7 +22,18 @@
   window._plpShowErr=show;
   window.addEventListener('error',function(ev){
     try{
-      var m=(ev&&ev.message)?ev.message:'\u062e\u0637\u0623 \u063a\u064a\u0631 \u0645\u0639\u0631\u0648\u0641';
+      var t=ev&&ev.target;
+      // u20261231-127: أخطاء تحميل الصور مش بتوقف السيستم — ما تنبهش عليها
+      if(t&&t!==window&&t.tagName){
+        if(t.tagName==='IMG') return;
+        var src=(t.src||t.href||'');
+        if(!src) return;
+        try{ if(src.split('?')[0]===location.href.split('?')[0]) return; }catch(_){}
+        if(t.tagName==='SCRIPT'||t.tagName==='LINK'){ show('\u062a\u0639\u0630\u0651\u0631 \u062a\u062d\u0645\u064a\u0644 \u0645\u0644\u0641 \u0645\u0637\u0644\u0648\u0628: '+String(src).split('/').pop()); }
+        return;
+      }
+      var m=(ev&&ev.message)?ev.message:'';
+      if(!m) return;
       var f=(ev&&ev.filename)?String(ev.filename).split('/').pop():'';
       show(m, f?('\u0645\u0644\u0641 '+f+' \u0633\u0637\u0631 '+(ev.lineno||'?')+':'+(ev.colno||'?')) : '');
     }catch(e){}
@@ -31863,7 +31874,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261231-126';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261231-127';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
