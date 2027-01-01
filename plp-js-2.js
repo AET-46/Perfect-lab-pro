@@ -1625,24 +1625,42 @@ function _loadPLCard(cb) {
     return;
   }
   window._plCardCbs = [cb];
-  var s = document.createElement('script');
-  s.src = 'perfectlab-card.js';
-  s.async = true;
-  s.onload = function () {
-    var c = window._plCardCbs || [];
-    window._plCardCbs = null;
-    c.forEach(function (f) {
-      f(null);
-    });
-  };
-  s.onerror = function () {
-    var c = window._plCardCbs || [];
-    window._plCardCbs = null;
-    c.forEach(function (f) {
-      f('fail');
-    });
-  };
-  document.head.appendChild(s);
+  /* u20270101-148: موديول الكارت مش حرج — إعادة محاولة بصمت (٣ محاولات) بدون شريط أحمر.
+     لو فشل كله: console.warn بس، والكروت بترجع لوحدها عند أول استخدام بعد ما الشبكة ترجع. */
+  var _tries = 0;
+  function _attempt() {
+    _tries++;
+    var s = document.createElement('script');
+    s.src = 'perfectlab-card.js' + (_tries > 1 ? '?r=' + _tries : '');
+    s.async = true;
+    s.setAttribute('data-plp-quiet', '1');
+    s.onload = function () {
+      var c = window._plCardCbs || [];
+      window._plCardCbs = null;
+      c.forEach(function (f) {
+        f(null);
+      });
+    };
+    s.onerror = function () {
+      try {
+        s.parentNode && s.parentNode.removeChild(s);
+      } catch (e) {}
+      if (_tries < 3) {
+        setTimeout(_attempt, _tries === 1 ? 2000 : 5000);
+        return;
+      }
+      var c = window._plCardCbs || [];
+      window._plCardCbs = null;
+      c.forEach(function (f) {
+        f('fail');
+      });
+      try {
+        console.warn('perfectlab-card.js: تعذّر التحميل بعد ٣ محاولات — الكروت هتشتغل لما الشبكة ترجع');
+      } catch (e) {}
+    };
+    document.head.appendChild(s);
+  }
+  _attempt();
 }
 // PDF صفحة واحدة فيها صورة الكارت بالدقة الكاملة — المستندات واتساب مش بيضغطها زي الصور
 function _cardPdfBytes(jpegU8, w, h) {
