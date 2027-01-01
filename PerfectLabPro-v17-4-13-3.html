@@ -664,6 +664,9 @@ body.theme-glass .cat-tabs{background:rgba(37,99,235,.07);border-color:rgba(37,9
 .login-field input{width:100%;background:rgba(255,255,255,0.04);border:1px solid rgba(201,168,76,0.15);color:var(--text);padding:12px 16px;border-radius:12px;font-family:"Cairo",sans-serif;font-size:14px;outline:none;direction:rtl;transition:border-color .2s,background .2s,box-shadow .2s;box-sizing:border-box}
 .login-field input:focus{border-color:rgba(201,168,76,0.6);background:rgba(201,168,76,0.05);box-shadow:0 0 0 3px rgba(201,168,76,0.08)}
 .login-err{color:#ff6b6b;font-size:12px;margin-bottom:10px;min-height:18px;font-weight:600;text-align:center}
+/* u20261231-120: فاضية = مفيش فراغ · مليانة = شريط واضح فوق الكارت */
+#login-err:empty{min-height:0;margin:0;padding:0;border:0}
+#login-err:not(:empty){background:rgba(255,107,107,.12);border:1px solid rgba(255,107,107,.45);border-radius:10px;padding:8px 10px;margin:2px 0 10px}
 .login-btn{width:100%;padding:13px;background:linear-gradient(135deg,#c9a84c,#a07830,#c9a84c);background-size:200% 100%;border:none;border-radius:12px;color:#0a0800;font-family:"Cairo",sans-serif;font-size:15px;font-weight:900;cursor:pointer;transition:all .3s;letter-spacing:0.5px;box-shadow:0 4px 20px rgba(201,168,76,0.3)}
 .login-btn:hover{background-position:right center;box-shadow:0 6px 28px rgba(201,168,76,0.45);transform:translateY(-1px)}
 .login-btn:active{transform:translateY(0)}
@@ -1117,6 +1120,9 @@ body.theme-glass .ph h2{color:var(--blue2)}
     </div>
     <div class="login-sub" style="margin-top:10px;font-size:10px;letter-spacing:2px;color:rgba(201,168,76,0.45);font-weight:600;margin-bottom:4px">نظام إدارة مختبرات الأسنان</div>
 
+    <!-- u20261231-120: رسالة الخطأ فوق الكارت — مش تحت، عشان تبان والكيبورد مفتوح -->
+    <div class="login-err" id="login-err"></div>
+
     <!-- FIX #51: loading indicator shown while Firebase authenticates -->
     <div id="app-loading" style="display:none;text-align:center;padding:24px 0;color:var(--text3)">
       <div style="font-size:28px;animation:spin 1.2s linear infinite;display:inline-block">⚙️</div>
@@ -1136,7 +1142,6 @@ body.theme-glass .ph h2{color:var(--blue2)}
         <input type="password" id="login-pass" placeholder="••••••••"
           onkeydown="if(event.key==='Enter')doLogin()">
       </div>
-      <div class="login-err" id="login-err"></div>
       <button class="login-btn" onclick="doLogin()">🔓 دخول</button>
       <div style="margin-top:12px;font-size:11px">
         <span style="color:var(--text3)">أول مرة؟ </span>
@@ -31745,7 +31750,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261231-119';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261231-120';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
@@ -33499,6 +33504,25 @@ window._plpShareImg=function(dataUrl, name, phone){
     }catch(e){}
   }
   setInterval(fab,5000); fab();
+})();
+</script>
+
+<script>
+/* u20261231-120: أول ما تظهر رسالة خطأ في الدخول، نودّي الشاشة عليها لوحدها
+   (بتحصل مع أي كاتب للرسالة — الدخول نفسه أو مؤقت التعليق) */
+(function(){
+  try{
+    var e=document.getElementById('login-err');
+    if(!e||e._plpErrWatch) return;
+    e._plpErrWatch=1;
+    var go=function(){
+      if(!String(e.textContent||'').trim()) return;
+      try{ e.scrollIntoView({block:'center',behavior:'smooth'}); }
+      catch(_){ try{ e.scrollIntoView(); }catch(__){} }
+    };
+    try{ new MutationObserver(go).observe(e,{childList:true,characterData:true,subtree:true}); }catch(_){}
+    e.addEventListener('DOMNodeInserted',go);
+  }catch(e){}
 })();
 </script>
 
