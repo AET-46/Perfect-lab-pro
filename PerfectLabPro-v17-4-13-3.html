@@ -26140,7 +26140,8 @@ function renderBackup(){
 
   // session بدون كلمة مرور
   function saveSession(profile){
-    const safe={id:profile.id,uid:profile.uid,name:profile.name,email:profile.email,role:profile.role,active:profile.active};
+    // u20261231-123: نحفظ بصمة الباسورد اللي دخلت بيه — عشان لو اتغيّر الجلسة تبقى باطلة
+    const safe={id:profile.id,uid:profile.uid,name:profile.name,email:profile.email,role:profile.role,active:profile.active,ph:(profile.passHash||'')};
     localStorage.setItem('plp_session',JSON.stringify(safe));
     return safe;
   }
@@ -26155,6 +26156,32 @@ function renderBackup(){
       try{ profile=JSON.parse(saved); }catch(e){ localStorage.removeItem('plp_session'); showLogin(); return; }
       // نظّف كلمة المرور القديمة لو موجودة
       if(profile.pass){delete profile.pass;localStorage.setItem('plp_session',JSON.stringify(profile));}
+      // u20261231-123: لو الباسورد اتغيّر من أي جهاز، الجلسة القديمة تبقى باطلة
+      try{
+        if(_fbRTDB){
+          let cur='';
+          if(profile.role==='admin'){
+            const sn=await _fbRTDB.ref('data/shared/admin/passHash').get();
+            cur=sn.exists()?String(sn.val()||''):'';
+          }else{
+            const usn=await _fbRTDB.ref('data/shared/users').get();
+            const raw=usn.exists()?usn.val():[];
+            const list=Array.isArray(raw)?raw:Object.keys(raw||{}).map(function(k){return raw[k];});
+            const mine=(list||[]).find(function(x){
+              if(!x) return false;
+              if(x.id&&profile.id&&String(x.id)===String(profile.id)) return true;
+              return x.email&&profile.email&&String(x.email).toLowerCase()===String(profile.email).toLowerCase();
+            });
+            cur=mine?String(mine.passHash||''):'';
+          }
+          if(cur&&profile.ph&&String(cur).toLowerCase()!==String(profile.ph).toLowerCase()){
+            localStorage.removeItem('plp_session');
+            try{ showLogin(); }catch(e){}
+            return;
+          }
+          if(cur&&!profile.ph){ profile.ph=cur; localStorage.setItem('plp_session',JSON.stringify(profile)); }
+        }
+      }catch(e){ console.warn('session pass check skipped',e&&e.message); }
       // تزامن البيانات من Firebase — الفشل لا يُخرج المستخدم، يستمر بالـ localStorage
       try{ await DB.syncFromFirebase('shared'); }catch(e){ console.warn('Firebase sync skipped:',e.message); DB._syncOK=false; }
       ensureDefaults();
@@ -31771,7 +31798,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261231-122';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261231-123';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
