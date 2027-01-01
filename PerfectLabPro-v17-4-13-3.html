@@ -26181,6 +26181,11 @@ function renderBackup(){
     const err=document.getElementById('login-err');
     const btn=document.querySelector('#login-form button');
     if(!email||!pass){err.textContent='يرجى إدخال اسم المستخدم وكلمة المرور';return;}
+    // u20261231-122: لو المتصفح مش بيدعم التشفير (سياق غير آمن / WebView قديم) — رسالة واضحة بدل فشل غامض
+    if(!(window.crypto&&window.crypto.subtle)){
+      err.textContent='المتصفح مش بيدعم تسجيل الدخول هنا — افتح اللينك في كروم أو سفاري';
+      return;
+    }
     if(btn){btn.disabled=true;btn.textContent='⏳ جاري التحقق...';}
 
     // Support login with phone number too
@@ -26230,7 +26235,11 @@ function renderBackup(){
         }
       }
       // فحص قائمة المستخدمين من Firebase
-      if(!_fbRTDB){console.warn('Firebase not ready');return;}
+      if(!_fbRTDB){
+        // u20261231-122: كان بيرجع بصمت — دلوقتي بيقول للمستخدم يستنى
+        err.textContent='السيستم لسه بيحمّل — استنى ثانيتين وجرّب تاني ⏳';
+        return;
+      }
         const usersSnap=await _fbRTDB.ref('data/shared/users').get();
       const users=usersSnap.exists()?usersSnap.val():(DB.get('users')||[]);
       for(let u of users){
@@ -26273,6 +26282,14 @@ function renderBackup(){
       console.error('login error',e);
     }finally{
       if(btn){btn.disabled=false;btn.textContent='دخول';}
+      // u20261231-122: شبكة أمان — لو الشاشة لسه مفتوحة ومفيش أي رسالة، ممنوع نسيب المستخدم من غير تفسير
+      try{
+        var _ls=document.getElementById('login-screen');
+        var _e=document.getElementById('login-err');
+        if(_ls&&!_ls.classList.contains('hidden')&&_e&&!String(_e.textContent||'').trim()){
+          _e.textContent='مش قادر أدخل — جرّب تاني، ولو فضلت المشكلة اعمل تحديث للصفحة 🔄';
+        }
+      }catch(_){}
     }
   };
 
@@ -31754,7 +31771,7 @@ window._goPage_prospects=function(p){if(p==='prospects')renderProspects();};
 <script>
 (function(){
   'use strict';
-  var PLP_BUILD = 'u20261231-121';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261231-122';          // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000;       // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000;            // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000;           // أقل مدة بين فحصين متتاليين
