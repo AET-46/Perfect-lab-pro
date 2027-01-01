@@ -18360,6 +18360,18 @@ function _notifMarkManual(bi) {
 //  التتبع في عقدة مستقلة data/shared/notif_ack (مفيش سقف ٥٠٠ زي notif_log)
 // ════════════════════════════════════════════════════════════════
 const TECH_CARD_SKIP = ['احمد علاء'];
+// u20270101-142 (قرار أحمد ١ يناير ١٠م): كروت الفنيين في بوابة الإشعارات لمؤمن واحمد محمد بس.
+// محمد علاء واحمد علاء مالهمش بند كارت ومش بيلوكوا حد. باقي الفنيين مالهمش كروت أصلًا.
+const TECH_CARD_ONLY = ['مؤمن', 'احمد محمد'];
+function _techCardAllowed(name) {
+  const n = _normPersonName(name).replace(/[أإآ]/g, 'ا');
+  if (!n) return false;
+  for (let i = 0; i < TECH_CARD_ONLY.length; i++) {
+    const b = _normPersonName(TECH_CARD_ONLY[i]).replace(/[أإآ]/g, 'ا');
+    if (n === b || n.indexOf(b) === 0 || b.indexOf(n) === 0) return true;
+  }
+  return false;
+}
 const TECH_COLORS = {
   'احمد محمد': '#3b82f6',
   'مؤمن': '#a855f7',
@@ -18751,6 +18763,7 @@ function _notifTechBundles() {
     Object.keys(t).forEach(function (st) {
       const nm = t[st];
       if (!nm || _techExcluded(nm)) return;
+      if (!_techCardAllowed(nm)) return; // u20270101-142: مؤمن واحمد محمد بس
       const key = nm + '|' + day;
       const b = map[key] || (map[key] = {
         kind: 'tech',
@@ -42123,7 +42136,7 @@ window._goPage_prospects = function (p) {
 <script>(function () {
   'use strict';
 
-  var PLP_BUILD = 'u20270101-141'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20270101-142'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000; // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000; // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000; // أقل مدة بين فحصين متتاليين
@@ -45015,7 +45028,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
     if (location.protocol !== 'https:') return;
     window.addEventListener('load', function () {
       setTimeout(function () {
-        navigator.serviceWorker.register('sw.js?v='+encodeURIComponent('u20270101-141')).catch(function (e) {
+        navigator.serviceWorker.register('sw.js?v='+encodeURIComponent('u20270101-142')).catch(function (e) {
           try {
             console.warn('sw register:', e && e.message);
           } catch (_) {}
