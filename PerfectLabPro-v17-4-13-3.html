@@ -1187,6 +1187,51 @@ body.theme-glass .ph h2{color:var(--blue2)}
   }
 })();</script>
 
+<!-- u20261231-129: شكل شاشة الدخول الجديد (أسود ملكي) + إخفاء شارة الإصدار من الشريط العلوي في الموبايل -->
+<style id="plp-login-129">
+/* خلفية: توهج ذهبي بيتحرك ببطء */
+#login-screen{background:radial-gradient(125% 85% at 50% -12%,#1d1708 0%,#0b0c11 46%,#06070a 100%)!important}
+#login-screen::before{content:'';position:absolute;top:-170px;left:50%;margin-left:-270px;width:540px;height:540px;
+  border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(201,168,76,.20) 0%,rgba(201,168,76,0) 62%);
+  animation:plpD1drift 17s ease-in-out infinite alternate}
+@keyframes plpD1drift{from{transform:translate3d(-34px,-18px,0) scale(1)}to{transform:translate3d(46px,44px,0) scale(1.16)}}
+/* الكارت: أسود أعمق + خط ذهبي رفيع + دخول ناعم */
+#login-screen .login-box{
+  background:linear-gradient(180deg,rgba(21,22,28,.96) 0%,rgba(10,11,15,.985) 100%);
+  border:1px solid rgba(201,168,76,.22);
+  box-shadow:0 30px 70px rgba(0,0,0,.78),inset 0 1px 0 rgba(255,255,255,.05),0 0 0 1px rgba(201,168,76,.04);
+  animation:plpD1rise .75s cubic-bezier(.2,.8,.2,1) both}
+@keyframes plpD1rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+#login-screen .login-box::before{content:'';position:absolute;top:0;left:15%;right:15%;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(230,203,119,.9),transparent)}
+@media (min-height:821px){#login-screen .login-box{padding:32px 30px 26px;border-radius:24px}}
+/* الحقول: تركيز ذهبي أوضح */
+#login-screen .login-field input{border-color:rgba(201,168,76,.16);background:rgba(255,255,255,.035)}
+#login-screen .login-field input:focus{border-color:rgba(230,203,119,.72);background:rgba(201,168,76,.06);box-shadow:0 0 0 3px rgba(201,168,76,.10)}
+/* زرار الدخول: لمعة ذهبية بتمر عليه */
+#login-screen .login-btn{position:relative;overflow:hidden;
+  background:linear-gradient(135deg,#e6cb77,#c9a84c 55%,#a8802f);
+  box-shadow:0 8px 24px rgba(201,168,76,.26),inset 0 1px 0 rgba(255,255,255,.4)}
+#login-screen .login-btn::after{content:'';position:absolute;top:0;bottom:0;left:-60%;width:45%;
+  transform:skewX(-18deg);pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);
+  animation:plpD1sweep 5.5s ease-in-out infinite}
+@keyframes plpD1sweep{0%{left:-60%}52%{left:125%}100%{left:125%}}
+/* زر إيقاف الحركة */
+#login-mtn{position:fixed;bottom:9px;left:50%;transform:translateX(-50%);z-index:10001;
+  padding:6px 14px;border-radius:20px;font-family:"Cairo",sans-serif;font-size:10px;cursor:pointer;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);color:rgba(255,255,255,.62);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#login-screen.nomotion *,#login-screen.nomotion *::after,#login-screen.nomotion *::before{animation:none!important;transition:none!important}
+@media (prefers-reduced-motion:reduce){#login-screen *{animation-duration:.001s!important;animation-iteration-count:1!important}}
+/* الشريط العلوي في الموبايل: شارة الإصدار (علامة التحديث) كانت بتزحم زرار القائمة */
+@media (max-width:600px){
+  .topbar #tb-version-badge{display:none!important}
+  .topbar{gap:4px}
+  .topbar>.tb-btn{margin-left:2px}
+}
+</style>
 <!-- ===== LOGIN SCREEN ===== -->
 <div id="login-screen">
   <div class="login-box">
@@ -1258,8 +1303,19 @@ body.theme-glass .ph h2{color:var(--blue2)}
         <span style="color:var(--gold);cursor:pointer;font-size:11px" onclick="showSetup(false)">← رجوع</span>
       </div>
     </div>
+    <button id="login-mtn" type="button" onclick="plpToggleMotion()">&#x23F8; &#x625;&#x64A;&#x642;&#x627;&#x641; &#x627;&#x644;&#x62D;&#x631;&#x643;&#x629;</button>
   </div>
 </div>
+<script>
+/* u20261231-129: زر إيقاف/تشغيل حركة شاشة الدخول */
+function plpToggleMotion(){
+  var s=document.getElementById('login-screen'); if(!s) return;
+  var off=s.className.indexOf('nomotion')>=0;
+  if(off){ s.className=s.className.replace(/\s*nomotion/g,''); } else { s.className+=' nomotion'; }
+  var b=document.getElementById('login-mtn');
+  if(b) b.innerHTML = off ? '\u23F8 \u0625\u064A\u0642\u0627\u0641 \u0627\u0644\u062D\u0631\u0643\u0629' : '\u25B6 \u062A\u0634\u063A\u064A\u0644 \u0627\u0644\u062D\u0631\u0643\u0629';
+}
+</script>
 
 <div class="app">
 <aside class="sidebar" id="sidebar">
@@ -41732,7 +41788,7 @@ window._goPage_prospects = function (p) {
 <script>(function () {
   'use strict';
 
-  var PLP_BUILD = 'u20261231-128'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20261231-129'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000; // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000; // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000; // أقل مدة بين فحصين متتاليين
