@@ -90,7 +90,7 @@ html,body{margin:0;padding:0;height:100%;background:#06070a;color:#F2F3F7;font-f
   </div>
 </div>
 
-<script id="plp-vchk" data-build="u20270102-151">/* u20270101-146: فحص نسخة مرة واحدة بكسر كاش + عدّاد في اللينك — ممنوع لف */
+<script id="plp-vchk" data-build="u20270102-153">/* u20270101-146: فحص نسخة مرة واحدة بكسر كاش + عدّاد في اللينك — ممنوع لف */
 (function () {
   var B = (document.getElementById('plp-vchk') || {}).getAttribute ? document.getElementById('plp-vchk').getAttribute('data-build') : '';
   function tries() {
@@ -155,7 +155,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
   'use strict';
 
   var MAIN_APP = 'PerfectLabPro-app.html';
-  var BUILD = document.getElementById('plp-vchk') && document.getElementById('plp-vchk').getAttribute('data-build') || 'u20270102-151';
+  var BUILD = document.getElementById('plp-vchk') && document.getElementById('plp-vchk').getAttribute('data-build') || 'u20270102-153';
   var FB_API_KEY = 'AIzaSyC_j5V6H_hrO5DhBIlipBFYks0uZ2vrO3I';
   var FB_DB_URL = 'https://perfect-lab-25-default-rtdb.europe-west1.firebasedatabase.app';
   var FB_AUTH_URL = 'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + encodeURIComponent(FB_API_KEY);
@@ -255,7 +255,26 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     }));
     return _verifyPassword.apply(this, arguments);
   }
+  function isDelegateRole(p){ return String((p && p.role) || '').toLowerCase() === 'delegate'; }
+  function blockDelegateLogin() {
+    try { localStorage.removeItem(K_S); } catch (e) {}
+    try { clearStall(); } catch (e) {}
+    setMsg('حسابك حساب مندوب — الدخول من بوابة المناديب بس. جاري تحويلك…');
+    try {
+      var b = document.getElementById('delegate-go');
+      if (!b) {
+        b = document.createElement('a'); b.id = 'delegate-go';
+        b.textContent = 'افتح بوابة المناديب'; b.href = 'delegates-portal.html';
+        b.style.cssText = 'display:inline-block;margin-top:12px;padding:10px 16px;border-radius:8px;background:#0f766e;color:#fff;text-decoration:none;font-weight:700';
+        var host = (errBox() && errBox().parentNode) || document.body;
+        host.appendChild(b);
+      }
+    } catch (e) {}
+    setTimeout(function () { try { location.replace('delegates-portal.html?from=delegate'); } catch (e) {} }, 1800);
+  }
   function saveSession(p) {
+    /* u20270102-153: حساب مندوب ممنوع يفتح السيستم الكبير — البوابة بس */
+    if (isDelegateRole(p)) { blockDelegateLogin(); return null; }
     var safe = {
       id: p.id,
       uid: p.uid,
@@ -700,9 +719,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
           case 12:
             usersP['catch'](function () {});
             clearStall();
-            saveSession(ad);
-            redirecting = true;
-            location.replace(mainUrl());
+            if (saveSession(ad)) { redirecting = true; location.replace(mainUrl()); }
             return _context6.a(2);
           case 13:
             _context6.n = 14;
@@ -761,9 +778,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             delete out.pass;
           case 21:
             clearStall();
-            saveSession(out);
-            redirecting = true;
-            location.replace(mainUrl());
+            if (saveSession(out)) { redirecting = true; location.replace(mainUrl()); }
             return _context6.a(2);
           case 22:
             i++;
