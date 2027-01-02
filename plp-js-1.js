@@ -224,7 +224,8 @@ const DB = {
     } catch (e) {}
   },
   set(k, v) {
-    if (window._writeGuard && ['archive', 'proof', 'dafter', 'treasury', 'purchases', 'clients', 'settlements', 'sup_payments', 'payrollTransfers'].indexOf(k) >= 0 && !window._writeGuard(k)) return;
+    // u20270102-151: الحارس بقى على كل المفاتيح (كان ٩ بس) — أي كتابة من نسخة مش متأكد إنها اللايف بتترفض
+    if (window._writeGuard && !window._writeGuard(k, v)) return;
     if (k === 'notif_log') {
       _saveNotifLog(v, {
         wholeArray: true
@@ -332,6 +333,15 @@ const DB = {
       const snap = await _fbRTDB.ref('data/shared').get();
       if (snap.exists()) {
         const data = snap.val();
+        // u20270102-151: لقطة أعداد السيرفر لكل المفاتيح — أساس منع الكتابة الفاضية فوق بيانات
+        try {
+          window._plpServerCounts = window._plpServerCounts || {};
+          var _cnt = window._plpCountOf || function () { return 0; };
+          Object.keys(data).forEach(function (k) {
+            window._plpServerCounts[k] = _cnt(data[k]);
+          });
+          window._plpServerSyncAt = Date.now();
+        } catch (e) {}
         try {
           Object.keys(data).forEach(function (k) {
             if (Array.isArray(data[k])) DB._fbBase[k] = _fbHashesArr(data[k]);
@@ -1562,7 +1572,10 @@ function _guardBuild() {
   }
   function refuse(reason) {
     try {
-      toast('⛔ مش هينفع تحفظ — النسخة قديمة أو التاب مفتوح من زمان. جاري التحديث…', 'err');
+      var _m = '⛔ مش هينفع تحفظ — النسخة قديمة أو التاب مفتوح من زمان. جاري التحديث…';
+      if (String(reason).indexOf('write-lock:unverified') === 0) _m = '⛔ مش قادر أتأكد من نسخة النظام — الحفظ مقفول لحد ما النت يرجع.';
+      else if (String(reason).indexOf('empty-over-data') === 0) _m = '⛔ مش هينفع أحفظ — البيانات على السيرفر فيها صفوف، والكتابة دي هتمسحها. اتصل بالإدارة.';
+      toast(_m, 'err');
     } catch (e) {}
     try {
       console.warn('[GUARD]', reason, '| local', window._plpGuardBuild, '| server', srvBuild());
@@ -1570,16 +1583,22 @@ function _guardBuild() {
     // FIX #GUARD-LOG (u20261226-39): كل رفض بيتسجل في سجل النشاط — كان بيضيع في الكونسول ومحدش يعرف سببه
     // u20261227-75: رقم النسخة في السجل عشان نعرف الرفض جاي من تاب قديم ولا من فقد حقيقي
     try {
+      window._plpInRefuse = true;
       logActivity('guard.blocked', {
         note: String(reason).slice(0, 140),
         build: _guardBuild(),
         srv: srvBuild()
       });
-    } catch (e) {}
+    } catch (e) {} finally { window._plpInRefuse = false; }
     // u20261227-76: الحارس مبقاش بيعمل reload خالص — بيمنع الكتابة بس ويبلّغ،
     // والتحديث بيمشي من مساره الآمن (بعد ما المستخدم يخلص، من غير ما يقطع كتابة).
+    // u20270102-151: الرفض المؤقت (قفل النسخة اللحظي أو محاولة كتابة فاضية) مبقاش
+    // يرفع علم «لازم تحديث» — كان بيفضل مرفوع للأبد ويقفل الكتابة حتى بعد ما النسخة تتأكد.
     try {
-      window._plpUpdateRequired = true;
+      var _rs = String(reason);
+      if (_rs === 'update-required' || _rs === 'build-outdated' || _rs.indexOf('server-has-more') === 0 || _rs === 'stale-tab') {
+        window._plpUpdateRequired = true;
+      }
     } catch (e) {}
     try {
       if (window.plpCheckUpdate) setTimeout(function () {
@@ -1623,17 +1642,45 @@ function _guardBuild() {
       }).catch(function () {});
     } catch (e) {}
   };
-  window._writeGuard = function (key) {
+  // u20270102-151: عدّاد موحّد لأي شكل بيانات (مصفوفة/كائن/قيمة)
+  function _plpCountOf(v) {
+    try {
+      if (v == null) return 0;
+      if (Array.isArray(v)) return v.filter(Boolean).length;
+      if (typeof v === 'object') return Object.keys(v).length;
+      return 1;
+    } catch (e) { return 0; }
+  }
+  window._plpCountOf = _plpCountOf;
+  // الجداول اللي ممنوع تتحول لصفر بكتابة واحدة (هي اللي اتمسحت في حادثة ٢ يناير)
+  window._plpNoEmptyKeys = ['archive', 'dafter', 'proof', 'treasury', 'clients', 'users', 'prices', 'purchases',
+    'suppliers', 'technicians', 'inventory', 'fixed_assets', 'delegates', 'employees', 'batches', 'attendance',
+    'withdrawals', 'prospects', 'extra_boxes', 'sup_payments', 'settlements', 'payrollTransfers', 'notes'];
+  window._writeGuard = function (key, val) {
     try {
       if (window.__plpGuardBypass) return true;
+      // سجل النشاط لازم يفضل يكتب دايماً — هو دليل الحادثة (وكمان منع اللف اللانهائي في refuse)
+      if (key === 'activityLog' || key === 'activityLogOld') return true;
+      if (window._plpInRefuse) return false;
+      // ١) قفل النسخة: أي كتابة قبل تأكيد إن نسخة الجهاز = النسخة اللايف بتترفض
+      if (window._plpWriteLock) return refuse('write-lock:' + window._plpWriteLock);
       if (window._plpUpdateRequired) return refuse('update-required');
       var s = srvBuild();
       if (s && bnum(_guardBuild()) < bnum(s)) return refuse('build-outdated');
+      // ٢) ممنوع كتابة قيمة فاضية فوق مفتاح السيرفر فيه صفوف
+      if (val !== undefined && window._plpNoEmptyKeys.indexOf(key) >= 0) {
+        var sc0 = window._plpServerCounts || {};
+        var was = sc0[key];
+        if (was != null && was > 0 && _plpCountOf(val) === 0) {
+          return refuse('empty-over-data:' + key + ' ' + was + '->0');
+        }
+      }
+      var _isData = window._plpNoEmptyKeys.indexOf(key) >= 0;
       var last = +(window._plpLastServerSync || 0);
-      if (last && Date.now() - last > STALE_MS) return refuse('stale-tab');
+      if (_isData && last && Date.now() - last > STALE_MS) return refuse('stale-tab');
       var sc = window._plpServerCounts || {};
       var mem = DB._c ? DB._c[key] : null;
-      if (Array.isArray(mem) && sc[key] != null && sc[key] > mem.length) {
+      if (_isData && Array.isArray(mem) && sc[key] != null && sc[key] > mem.length) {
         var _diff = sc[key] - mem.length;
         var _rem = window._plpLocalRemovals && window._plpLocalRemovals[key] || 0;
         var _pend = typeof DB !== 'undefined' && DB._wt && DB._wt[key] ? 1 : 0;
@@ -17151,6 +17198,7 @@ function logActivity(action, details = {}) {
       user: (user === null || user === void 0 ? void 0 : user.name) || (user === null || user === void 0 ? void 0 : user.uname) || 'مجهول',
       role: (user === null || user === void 0 ? void 0 : user.role) || '-',
       device: _deviceTag(),
+      build: (typeof _guardBuild === 'function' ? _guardBuild() : ''),
       action
     }, details);
     log.unshift(entry);
