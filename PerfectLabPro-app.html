@@ -31,7 +31,7 @@
         try {
           if (src.split('?')[0] === location.href.split('?')[0]) return;
         } catch (_) {}
-        if (t.getAttribute && t.getAttribute('data-plp-quiet') === '1') return; /* u20270101-148: ملفات مش حرجة (موديول الكارت) — بدون بانر */
+        if (t.getAttribute && t.getAttribute('data-plp-quiet') === '1') return; /* u20270102-151: ملفات مش حرجة (موديول الكارت) — بدون بانر */
         if (t.tagName === 'SCRIPT' || t.tagName === 'LINK') {
           show('\u062a\u0639\u0630\u0651\u0631 \u062a\u062d\u0645\u064a\u0644 \u0645\u0644\u0641 \u0645\u0637\u0644\u0648\u0628: ' + String(src).split('/').pop());
         }
@@ -1151,7 +1151,7 @@ body.theme-glass .ph h2{color:var(--blue2)}
 </head>
 <body class="theme-glass"><style id="plp-gate">html.plp-nosession body>*:not(#login-screen):not(script):not(style):not(link):not(meta){display:none!important}
 html.plp-hassession #login-screen{display:none!important}</style>
-<script>/* u20270101-148: ممنوع أي بناء/رسم قبل التحقق من الجلسة.
+<script>/* u20270102-151: ممنوع أي بناء/رسم قبل التحقق من الجلسة.
    - مفيش جلسة صالحة → تحويل فوري لصفحة الدخول السريعة قبل تحميل أي حاجة من التطبيق.
    - فيه جلسة → PLP_OK=true، وشاشة الدخول تتخفي من أول رسم، والتطبيق يبني عادي. */
 (function(){
@@ -1162,7 +1162,7 @@ html.plp-hassession #login-screen{display:none!important}</style>
   window.__plpGate=function(on){ try{ if(on) document.documentElement.classList.add('plp-nosession'); else document.documentElement.classList.remove('plp-nosession'); }catch(e){} };
   if(!ok){
     try{ document.documentElement.className+=' plp-nosession'; }catch(e){}
-    /* u20270101-148: نمسح أي جلسة مكسورة قبل التحويل — ممنوع نسيب قيمة تالفة في localStorage */
+    /* u20270102-151: نمسح أي جلسة مكسورة قبل التحويل — ممنوع نسيب قيمة تالفة في localStorage */
     try{ localStorage.removeItem('plp_session'); }catch(e){}
     try{ location.replace('login-fast.html?from=app'); return; }catch(e){}
   }else{
@@ -1627,7 +1627,7 @@ function plpToggleMotion(){
       try { if (window._issuesGate && window._issuesGate.toggle) window._issuesGate.toggle(); } catch (e) {}
     }
     function init() {
-    if (!window.PLP_OK) return; /* u20270101-148: ممنوع أي رسم قبل التحقق من الجلسة */
+    if (!window.PLP_OK) return; /* u20270102-151: ممنوع أي رسم قبل التحقق من الجلسة */
       var a = document.getElementById('hdr-add'), l = document.getElementById('hdr-lock');
       if (a) a.onclick = addBtn;
       if (l) l.onclick = lockBtn;
@@ -1685,7 +1685,7 @@ function plpToggleMotion(){
       return chip;
     }
     function render() {
-    if (!window.PLP_OK) return; /* u20270101-148: ممنوع أي رسم قبل التحقق من الجلسة */
+    if (!window.PLP_OK) return; /* u20270102-151: ممنوع أي رسم قبل التحقق من الجلسة */
       var chip = build();
       if (!chip) return;
       var u = window._currentUser;
@@ -1726,7 +1726,7 @@ function plpToggleMotion(){
     }
     window._plpSocialRender = render;
     function init() {
-    if (!window.PLP_OK) return; /* u20270101-148: ممنوع أي رسم قبل التحقق من الجلسة */
+    if (!window.PLP_OK) return; /* u20270102-151: ممنوع أي رسم قبل التحقق من الجلسة */
       try {
         if (window.DB && DB._scheduleRealtimeRender && !DB._plpSocWrapped) {
           DB._plpSocWrapped = 1;
@@ -5715,7 +5715,7 @@ function plpToggleMotion(){
   </div>
 </div>
 
-<script src="plp-js-1.js?v=u20270101-148"></script>
+<script src="plp-js-1.js?v=u20270102-151"></script>
 
 <!-- ============================================
      PROFESSIONAL INVOICE PRINT MODAL
@@ -8485,6 +8485,13 @@ function _toPrimitive(t, e) { if ("object" != typeof t && "function" != typeof t
       }
       // تزامن البيانات من Firebase — الفشل لا يُخرج المستخدم، يستمر بالـ localStorage
       try {
+        // u20270102-151: تأكيد النسخة قبل أول مزامنة (وبالتالي قبل أي كتابة)
+        try {
+          if (window.plpVerifyBuildOnce) {
+            var _bv = await window.plpVerifyBuildOnce();
+            if (!_bv) try { window.plpKeepVerifying(); } catch (e) {}
+          }
+        } catch (e) {}
         await DB.syncFromFirebase('shared');
       } catch (e) {
         console.warn('Firebase sync skipped:', e.message);
@@ -8873,8 +8880,8 @@ function _toPrimitive(t, e) { if ("object" != typeof t && "function" != typeof t
   console.log('✅ Firebase Auth Engine ready — SHA-256 + Realtime DB');
 })();</script>
 
-<script src="plp-js-2.js?v=u20270101-148"></script>
-<script src="plp-js-3.js?v=u20270101-148"></script>
+<script src="plp-js-2.js?v=u20270102-151"></script>
+<script src="plp-js-3.js?v=u20270102-151"></script>
 
 
 <!-- ====== REPORT DATE PICKER MODAL ====== -->
@@ -8928,7 +8935,10 @@ function _toPrimitive(t, e) { if ("object" != typeof t && "function" != typeof t
 <script>(function () {
   'use strict';
 
-  var PLP_BUILD = 'u20270101-148'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  /* u20270102-151: قفل الكتابة من أول لحظة — بيتفتح بس بعد ما نتأكد إن نسخة الجهاز = النسخة اللايف.
+     لو version.json ما رجعش، القفل بيفضل مقفول (fail-closed) ومفيش أي كتابة على فايربيز. */
+  try { window._plpWriteLock = 'boot'; } catch (e) {}
+  var PLP_BUILD = 'u20270102-151'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000; // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000; // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000; // أقل مدة بين فحصين متتاليين
@@ -9254,6 +9264,58 @@ function _toPrimitive(t, e) { if ("object" != typeof t && "function" != typeof t
   }
 
   // قراءة رقم الإصدار المنشور — قراءة فقط، بدون أي كتابة
+  // u20270102-151: تأكيد النسخة قبل أول مزامنة/أول كتابة
+  window.plpVerifyBuildOnce = async function () {
+    try {
+      var remote = await remoteVersion();
+      if (remote && remote === PLP_BUILD) {
+        window._plpWriteLock = null;
+        window._plpBuildVerified = remote;
+        return true;
+      }
+      if (remote) {
+        window._plpWriteLock = 'outdated';
+        try { showUpdateScreen(remote); } catch (e) {}
+        return false;
+      }
+      window._plpWriteLock = 'unverified';
+      scheduleVerifyRetry();
+      return false;
+    } catch (e) {
+      window._plpWriteLock = 'unverified';
+      scheduleVerifyRetry();
+      return false;
+    }
+  };
+  // u20270102-151: إعادة محاولة تأكيد النسخة تلقائياً — القفل بيفضل مقفول لحد ما تتأكد
+  function scheduleVerifyRetry() {
+    try {
+      if (window._plpVerifyTimer) return;
+      window._plpVerifyRetryN = (window._plpVerifyRetryN || 0) + 1;
+      if (window._plpVerifyRetryN > 40) return; // ~٥ دقايق وبعدها المستخدم يعمل تحديث بنفسه
+      window._plpVerifyTimer = setTimeout(async function () {
+        window._plpVerifyTimer = null;
+        try { if (window._plpWriteLock) await window.plpVerifyBuildOnce(); } catch (e) {}
+      }, 8000);
+    } catch (e) {}
+  }
+  window.plpScheduleVerifyRetry = scheduleVerifyRetry;
+  // إعادة المحاولة لحد ما النسخة تتأكد (من غير ما نعمل reload)
+  window.plpKeepVerifying = function () {
+    try {
+      if (!window._plpWriteLock) return;
+      setTimeout(async function () {
+        try {
+          if (window._plpWriteLock) {
+            var ok = await window.plpVerifyBuildOnce();
+            if (!ok) window.plpKeepVerifying();
+          }
+        } catch (e) { window.plpKeepVerifying(); }
+      }, 10000);
+    } catch (e) {}
+  };
+  // u20270102-151: بنأكد النسخة أول ما السكربت يشتغل — قبل أي مزامنة أو كتابة، ومن غير انتظار Firebase
+  try { setTimeout(function () { try { window.plpVerifyBuildOnce(); } catch (e) {} }, 0); } catch (e) {}
   async function remoteVersion() {
     try {
       var r = await fetch('version.json?t=' + Date.now(), {
@@ -9473,7 +9535,7 @@ function _toPrimitive(t, e) { if ("object" != typeof t && "function" != typeof t
     }, RETRY_WHILE_BUSY_MS);
   }
   function start() {
-    if (!window.PLP_OK) return; /* u20270101-148: ممنوع أي رسم قبل التحقق من الجلسة */
+    if (!window.PLP_OK) return; /* u20270102-151: ممنوع أي رسم قبل التحقق من الجلسة */
     if (_timer) return;
     _timer = setInterval(check, CHECK_EVERY_MS);
     setTimeout(check, FIRST_DELAY_MS);
@@ -9792,7 +9854,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
     return _fbRTDB.ref(ROOT + '/' + threadKey + '/messages/' + id);
   }
   function render() {
-    if (!window.PLP_OK) return; /* u20270101-148: ممنوع أي رسم قبل التحقق من الجلسة */
+    if (!window.PLP_OK) return; /* u20270102-151: ممنوع أي رسم قبل التحقق من الجلسة */
     var box = $('sup-msgs');
     if (!box) return;
     // u20261227-65: ما نرميش السكرول لتحت غصبًا لو الموظفة طالعة تقرا فوق
@@ -10477,7 +10539,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
     });
   }
   function init() {
-    if (!window.PLP_OK) return; /* u20270101-148: ممنوع أي رسم قبل التحقق من الجلسة */
+    if (!window.PLP_OK) return; /* u20270102-151: ممنوع أي رسم قبل التحقق من الجلسة */
     if (inited) return;
     var u = window._currentUser;
     if (!u) return;
@@ -10579,7 +10641,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
   'use strict';
 
   function setup() {
-    if (!window.PLP_OK) return; /* u20270101-148: ممنوع أي رسم قبل التحقق من الجلسة */
+    if (!window.PLP_OK) return; /* u20270102-151: ممنوع أي رسم قبل التحقق من الجلسة */
     try {
       var chip = document.querySelector('.user-chip'),
         menu = document.querySelector('.user-menu');
@@ -10928,7 +10990,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
     return false;
   }
   function render() {
-    if (!window.PLP_OK) return; /* u20270101-148: ممنوع أي رسم قبل التحقق من الجلسة */
+    if (!window.PLP_OK) return; /* u20270102-151: ممنوع أي رسم قبل التحقق من الجلسة */
     if (reasonOpen()) return;
     if (isAdmin() && !FORCED) {
       hide();
@@ -11379,7 +11441,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
     } catch (e) {}
   }
   function boot() {
-    if (!window.PLP_OK) return; /* u20270101-148: ممنوع أي رسم قبل التحقق من الجلسة */
+    if (!window.PLP_OK) return; /* u20270102-151: ممنوع أي رسم قبل التحقق من الجلسة */
     if (started) return;
     started = true;
     listen();
@@ -11826,7 +11888,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
     if (location.protocol !== 'https:') return;
     window.addEventListener('load', function () {
       setTimeout(function () {
-        navigator.serviceWorker.register('sw.js?v='+encodeURIComponent('u20270101-148')).catch(function (e) {
+        navigator.serviceWorker.register('sw.js?v='+encodeURIComponent('u20270102-151')).catch(function (e) {
           try {
             console.warn('sw register:', e && e.message);
           } catch (_) {}
@@ -12015,7 +12077,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
   try{ var f=document.getElementById('login-form'), eb=errBox();
     if(f&&eb&&eb.parentNode===f) f.appendChild(eb); }catch(_){}
 })();</script>
-<script id="plp-vchk" data-build="u20270101-148">/* u20270101-144: كسر الكاش — لو النسخة المنشورة غير المدمجة في الصفحة، reload مرة واحدة بس */
+<script id="plp-vchk" data-build="u20270102-151">/* u20270101-144: كسر الكاش — لو النسخة المنشورة غير المدمجة في الصفحة، reload مرة واحدة بس */
 (function(){
   var BUILD=(document.getElementById('plp-vchk')||{}).getAttribute?document.getElementById('plp-vchk').getAttribute('data-build'):'';
   var KEY='plp_vchk_';
