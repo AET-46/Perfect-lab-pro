@@ -341,6 +341,8 @@ const DB = {
             window._plpServerCounts[k] = _cnt(data[k]);
           });
           window._plpServerSyncAt = Date.now();
+          /* u20270102-152: فحص دور المستخدم من نسخة السيرفر — المندوب ممنوع يشتغل على السيستم الكبير */
+          try { if (window._plpRoleGate) window._plpRoleGate(data.users); } catch (e) {}
         } catch (e) {}
         try {
           Object.keys(data).forEach(function (k) {
