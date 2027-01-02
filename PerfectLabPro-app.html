@@ -31,7 +31,7 @@
         try {
           if (src.split('?')[0] === location.href.split('?')[0]) return;
         } catch (_) {}
-        if (t.getAttribute && t.getAttribute('data-plp-quiet') === '1') return; /* u20270102-151: ملفات مش حرجة (موديول الكارت) — بدون بانر */
+        if (t.getAttribute && t.getAttribute('data-plp-quiet') === '1') return; /* u20270102-153: ملفات مش حرجة (موديول الكارت) — بدون بانر */
         if (t.tagName === 'SCRIPT' || t.tagName === 'LINK') {
           show('\u062a\u0639\u0630\u0651\u0631 \u062a\u062d\u0645\u064a\u0644 \u0645\u0644\u0641 \u0645\u0637\u0644\u0648\u0628: ' + String(src).split('/').pop());
         }
@@ -1151,23 +1151,62 @@ body.theme-glass .ph h2{color:var(--blue2)}
 </head>
 <body class="theme-glass"><style id="plp-gate">html.plp-nosession body>*:not(#login-screen):not(script):not(style):not(link):not(meta){display:none!important}
 html.plp-hassession #login-screen{display:none!important}</style>
-<script>/* u20270102-151: ممنوع أي بناء/رسم قبل التحقق من الجلسة.
+<script>/* u20270102-153: ممنوع أي بناء/رسم قبل التحقق من الجلسة.
    - مفيش جلسة صالحة → تحويل فوري لصفحة الدخول السريعة قبل تحميل أي حاجة من التطبيق.
    - فيه جلسة → PLP_OK=true، وشاشة الدخول تتخفي من أول رسم، والتطبيق يبني عادي. */
 (function(){
-  var ok=false;
-  try{ var s=JSON.parse(localStorage.getItem('plp_session')||'null'); ok=!!(s&&(s.uid||s.id||s.email||s.role)); }catch(e){ ok=false; }
+  var ok=false, s=null;
+  try{ s=JSON.parse(localStorage.getItem('plp_session')||'null'); ok=!!(s&&(s.uid||s.id||s.email||s.role)); }catch(e){ ok=false; }
+  /* u20270102-153: حساب المندوب ممنوع يفتح السيستم الكبير — يتحوّل للبوابة فورًا قبل أي تحميل */
+  try{
+    var _rl=String((s&&s.role)||'').toLowerCase();
+    if(ok && _rl==='delegate'){
+      window.PLP_OK=false; window.__plpSessionOK=false;
+      try{ localStorage.removeItem('plp_session'); }catch(e){}
+      try{ document.documentElement.className+=' plp-nosession'; }catch(e){}
+      try{ location.replace('delegates-portal.html?from=delegate'); return; }catch(e){}
+    }
+  }catch(e){}
   window.PLP_OK=ok;
   window.__plpSessionOK=ok;
   window.__plpGate=function(on){ try{ if(on) document.documentElement.classList.add('plp-nosession'); else document.documentElement.classList.remove('plp-nosession'); }catch(e){} };
   if(!ok){
     try{ document.documentElement.className+=' plp-nosession'; }catch(e){}
-    /* u20270102-151: نمسح أي جلسة مكسورة قبل التحويل — ممنوع نسيب قيمة تالفة في localStorage */
+    /* u20270102-153: نمسح أي جلسة مكسورة قبل التحويل — ممنوع نسيب قيمة تالفة في localStorage */
     try{ localStorage.removeItem('plp_session'); }catch(e){}
     try{ location.replace('login-fast.html?from=app'); return; }catch(e){}
   }else{
     try{ document.documentElement.className+=' plp-hassession'; }catch(e){}
   }
+  /* u20270102-153: فحص الدور من نسخة السيرفر بعد أول مزامنة — لو مندوب: قفل الكتابة وتحويل للبوابة */
+  window._plpRoleGate = function (users) {
+    try {
+      var ss = null;
+      try { ss = JSON.parse(localStorage.getItem('plp_session') || 'null'); } catch (e) {}
+      if (!ss) return;
+      var sid = ss.id || ss.uid || '';
+      var list = Array.isArray(users) ? users : [];
+      var me = null;
+      for (var i = 0; i < list.length; i++) {
+        var u = list[i];
+        if (!u || typeof u !== 'object') continue;
+        if ((sid && (u.id === sid || u.uid === sid)) || (!sid && u.email && ss.email && String(u.email) === String(ss.email))) { me = u; break; }
+      }
+      if (me && String(me.role || '').toLowerCase() === 'delegate') {
+        window._plpWriteLock = 'delegate';
+        window._plpRoleBlocked = true;
+        try { localStorage.removeItem('plp_session'); } catch (e) {}
+        try {
+          var d = document.createElement('div');
+          d.id = 'plp-role-block';
+          d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0b1220;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-family:Cairo,sans-serif;padding:24px;font-size:16px;line-height:2';
+          d.innerHTML = '<div>حسابك حساب مندوب — الدخول من بوابة المناديب بس.<br><a href="delegates-portal.html" style="color:#5eead4;font-weight:800">افتح بوابة المناديب</a></div>';
+          document.body.appendChild(d);
+        } catch (e) {}
+        setTimeout(function () { try { location.replace('delegates-portal.html?from=delegate'); } catch (e) {} }, 1500);
+      }
+    } catch (e) {}
+  };
   /* شبكة أمان: لو ظهرت شاشة الدخول لأي سبب، الزرار يودّي على صفحة الدخول السريعة بدل ما يعلّق */
   try{ if(typeof window._fbLogin!=='function'){ window._fbLogin=function(){ location.replace('login-fast.html?from=btn'); }; } }catch(e){}
 })();</script>
@@ -1627,7 +1666,7 @@ function plpToggleMotion(){
       try { if (window._issuesGate && window._issuesGate.toggle) window._issuesGate.toggle(); } catch (e) {}
     }
     function init() {
-    if (!window.PLP_OK) return; /* u20270102-151: ممنوع أي رسم قبل التحقق من الجلسة */
+    if (!window.PLP_OK) return; /* u20270102-153: ممنوع أي رسم قبل التحقق من الجلسة */
       var a = document.getElementById('hdr-add'), l = document.getElementById('hdr-lock');
       if (a) a.onclick = addBtn;
       if (l) l.onclick = lockBtn;
@@ -1685,7 +1724,7 @@ function plpToggleMotion(){
       return chip;
     }
     function render() {
-    if (!window.PLP_OK) return; /* u20270102-151: ممنوع أي رسم قبل التحقق من الجلسة */
+    if (!window.PLP_OK) return; /* u20270102-153: ممنوع أي رسم قبل التحقق من الجلسة */
       var chip = build();
       if (!chip) return;
       var u = window._currentUser;
@@ -1726,7 +1765,7 @@ function plpToggleMotion(){
     }
     window._plpSocialRender = render;
     function init() {
-    if (!window.PLP_OK) return; /* u20270102-151: ممنوع أي رسم قبل التحقق من الجلسة */
+    if (!window.PLP_OK) return; /* u20270102-153: ممنوع أي رسم قبل التحقق من الجلسة */
       try {
         if (window.DB && DB._scheduleRealtimeRender && !DB._plpSocWrapped) {
           DB._plpSocWrapped = 1;
@@ -5715,7 +5754,7 @@ function plpToggleMotion(){
   </div>
 </div>
 
-<script src="plp-js-1.js?v=u20270102-151"></script>
+<script src="plp-js-1.js?v=u20270102-153"></script>
 
 <!-- ============================================
      PROFESSIONAL INVOICE PRINT MODAL
@@ -8485,7 +8524,7 @@ function _toPrimitive(t, e) { if ("object" != typeof t && "function" != typeof t
       }
       // تزامن البيانات من Firebase — الفشل لا يُخرج المستخدم، يستمر بالـ localStorage
       try {
-        // u20270102-151: تأكيد النسخة قبل أول مزامنة (وبالتالي قبل أي كتابة)
+        // u20270102-153: تأكيد النسخة قبل أول مزامنة (وبالتالي قبل أي كتابة)
         try {
           if (window.plpVerifyBuildOnce) {
             var _bv = await window.plpVerifyBuildOnce();
@@ -8880,8 +8919,8 @@ function _toPrimitive(t, e) { if ("object" != typeof t && "function" != typeof t
   console.log('✅ Firebase Auth Engine ready — SHA-256 + Realtime DB');
 })();</script>
 
-<script src="plp-js-2.js?v=u20270102-151"></script>
-<script src="plp-js-3.js?v=u20270102-151"></script>
+<script src="plp-js-2.js?v=u20270102-153"></script>
+<script src="plp-js-3.js?v=u20270102-153"></script>
 
 
 <!-- ====== REPORT DATE PICKER MODAL ====== -->
@@ -8935,10 +8974,10 @@ function _toPrimitive(t, e) { if ("object" != typeof t && "function" != typeof t
 <script>(function () {
   'use strict';
 
-  /* u20270102-151: قفل الكتابة من أول لحظة — بيتفتح بس بعد ما نتأكد إن نسخة الجهاز = النسخة اللايف.
+  /* u20270102-153: قفل الكتابة من أول لحظة — بيتفتح بس بعد ما نتأكد إن نسخة الجهاز = النسخة اللايف.
      لو version.json ما رجعش، القفل بيفضل مقفول (fail-closed) ومفيش أي كتابة على فايربيز. */
   try { window._plpWriteLock = 'boot'; } catch (e) {}
-  var PLP_BUILD = 'u20270102-151'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
+  var PLP_BUILD = 'u20270102-153'; // رقم إصدار الملف ده — لازم يتغيّر مع كل رفع ويطابق version.json
   var CHECK_EVERY_MS = 60 * 1000; // u20261227-52: فحص كل دقيقة (كان 5 دقايق)
   var FIRST_DELAY_MS = 3000; // u20261227-52: أول فحص بعد 3 ثواني
   var MIN_GAP_MS = 60 * 1000; // أقل مدة بين فحصين متتاليين
@@ -9264,7 +9303,7 @@ function _toPrimitive(t, e) { if ("object" != typeof t && "function" != typeof t
   }
 
   // قراءة رقم الإصدار المنشور — قراءة فقط، بدون أي كتابة
-  // u20270102-151: تأكيد النسخة قبل أول مزامنة/أول كتابة
+  // u20270102-153: تأكيد النسخة قبل أول مزامنة/أول كتابة
   window.plpVerifyBuildOnce = async function () {
     try {
       var remote = await remoteVersion();
@@ -9287,7 +9326,7 @@ function _toPrimitive(t, e) { if ("object" != typeof t && "function" != typeof t
       return false;
     }
   };
-  // u20270102-151: إعادة محاولة تأكيد النسخة تلقائياً — القفل بيفضل مقفول لحد ما تتأكد
+  // u20270102-153: إعادة محاولة تأكيد النسخة تلقائياً — القفل بيفضل مقفول لحد ما تتأكد
   function scheduleVerifyRetry() {
     try {
       if (window._plpVerifyTimer) return;
@@ -9314,7 +9353,7 @@ function _toPrimitive(t, e) { if ("object" != typeof t && "function" != typeof t
       }, 10000);
     } catch (e) {}
   };
-  // u20270102-151: بنأكد النسخة أول ما السكربت يشتغل — قبل أي مزامنة أو كتابة، ومن غير انتظار Firebase
+  // u20270102-153: بنأكد النسخة أول ما السكربت يشتغل — قبل أي مزامنة أو كتابة، ومن غير انتظار Firebase
   try { setTimeout(function () { try { window.plpVerifyBuildOnce(); } catch (e) {} }, 0); } catch (e) {}
   async function remoteVersion() {
     try {
@@ -9535,7 +9574,7 @@ function _toPrimitive(t, e) { if ("object" != typeof t && "function" != typeof t
     }, RETRY_WHILE_BUSY_MS);
   }
   function start() {
-    if (!window.PLP_OK) return; /* u20270102-151: ممنوع أي رسم قبل التحقق من الجلسة */
+    if (!window.PLP_OK) return; /* u20270102-153: ممنوع أي رسم قبل التحقق من الجلسة */
     if (_timer) return;
     _timer = setInterval(check, CHECK_EVERY_MS);
     setTimeout(check, FIRST_DELAY_MS);
@@ -9854,7 +9893,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
     return _fbRTDB.ref(ROOT + '/' + threadKey + '/messages/' + id);
   }
   function render() {
-    if (!window.PLP_OK) return; /* u20270102-151: ممنوع أي رسم قبل التحقق من الجلسة */
+    if (!window.PLP_OK) return; /* u20270102-153: ممنوع أي رسم قبل التحقق من الجلسة */
     var box = $('sup-msgs');
     if (!box) return;
     // u20261227-65: ما نرميش السكرول لتحت غصبًا لو الموظفة طالعة تقرا فوق
@@ -9967,17 +10006,20 @@ window._plpShareImg = function (dataUrl, name, phone) {
     markRead();
   }
   function markRead() {
-    var upd = {};
+    /* u20270102-153: كل رسالة بتتعلّم مقروءة في رفّها الأصلي (الرف المدمج مش رف واحد) */
+    var bySrc = {};
     msgs.forEach(function (m) {
       if (!m) return;
       var mine = isAdmin() ? m.from === 'admin' : m.from === 'user';
-      if (!mine && !(m.readBy && m.readBy[myKey])) upd['messages/' + m.id + '/readBy/' + myKey] = Date.now();
+      if (mine) return;
+      if (m.readBy && m.readBy[myKey]) return;
+      var kk = m._srcKey || threadKey;
+      if (!bySrc[kk]) bySrc[kk] = {};
+      bySrc[kk]['messages/' + m.id + '/readBy/' + myKey] = Date.now();
     });
-    if (Object.keys(upd).length) {
-      try {
-        threadOf().update(upd);
-      } catch (e) {}
-    }
+    Object.keys(bySrc).forEach(function (kk) {
+      try { _fbRTDB.ref(ROOT + '/' + kk).update(bySrc[kk]); } catch (e) {}
+    });
   }
   var adminUnread = 0;
   function refreshBadge() {
@@ -10043,44 +10085,73 @@ window._plpShareImg = function (dataUrl, name, phone) {
       } catch (e) {}
     } catch (e) {}
   }
+  /* u20270102-153: الموظف بيقرا رفّين — رف الـid (الرسمي) ورف الاسم (القديم) — وبيتدمجوا بالـid.
+     الكتابة دايمًا على رف الـid. السبب: بناء قديم كان بيكتب بالمفتاح = اسم المستخدم، والجديد بالـid،
+     فالرسايل القديمة كانت بتضيع على الموظف. */
+  var _supBound = {},
+    _supSrc = {};
+  function _supKeys() {
+    var ks = [threadKey];
+    try {
+      if (!isAdmin()) {
+        var nk = safe((me && me.name) || '');
+        if (nk && ks.indexOf(nk) < 0) ks.push(nk);
+      }
+    } catch (e) {}
+    return ks;
+  }
+  function _supRenderMerged() {
+    var seen = {}, arr = [];
+    Object.keys(_supSrc).forEach(function (kk) {
+      var v = _supSrc[kk] || {};
+      Object.keys(v).forEach(function (id) {
+        var m = v[id];
+        if (!m || typeof m !== 'object') return;
+        m.id = m.id || id;
+        if (seen[m.id]) return;
+        seen[m.id] = 1;
+        m._srcKey = kk;
+        arr.push(m);
+      });
+    });
+    arr.sort(function (a, b) {
+      return (a.ts || 0) - (b.ts || 0);
+    });
+    if (arr.length > 30) arr = arr.slice(arr.length - 30);
+    msgs = arr;
+    render();
+    refreshBadge();
+    try {
+      staffPing();
+    } catch (e) {}
+    try {
+      if (isAdmin() && threadKey === 'u_admin_room') {
+        var _last = arr.length ? arr[arr.length - 1] : null;
+        _replyTo = _last && _last.srcThread ? {
+          thread: _last.srcThread,
+          name: _last.by || 'موظف'
+        } : null;
+        updateReplyChip();
+      }
+    } catch (e) {}
+  }
+  function _supListen(kk) {
+    try {
+      if (_supBound[kk]) return;
+      _supBound[kk] = 1;
+      _fbRTDB.ref(ROOT + '/' + kk + '/messages').on('value', function (s) {
+        _supSrc[kk] = s.val() || {};
+        _supRenderMerged();
+      }, function (e) {
+        console.warn('chat listen:', e && e.code);
+      });
+    } catch (e) {}
+  }
   function loadThread() {
     if (!threadKey) return;
-    // u20261231-115: القراءة كلها ثم آخر ٣٠ بالميعاد — limitToLast(30) كان بيرتب بالمفتاح
-    // (بادئات m_/c_/b_/q_ + hex/base36) فكانت رسايل الإدارة الجديدة بتقع بره النافذة
-    threadOf().child('messages').on('value', function (s) {
-      var v = s.val() || {};
-      var arr = [];
-      Object.keys(v).forEach(function (k) {
-        var m = v[k];
-        if (m && typeof m === 'object') {
-          m.id = m.id || k;
-          arr.push(m);
-        }
-      });
-      arr.sort(function (a, b) {
-        return (a.ts || 0) - (b.ts || 0);
-      });
-      if (arr.length > 30) arr = arr.slice(arr.length - 30);
-      msgs = arr;
-      render();
-      refreshBadge();
-      try {
-        staffPing();
-      } catch (e) {}
-      // u20261227-62: لو آخر رسالة في غرفة الإدارة جاية من موظف — الرد بيرجع لغرفته
-      try {
-        if (isAdmin() && threadKey === 'u_admin_room') {
-          var _last = arr.length ? arr[arr.length - 1] : null;
-          _replyTo = _last && _last.srcThread ? {
-            thread: _last.srcThread,
-            name: _last.by || 'موظف'
-          } : null;
-          updateReplyChip();
-        }
-      } catch (e) {}
-    }, function (e) {
-      console.warn('chat listen:', e && e.code);
-    });
+    _supBound = {};
+    _supSrc = {};
+    _supKeys().forEach(_supListen);
   }
 
   // u20261227-78: رد سريع من أزرار الاختيار
@@ -10417,27 +10488,47 @@ window._plpShareImg = function (dataUrl, name, phone) {
     $('sup-fab').style.display = 'flex';
     placeFab();
   }
+  /* u20270102-153: قايمة محادثات الأدمن — رف واحد لكل موظف:
+     - الرفوف المعلَّمة meta.legacy بتتخفي (نسخة قديمة من نفس المحادثة)
+     - لو فيه رفّين بنفس الاسم، بنعرض واحد (اللي فيه رسايل أكتر) */
+  function _supRows(v) {
+    var rows = [];
+    Object.keys(v || {}).forEach(function (k) {
+      if (k === myKey) return;
+      var th = v[k] || {};
+      var meta = th.meta || {};
+      if (meta.legacy === true) return;
+      var un = 0;
+      var m = th.messages || {};
+      var cnt = 0;
+      Object.keys(m).forEach(function (id) {
+        var mm = m[id];
+        if (!mm || typeof mm !== 'object') return;
+        cnt++;
+        if (mm.from === 'user' && !(mm.readBy && mm.readBy[myKey])) un++;
+      });
+      rows.push({
+        key: k,
+        name: meta.name || k,
+        un: un,
+        cnt: cnt,
+        last: meta.lastTs || 0
+      });
+    });
+    var byName = {};
+    rows.forEach(function (r) {
+      var nm = String(r.name || '');
+      var cur = byName[nm];
+      if (!cur || (r.cnt || 0) > (cur.cnt || 0) || ((r.cnt || 0) === (cur.cnt || 0) && (r.last || 0) > (cur.last || 0))) byName[nm] = r;
+    });
+    return Object.keys(byName).map(function (nm) {
+      return byName[nm];
+    });
+  }
   function loadThreads() {
     _fbRTDB.ref(ROOT).on('value', function (s) {
       var v = s.val() || {};
-      var rows = [];
-      Object.keys(v).forEach(function (k) {
-        if (k === myKey) return;
-        var th = v[k] || {};
-        var meta = th.meta || {};
-        var un = 0;
-        var m = th.messages || {};
-        Object.keys(m).forEach(function (id) {
-          var mm = m[id];
-          if (mm && mm.from === 'user' && !(mm.readBy && mm.readBy[myKey])) un++;
-        });
-        rows.push({
-          key: k,
-          name: meta.name || k,
-          un: un,
-          last: meta.lastTs || 0
-        });
-      });
+      var rows = _supRows(v);
       rows.sort(function (a, b) {
         return (b.last || 0) - (a.last || 0);
       });
@@ -10539,7 +10630,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
     });
   }
   function init() {
-    if (!window.PLP_OK) return; /* u20270102-151: ممنوع أي رسم قبل التحقق من الجلسة */
+    if (!window.PLP_OK) return; /* u20270102-153: ممنوع أي رسم قبل التحقق من الجلسة */
     if (inited) return;
     var u = window._currentUser;
     if (!u) return;
@@ -10641,7 +10732,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
   'use strict';
 
   function setup() {
-    if (!window.PLP_OK) return; /* u20270102-151: ممنوع أي رسم قبل التحقق من الجلسة */
+    if (!window.PLP_OK) return; /* u20270102-153: ممنوع أي رسم قبل التحقق من الجلسة */
     try {
       var chip = document.querySelector('.user-chip'),
         menu = document.querySelector('.user-menu');
@@ -10990,7 +11081,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
     return false;
   }
   function render() {
-    if (!window.PLP_OK) return; /* u20270102-151: ممنوع أي رسم قبل التحقق من الجلسة */
+    if (!window.PLP_OK) return; /* u20270102-153: ممنوع أي رسم قبل التحقق من الجلسة */
     if (reasonOpen()) return;
     if (isAdmin() && !FORCED) {
       hide();
@@ -11441,7 +11532,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
     } catch (e) {}
   }
   function boot() {
-    if (!window.PLP_OK) return; /* u20270102-151: ممنوع أي رسم قبل التحقق من الجلسة */
+    if (!window.PLP_OK) return; /* u20270102-153: ممنوع أي رسم قبل التحقق من الجلسة */
     if (started) return;
     started = true;
     listen();
@@ -11888,7 +11979,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
     if (location.protocol !== 'https:') return;
     window.addEventListener('load', function () {
       setTimeout(function () {
-        navigator.serviceWorker.register('sw.js?v='+encodeURIComponent('u20270102-151')).catch(function (e) {
+        navigator.serviceWorker.register('sw.js?v='+encodeURIComponent('u20270102-153')).catch(function (e) {
           try {
             console.warn('sw register:', e && e.message);
           } catch (_) {}
@@ -12077,7 +12168,7 @@ window._plpShareImg = function (dataUrl, name, phone) {
   try{ var f=document.getElementById('login-form'), eb=errBox();
     if(f&&eb&&eb.parentNode===f) f.appendChild(eb); }catch(_){}
 })();</script>
-<script id="plp-vchk" data-build="u20270102-151">/* u20270101-144: كسر الكاش — لو النسخة المنشورة غير المدمجة في الصفحة، reload مرة واحدة بس */
+<script id="plp-vchk" data-build="u20270102-153">/* u20270101-144: كسر الكاش — لو النسخة المنشورة غير المدمجة في الصفحة، reload مرة واحدة بس */
 (function(){
   var BUILD=(document.getElementById('plp-vchk')||{}).getAttribute?document.getElementById('plp-vchk').getAttribute('data-build'):'';
   var KEY='plp_vchk_';
